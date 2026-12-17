@@ -7226,6 +7226,51 @@ window.addEventListener("pageshow",()=>renderHeader());
   } catch (e) {}
 })();
 
+/* 時數兌換：雲端自動讀小樹苗試卷，唔使貼 HK3 碼 */
+(function () {
+  function checksum(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    var out = ((h >>> 0) % 1679616).toString(36);
+    while (out.length < 4) out = "0" + out;
+    return out;
+  }
+  function inject() {
+    var ta = document.getElementById("hk3Code");
+    if (!ta || document.getElementById("magic-cloud-auto-redeem")) return;
+    var wrap = document.createElement("div");
+    wrap.innerHTML =
+      "<p class=\"muted bold\" style=\"line-height:1.8\">☁️ 已上雲嘅小朋友唔使再貼存檔碼：" +
+      "去小樹苗完成試卷，返嚟撳下面個掣就會自動讀雲端試卷兌換時數。</p>" +
+      "<button type=\"button\" class=\"btn coral\" id=\"magic-cloud-auto-redeem\" " +
+      "style=\"margin:8px 0\">☁️ 自動兌換時數（雲端）</button>" +
+      "<div id=\"magic-cloud-auto-redeem-msg\"></div>";
+    ta.parentNode.insertBefore(wrap, ta.previousSibling);
+    document.getElementById("magic-cloud-auto-redeem").addEventListener("click", function () {
+      var msg = document.getElementById("magic-cloud-auto-redeem-msg");
+      var cloud = null;
+      try { cloud = JSON.parse(localStorage.getItem("magic-cloud-v1") || "null"); } catch (e) {}
+      if (!cloud || !cloud.token) {
+        msg.innerHTML = "<p class=\"bold\">請先撳左下 ☁️ 登入魔法島雲端帳戶，再自動兌換。</p>";
+        return;
+      }
+      msg.innerHTML = "<p class=\"bold\">讀緊小樹苗雲端試卷…</p>";
+      fetch("/api/sapling-state", { headers: { authorization: "Bearer " + cloud.token } })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res.ok) { msg.innerHTML = "<p class=\"bold\">❌ " + (res.error || "讀唔到") + "</p>"; return; }
+          var b64url = String(res.state).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+          ta.value = "HK2." + b64url + "." + checksum(b64url);
+          msg.innerHTML = "";
+          if (typeof redeemSapling === "function") redeemSapling();
+        })
+        .catch(function () { msg.innerHTML = "<p class=\"bold\">❌ 連唔到雲端，稍後再試。</p>"; });
+    });
+  }
+  setInterval(inject, 1000);
+  inject();
+})();
+
 </script>
 </body>
 </html>
