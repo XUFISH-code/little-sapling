@@ -2623,6 +2623,7 @@ function go(page){curPage=page;try{renderNav()}catch(e){console.error(e)}window.
    profile:pageProfile,daily:pageDaily,analysis:pageAnalysis,publish:pagePublish,gallery:pageGallery,
    save:pageSave,tutorial:pageTutorial,ann:pageAnn,account:pageAccount,admin:pageAdmin,lessons:pageLessons,xmas:pageXmas,time:pageTime};
   (pages[page]||pageHome)();renderHeader();
+  if((page==="gallery"||page==="home")&&typeof syncArtworkReviews==="function")setTimeout(syncArtworkReviews,600);
   if(!$("#app").innerHTML.trim())pageFallback(page,new Error("empty render"));
  }catch(e){pageFallback(page,e)}}
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go)});
@@ -3326,6 +3327,7 @@ function pageGallery(){if(!requireMe())return;const a=me();
   <button class="btn sm record" onclick="sendArtworkToAdmin('${g.id}')">💚 ${L("一按傳俾管理員記錄","Send to admin")}</button>
   ${!isUp?`<button class="btn sm" onclick="reopenDraw('${g.id}')">✏️ ${L("重開再畫","Reopen")}</button>`:""}
   ${st==="approved"?`<button class="btn sm ghost" onclick="publishFromGallery('${g.id}')">📮 ${L("發佈","Publish")}</button>`:""}
+  ${isUp&&st==="approved"&&g.img&&!g.imgMissing?`<button class="btn sm wa" onclick="shareApprovedArtworkWhatsApp('${g.id}')">💚 ${L("分享去 WhatsApp","Share to WhatsApp")}</button>`:""}
   <button class="btn sm sun" onclick="showAdviceGallery('${g.id}')">🧑‍🏫 ${L("小老師建議","Teacher tips")}</button>
   ${isUp&&(st==="pending"||st==="needs_evidence")?`<button class="btn sm" onclick="showSubmissionImage('${g.id}',false)">📮 ${L("審核提交圖","Submission image")}</button>
   <button class="btn sm ghost" onclick="attachEvidence('${g.id}')">📷 ${L("附加過程圖","Add process photo")}</button>
@@ -3622,9 +3624,48 @@ decisionBy:"",score:null,metrics:null,reason:suspects.join("；"),submittedAt:Da
 adminNote:"",evidenceImg:"",rewarded:false,thumb:"",noDecode:true}};
 a.gallery.unshift(item);if(a.gallery.length>24)a.gallery.length=24;
 touch();try{URL.revokeObjectURL(st.url)}catch(e){}uploadState=null;
-showUploadReviewResult(item,null);
+showUploadReviewResult(item,null);submitArtworkToCloud(item);
 }catch(err){st.submitting=false;updateUploadSubmit();
 toast(L("提交出咗問題，請再撳一次提交。","Submit ran into a problem — please tap submit again."))}}
+
+/* --- 作品雲端覆核（v8 no-decode 之上加：提交背景上雲，開頁/入作品簿同步結果）--- */
+function magicCloudSession(){try{const c=JSON.parse(localStorage.getItem("magic-cloud-v1")||"null");
+return c&&c.token&&c.app==="magic"?c:null}catch(e){return null}}
+function submitArtworkToCloud(item){const cloud=magicCloudSession();const a=me();
+if(!cloud||!a||isTester()||normName(cloud.name)!==normName(a.name))return;
+fetch("/api/artworks",{method:"POST",headers:{"content-type":"application/json",
+authorization:"Bearer "+cloud.token},body:JSON.stringify({title:item.title,descr:item.desc,
+materials:item.materials,img:item.img,hash:item.review.hash})})
+.then(r=>r.json()).then(res=>{
+if(res&&res.ok)toast(L("☁️ 作品已交管理員雲端覆核，覆核完會自動更新。","☁️ Sent for cloud admin review; the result will update automatically."));
+else toast(L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核：","⚠️ Saved in your portfolio, but cloud review submit failed: ")+((res&&res.error)||""))})
+.catch(()=>toast(L("⚠️ 作品已保存喺作品簿，但暫時交唔到雲端覆核，連返網再開作品簿會再試。","⚠️ Saved in your portfolio; cloud review will retry when you reopen the portfolio online.")))}
+let _artSyncBusy=false,_artSyncAt=0;
+function syncArtworkReviews(){const cloud=magicCloudSession();const a=me();
+if(!cloud||!a||isTester()||normName(cloud.name)!==normName(a.name))return;
+if(_artSyncBusy||Date.now()-_artSyncAt<30000)return;
+_artSyncBusy=true;_artSyncAt=Date.now();
+fetch("/api/artworks/mine",{headers:{authorization:"Bearer "+cloud.token}})
+.then(r=>r.json()).then(res=>{_artSyncBusy=false;
+if(!res||!res.ok||!Array.isArray(res.artworks))return;
+const byHash={};res.artworks.forEach(w=>{if(w.hash)byHash[w.hash]=w});
+let approved=0,rejected=0,changed=false;
+for(const g of a.gallery){if(!g.review||!["pending","needs_evidence"].includes(g.review.status))continue;
+const w=byHash[g.review.hash];if(!w||!["approved","rejected"].includes(w.status))continue;
+g.review.status=w.status;g.review.decidedAt=w.reviewedAt||Date.now();
+g.review.reason=w.status==="approved"?L("管理員雲端覆核通過","Approved by admin cloud review")
+:L("管理員雲端覆核未通過","Not approved in admin cloud review");
+changed=true;
+if(w.status==="rejected"){rejected++;a.rejectedHashes=a.rejectedHashes||[];
+if(!a.rejectedHashes.includes(g.review.hash))a.rejectedHashes.push(g.review.hash)}
+else{approved++;
+if(!g.review.rewarded){g.review.rewarded=true;a.counts.saves++;markDaily("draw");checkBadges();
+addReward({xp:25,coins:15,stars:2,nutrients:7},"draw")}}}
+if(changed){touch();
+if(approved)toast(L("✅🎉 有 "+approved+" 幅作品覆核通過，可以發佈同計分啦！","✅🎉 "+approved+" artwork(s) approved — you can publish and score them now!"));
+if(rejected)toast(L("❌ 有 "+rejected+" 幅作品覆核未通過，親手畫一幅新作再上傳啦。","❌ "+rejected+" artwork(s) not approved. Draw a new one yourself and upload again."));
+if(curPage==="gallery"&&!document.querySelector("#modalBack.on"))go("gallery")}})
+.catch(()=>{_artSyncBusy=false})}
 /* --- App 即時審核三級判定 + 💚 一按傳俾管理員記錄（作品碼 MAKERA1.） ---
 作品碼格式：MAKERA1. + base64url（pako 壓縮 JSON），欄位：
 v=1, k="art", id=作品 id, t=題目, n=作者名, g=年級(1-6),
@@ -6123,6 +6164,7 @@ function pageRank(){const people=allRankPeople().sort((x,y)=>rankScore(y,rankTab
   <p class="bold" style="color:#e6e2ff">撳任何一位創客，可以睇佢嘅名片同已發佈作品。朋友進度靠備份碼／QR 合併，唔會自動同步。</p>
 ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-radius:14px;padding:10px 13px">🧪 ${L("測試模式：測試員唔會出現喺總排名、繪畫／編程／科學排名、頒獎台或者最近記錄，測試成績同作品唔影響任何用戶。","Test mode: the tester never appears in the total/drawing/coding/science rankings, podium or recent records, and tester scores/works affect nobody.")}</p>`:""}
  <div class="seg">${tabs.map(tb=>`<button class="${rankTab===tb[0]?"on":""}" onclick="rankTab='${tb[0]}';go('rank')">${tb[1]}</button>`).join("")}</div>
+ <div class="row" style="margin:12px 0">${whatsappGroupBtn("wa","💚 "+L("去 WhatsApp 睇作品","See artworks on WhatsApp"))}</div>
  ${people.length?`<div class="podium">${podium.map((p,i)=>{const realRank=people.indexOf(p)+1;
    return `<button class="pod ${realRank===1?"first":""}" onclick="viewPerson('${esc(normName(p.name))}')">
    <div style="font-size:2rem">${realRank===1?"👑":realRank===2?"🥈":"🥉"}</div>
@@ -6361,6 +6403,33 @@ function copyTextAndOpenWhatsAppGroup(){
   "Message and code copied, and the WhatsApp group opened (the same group as the Sapling essays). Paste it in the group to send.")+"</b>"+
   (win?"":`<br><a href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer"><b>💬 ${L("開啟 WhatsApp 群組","Open WhatsApp group")}</b></a>`);
   status.style.background="#dcf6e8";status.style.display="block"}}
+/* 覆核通過作品分享去 WhatsApp 群組：網頁唔可以自動代發，要用戶撳分享揀群組。
+   dataURL 直接轉 File，唔解碼（Redmi 解碼會凍結主線程）。 */
+function artworkDataUrlToFile(dataUrl,name){
+ const m=/^data:([^;,]+)?(;base64)?,(.*)$/s.exec(String(dataUrl||""));if(!m)return null;
+ const type=m[1]||"image/jpeg";
+ const bin=m[2]?atob(m[3]):decodeURIComponent(m[3]);
+ const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ return new File([bytes],name,{type})}
+async function shareApprovedArtworkWhatsApp(id){
+ const a=me();const g=a&&a.gallery.find(x=>x.id===id);if(!g)return;
+ if(!g.img||g.imgMissing){toast(L("呢幅作品原圖唔喺呢部裝置，分享唔到。","The original image is not on this device."));return}
+ const text=L("🎨【小小創客魔法島】"+a.name+" 嘅作品「"+g.title+"」覆核通過啦！",
+   "🎨 [Little Maker Magic Island] "+a.name+"'s artwork \""+g.title+"\" has been approved!");
+ const ext=/png/.test(String(g.img).slice(0,30))?"png":/webp/.test(String(g.img).slice(0,30))?"webp":"jpg";
+ let file=null;try{file=artworkDataUrlToFile(g.img,"magic-artwork."+ext)}catch(e){}
+ if(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+  try{await navigator.share({files:[file],text});return}
+  catch(e){if(e&&e.name==="AbortError")return}}
+ /* 唔支援檔案分享：開返之前既 WhatsApp 群組，提示手動傳圖 */
+ openModal(`<h2>💚 ${L("分享作品去 WhatsApp 群組","Share artwork to the WhatsApp group")}</h2>
+ <img src="${esc(safeImg(g.img))}" alt="${esc(g.title)}" style="width:100%;border-radius:16px;border:2px solid var(--line)">
+ <p class="bold">${L("呢部裝置唔支援直接分享圖片檔。撳下面開 WhatsApp 群組（同小樹苗小作文同一個），入群用附件（📎）手動揀返張圖傳送；手機可以長按上面張圖儲存，或者撳下載儲存之後再傳。訊息文字：","This device cannot share image files directly. Open the WhatsApp group below (the same group as the Sapling essays) and attach the image manually (📎); on a phone, long-press the image to save it, or download it first. Message:")}<br>${esc(text)}</p>
+ <div class="row">${whatsappGroupBtn("wa","💬 "+L("開啟 WhatsApp 群組","Open WhatsApp group"))}
+ <a class="btn ghost" href="${esc(safeImg(g.img))}" download="magic-artwork.${ext}" style="text-decoration:none;display:inline-flex;align-items:center">⬇️ ${L("下載作品圖","Download artwork")}</a>
+ <button class="btn ghost" onclick="copyText(${JSON.stringify(text)})">📋 ${L("複製訊息文字","Copy message")}</button>
+ <button class="btn sm ghost" onclick="closeModal()">${L("關閉","Close")}</button></div>`)}
 async function shareImageWhatsApp(toAdmin){
  if(typeof toAdmin==="boolean")window._shareToAdmin=toAdmin;
  const admin=!!window._shareToAdmin;
@@ -7037,7 +7106,11 @@ window.addEventListener("pageshow",()=>renderHeader());
     }
     if (cloud) html += "<p><b>✅ 已登入雲端：「" + cesc(cloud.name) +
       "」</b><br>呢部裝置會記住登入，重開唔使再入密碼，直接玩就得，進度自動同步。</p>" +
-      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-community\">更新雲端排名</button>";
+      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-community\">更新雲端排名</button>" +
+      (normName(cloud.name) === normName(ADMIN_NAME)
+        ? "<button type=\"button\" id=\"magic-cloud-artworks\">🎨 待覆核作品</button>" +
+          "<div id=\"magic-cloud-artwork-list\"></div>"
+        : "");
     else html +=
       "<label for=\"magic-cloud-name\">角色名</label>" +
       "<input id=\"magic-cloud-name\" autocomplete=\"username\" value=\"" + cesc(defaultName) + "\">" +
@@ -7074,6 +7147,8 @@ window.addEventListener("pageshow",()=>renderHeader());
     var _b_doLogin = document.getElementById("magic-cloud-login"); if (_b_doLogin) _b_doLogin.addEventListener("click", doLogin);
     var _b_doRegister = document.getElementById("magic-cloud-register"); if (_b_doRegister) _b_doRegister.addEventListener("click", doRegister);
     document.getElementById("magic-cloud-community").addEventListener("click", doCommunity);
+    var _b_art = document.getElementById("magic-cloud-artworks");
+    if (_b_art) _b_art.addEventListener("click", loadAdminArtworks);
     var _b_imp = document.getElementById("magic-cloud-import-old"); if (_b_imp) _b_imp.addEventListener("click", doImportOld);
     var _b_paste = document.getElementById("magic-cloud-paste-old"); if (_b_paste) _b_paste.addEventListener("click", function () {
       var ta = document.getElementById("magic-cloud-oldcode");
@@ -7233,6 +7308,104 @@ window.addEventListener("pageshow",()=>renderHeader());
       setStatus("☁️ 已更新雲端排名，合併咗 " + merged + " 位魔法島用戶嘅最新進度。");
     }).catch(function () {
       setBusy(false); setStatus(cloudUnavailableText());
+    });
+  }
+
+
+  /* ---------- 管理員雲端覆核作品（只限衰魚） ---------- */
+  var adminArtworksById = {};
+  function dataUrlToFile(dataUrl, name) {
+    var m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(String(dataUrl || ""));
+    if (!m) return null;
+    var type = m[1] || "image/jpeg";
+    var bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new File([bytes], name, { type: type });
+  }
+  /* 通過後分享去 WhatsApp 群組：網頁唔可以自動代發，要管理員撳分享揀群組。
+     用覆核清單已載入嘅 img（後端通過後已刪原圖，唔好再 fetch）。 */
+  function shareArtworkWhatsApp(w) {
+    var text = "🎨【小小創客魔法島】" + (w.owner || "") + " 嘅作品「" + (w.title || "") + "」覆核通過啦！";
+    var ext = /png/.test(String(w.img).slice(0, 30)) ? "png" : /webp/.test(String(w.img).slice(0, 30)) ? "webp" : "jpg";
+    var file = null;
+    try { file = dataUrlToFile(w.img, "magic-artwork." + ext); } catch (e) {}
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], text: text }).catch(function (e) {
+        if (e && e.name === "AbortError") return;
+        openWhatsAppGroupFallback();
+      });
+      return;
+    }
+    openWhatsAppGroupFallback();
+  }
+  function openWhatsAppGroupFallback() {
+    var url = (typeof WHATSAPP_GROUP_URL !== "undefined") ? WHATSAPP_GROUP_URL : "";
+    if (url) window.open(url, "_blank", "noopener");
+    setStatus("💚 呢部裝置唔支援直接分享圖片檔，已開啟 WhatsApp 群組；請喺群組用附件（📎）手動揀返上面張作品圖傳送（可以長按張圖儲存先）。");
+  }
+  function loadAdminArtworks() {
+    var box = document.getElementById("magic-cloud-artwork-list");
+    if (!box) return;
+    box.innerHTML = "<p>讀緊待覆核作品…</p>";
+    api("/api/admin/artworks").then(function (res) {
+      if (!res.ok) { box.innerHTML = "<p>❌ " + cesc(res.error || "讀唔到待覆核作品。") + "</p>"; return; }
+      var list = res.artworks || [];
+      adminArtworksById = {};
+      list.forEach(function (w) { adminArtworksById[w.id] = w; });
+      if (!list.length) { box.innerHTML = "<p>🎉 冇待覆核作品，全部覆核完啦。</p>"; return; }
+      box.innerHTML = "<p><b>🎨 待覆核作品（" + list.length + " 幅）</b></p>" + list.map(function (w) {
+        return "<div data-art-card=\"" + cesc(w.id) + "\" style=\"border:1px solid #d1c4e9;border-radius:12px;padding:10px;margin-top:10px\">" +
+          "<img src=\"" + cesc(w.img) + "\" alt=\"\" style=\"width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:8px\">" +
+          "<p><b>「" + cesc(w.title) + "」</b>・作者：" + cesc(w.owner) + "</p>" +
+          "<p>" + cesc(w.descr) + "</p>" +
+          "<p>材料：" + cesc(w.materials) + "<br><span style=\"color:#78909c\">" +
+          cesc(new Date(w.createdAt || Date.now()).toLocaleString()) + "</span></p>" +
+          "<button type=\"button\" data-art-review=\"" + cesc(w.id) + "\" data-decision=\"approved\">✅ 通過</button>" +
+          "<button type=\"button\" class=\"warn\" data-art-review=\"" + cesc(w.id) + "\" data-decision=\"rejected\">❌ 拒絕</button>" +
+          "</div>";
+      }).join("");
+      box.querySelectorAll("[data-art-review]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          reviewArtwork(b.getAttribute("data-art-review"), b.getAttribute("data-decision"));
+        });
+      });
+    }).catch(function () {
+      box.innerHTML = "<p>❌ 連唔到雲端，稍後再試。</p>";
+    });
+  }
+  function reviewArtwork(id, decision) {
+    var box = document.getElementById("magic-cloud-artwork-list");
+    if (box) box.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    api("/api/admin/artworks/review", {
+      method: "POST", body: { id: id, decision: decision }
+    }).then(function (res) {
+      if (!res.ok) { setStatus("❌ " + (res.error || "覆核失敗，請再試。")); loadAdminArtworks(); return; }
+      if (decision === "approved") {
+        /* 唔即刻刷新清單：留住呢張卡俾管理員分享（雲端原圖已刪，靠已載入嘅 img） */
+        setStatus("✅ 已通過一幅作品。撳「💚 分享去 WhatsApp」傳去群組俾大家睇啦（要自己揀群組，唔會自動傳出）。");
+        var w = adminArtworksById[id];
+        var card = box ? box.querySelector('[data-art-card="' + id + '"]') : null;
+        if (card && w) {
+          card.querySelectorAll("[data-art-review]").forEach(function (b) { b.remove(); });
+          var shareBtn = document.createElement("button");
+          shareBtn.type = "button";
+          shareBtn.textContent = "💚 分享去 WhatsApp";
+          shareBtn.addEventListener("click", function () { shareArtworkWhatsApp(w); });
+          card.appendChild(shareBtn);
+          var doneBtn = document.createElement("button");
+          doneBtn.type = "button";
+          doneBtn.textContent = "完成／刷新清單";
+          doneBtn.addEventListener("click", loadAdminArtworks);
+          card.appendChild(doneBtn);
+          if (box) box.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+          return;
+        }
+      } else setStatus("❌ 已拒絕一幅作品。");
+      loadAdminArtworks();
+    }).catch(function () {
+      setStatus("❌ 連唔到雲端，覆核未完成。");
+      loadAdminArtworks();
     });
   }
 
