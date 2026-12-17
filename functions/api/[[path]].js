@@ -152,6 +152,16 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_sessions_name_key ON sessions(name_key)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS artworks (" +
+    "id TEXT PRIMARY KEY, owner TEXT NOT NULL, owner_name TEXT NOT NULL DEFAULT '', " +
+    "title TEXT NOT NULL, descr TEXT NOT NULL DEFAULT '', materials TEXT NOT NULL DEFAULT '', " +
+    "img TEXT NOT NULL DEFAULT '', hash TEXT NOT NULL, " +
+    "status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, reviewed_at INTEGER)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_artworks_owner_status ON artworks(owner, status)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_artworks_status_created ON artworks(status, created_at)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -369,6 +379,100 @@ async function handleSaplingState(request, env) {
   return json({ ok: true, state, updatedAt: row.updated_at });
 }
 
+
+/* ---------- 魔法島作品雲端覆核 ---------- */
+const MAX_ARTWORK_IMG_CHARS = 2500000;
+const MAX_PENDING_ARTWORKS = 5;
+
+async function handleArtworkSubmit(request, env) {
+  const account = await authenticate(request, env.DB, "magic");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確或者作品太大。", 400);
+  const title = String(body.title || "").trim().slice(0, 60);
+  const descr = String(body.descr || "").trim().slice(0, 500);
+  const materials = String(body.materials || "").trim().slice(0, 200);
+  const img = typeof body.img === "string" ? body.img : "";
+  const hash = String(body.hash || "").trim().slice(0, 128);
+  if (!title || !descr || !materials) return err("請填好題目、創作說明同工具／材料。", 400);
+  if (!hash) return err("作品資料唔完整，未能提交覆核。", 400);
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img)) {
+    return err("只接受 JPEG／PNG／WebP 圖片。", 400);
+  }
+  if (img.length > MAX_ARTWORK_IMG_CHARS) return err("張相太大，請縮細之後再上傳。", 400);
+  // 同一幅圖已經交咗覆核：當成功處理，唔好重複入清單
+  const dup = await env.DB.prepare(
+    "SELECT id, status FROM artworks WHERE owner = ? AND hash = ? AND status = 'pending'")
+    .bind(account.name_key, hash).first();
+  if (dup) return json({ ok: true, id: dup.id, status: dup.status, duplicate: true });
+  const pending = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM artworks WHERE owner = ? AND status = 'pending'")
+    .bind(account.name_key).first();
+  if (pending && Number(pending.n) >= MAX_PENDING_ARTWORKS) {
+    return err("你已經有 " + MAX_PENDING_ARTWORKS + " 幅作品等緊覆核，等管理員覆核完先再交新作啦。", 409);
+  }
+  const id = "AW" + [...randomBytes(12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT INTO artworks (id, owner, owner_name, title, descr, materials, img, hash, status, created_at, reviewed_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)")
+    .bind(id, account.name_key, account.name, title, descr, materials, img, hash, now).run();
+  return json({ ok: true, id, status: "pending", createdAt: now });
+}
+
+async function handleArtworksMine(request, env) {
+  const account = await authenticate(request, env.DB, "magic");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const rows = await env.DB.prepare(
+    "SELECT id, title, hash, status, created_at, reviewed_at FROM artworks " +
+    "WHERE owner = ? ORDER BY created_at DESC LIMIT 50")
+    .bind(account.name_key).all();
+  const artworks = (rows && rows.results ? rows.results : []).map((r) => ({
+    id: r.id, title: r.title, hash: r.hash, status: r.status,
+    createdAt: r.created_at, reviewedAt: r.reviewed_at,
+  }));
+  return json({ ok: true, artworks });
+}
+
+async function requireMagicAdmin(request, env) {
+  const account = await authenticate(request, env.DB, "magic");
+  if (!account || account.name_key !== ADMIN_NAME_KEY) return null;
+  return account;
+}
+
+async function handleAdminArtworks(request, env) {
+  const account = await requireMagicAdmin(request, env);
+  if (!account) return err("只有管理員可以覆核作品。", 403);
+  const rows = await env.DB.prepare(
+    "SELECT id, owner, owner_name, title, descr, materials, img, hash, status, created_at " +
+    "FROM artworks WHERE status = 'pending' ORDER BY created_at ASC LIMIT 20").all();
+  const artworks = (rows && rows.results ? rows.results : []).map((r) => ({
+    id: r.id, owner: r.owner_name || r.owner, title: r.title, descr: r.descr,
+    materials: r.materials, img: r.img, hash: r.hash, status: r.status,
+    createdAt: r.created_at,
+  }));
+  return json({ ok: true, artworks });
+}
+
+async function handleAdminArtworkReview(request, env) {
+  const account = await requireMagicAdmin(request, env);
+  if (!account) return err("只有管理員可以覆核作品。", 403);
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const id = String(body.id || "").trim();
+  const decision = body.decision === "approved" ? "approved"
+    : body.decision === "rejected" ? "rejected" : null;
+  if (!id || !decision) return err("覆核資料唔正確。", 400);
+  const now = Date.now();
+  // 覆核完即刪原圖慳位，只留記錄
+  const result = await env.DB.prepare(
+    "UPDATE artworks SET status = ?, reviewed_at = ?, img = '' WHERE id = ? AND status = 'pending'")
+    .bind(decision, now, id).run();
+  const changes = result && result.meta ? Number(result.meta.changes || 0) : 0;
+  if (!changes) return err("呢幅作品已經覆核咗或者搵唔到。", 409);
+  return json({ ok: true, id, status: decision, reviewedAt: now });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -394,6 +498,10 @@ export async function onRequest(context) {
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
     if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
+    if (path === "/api/artworks" && request.method === "POST") return handleArtworkSubmit(request, env);
+    if (path === "/api/artworks/mine" && request.method === "GET") return handleArtworksMine(request, env);
+    if (path === "/api/admin/artworks" && request.method === "GET") return handleAdminArtworks(request, env);
+    if (path === "/api/admin/artworks/review" && request.method === "POST") return handleAdminArtworkReview(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
