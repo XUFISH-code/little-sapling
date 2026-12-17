@@ -1,0 +1,285 @@
+// 小樹苗學堂大冒險 — Cloudflare Pages Function 雲端帳戶同步後端
+// 需要 D1 binding：DB；管理員（衰魚）首次註冊需要環境變數 ADMIN_CLAIM_CODE。
+// 只接受同源請求（不輸出 CORS 標頭）。切勿記錄密碼或 session token。
+
+const MAX_SNAPSHOT_BYTES = 3 * 1024 * 1024;
+const MAX_BODY_BYTES = MAX_SNAPSHOT_BYTES + 64 * 1024;
+const PBKDF2_ITERATIONS = 100000;
+const SESSION_MS = 180 * 24 * 60 * 60 * 1000;
+const ADMIN_NAME_KEY = "衰魚";
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+function err(message, status = 400, extra = {}) {
+  return json({ ok: false, error: message, ...extra }, status);
+}
+
+// 與前端 userNameKey()/normalizeUserName() 保持一致
+export function nameKey(name) {
+  let s = String(name == null ? "" : name).replace(/[\u200B-\u200D\uFEFF]/g, "");
+  if (s.normalize) s = s.normalize("NFKC");
+  s = s.replace(/\s+/g, " ").trim()
+    .replace(/([\u3400-\u9FFF]) (?=[\u3400-\u9FFF0-9])/g, "$1")
+    .replace(/([0-9]) (?=[\u3400-\u9FFF])/g, "$1");
+  return s.replace(/\s+/g, "").toLowerCase();
+}
+function displayName(name) {
+  let s = String(name == null ? "" : name).replace(/[\u200B-\u200D\uFEFF]/g, "");
+  if (s.normalize) s = s.normalize("NFKC");
+  return s.replace(/\s+/g, " ").trim()
+    .replace(/([\u3400-\u9FFF]) (?=[\u3400-\u9FFF0-9])/g, "$1")
+    .replace(/([0-9]) (?=[\u3400-\u9FFF])/g, "$1")
+    .slice(0, 12).trim();
+}
+function normalizePassword(pw) { return String(pw == null ? "" : pw).trim(); }
+
+function bytesToB64(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function b64ToBytes(b64) {
+  const bin = atob(String(b64 || ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bytesToB64Url(bytes) {
+  return bytesToB64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function randomBytes(n) {
+  const out = new Uint8Array(n);
+  crypto.getRandomValues(out);
+  return out;
+}
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function hashPassword(password, saltBytes) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: saltBytes, iterations: PBKDF2_ITERATIONS },
+    key, 256);
+  return new Uint8Array(bits);
+}
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+function timingSafeEqualText(a, b) {
+  const ea = new TextEncoder().encode(String(a || ""));
+  const eb = new TextEncoder().encode(String(b || ""));
+  // 長度不同也要跑完整比較，避免太明顯的時序差異
+  let diff = ea.length ^ eb.length;
+  const n = Math.max(ea.length, eb.length, 1);
+  for (let i = 0; i < n; i++) diff |= (ea[i % Math.max(ea.length, 1)] || 0) ^ (eb[i % Math.max(eb.length, 1)] || 0);
+  return diff === 0;
+}
+
+// 驗證並清理 snapshot：移除裝置密碼、提示與舊存檔碼副本，永遠不存入雲端
+export function cleanSnapshot(snapshot) {
+  if (typeof snapshot !== "string") return null;
+  if (new TextEncoder().encode(snapshot).length > MAX_SNAPSHOT_BYTES) return null;
+  let data;
+  try { data = JSON.parse(snapshot); } catch { return null; }
+  if (!data || data.v !== 1 || typeof data.state !== "string" || !data.state) return null;
+  delete data.pw;
+  delete data.hint;
+  delete data.lastSave;
+  return JSON.stringify(data);
+}
+
+async function ensureTables(db) {
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS accounts (" +
+    "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, pass_salt TEXT NOT NULL, " +
+    "pass_hash TEXT NOT NULL, snapshot TEXT NOT NULL, version INTEGER NOT NULL, " +
+    "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS sessions (" +
+    "token_hash TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_sessions_name_key ON sessions(name_key)").run();
+}
+
+async function readJsonBody(request) {
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return null;
+  try { return JSON.parse(text || "{}"); } catch { return null; }
+}
+
+async function createSession(db, key) {
+  const token = bytesToB64Url(randomBytes(32));
+  const tokenHash = await sha256Hex(token);
+  await db.prepare("INSERT INTO sessions (token_hash, name_key, expires_at) VALUES (?, ?, ?)")
+    .bind(tokenHash, key, Date.now() + SESSION_MS).run();
+  return token;
+}
+
+async function authenticate(request, db) {
+  const header = request.headers.get("authorization") || "";
+  const m = header.match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  const tokenHash = await sha256Hex(m[1].trim());
+  const session = await db.prepare(
+    "SELECT token_hash, name_key, expires_at FROM sessions WHERE token_hash = ?")
+    .bind(tokenHash).first();
+  if (!session || session.expires_at <= Date.now()) {
+    if (session) {
+      await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+    }
+    return null;
+  }
+  const account = await db.prepare(
+    "SELECT name_key, name, snapshot, version, updated_at FROM accounts WHERE name_key = ?")
+    .bind(session.name_key).first();
+  return account || null;
+}
+
+async function handleRegister(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const name = displayName(body.name);
+  const key = nameKey(body.name);
+  const password = normalizePassword(body.password);
+  if (!key || !name) return err("請輸入角色名。", 400);
+  if (password.length < 4) return err("密碼至少要 4 個字。", 400);
+  if (password.length > 128) return err("密碼太長。", 400);
+  if (key === ADMIN_NAME_KEY) {
+    const expected = env.ADMIN_CLAIM_CODE;
+    if (!expected || !timingSafeEqualText(body.adminCode, expected)) {
+      return err("呢個係管理員帳戶，註冊需要正確嘅管理員認領碼。", 403);
+    }
+  }
+  const snapshot = cleanSnapshot(body.snapshot);
+  if (!snapshot) return err("進度資料唔正確或者太大，註冊唔到。", 400);
+
+  const existing = await env.DB.prepare(
+    "SELECT name_key FROM accounts WHERE name_key = ?").bind(key).first();
+  if (existing) return err("呢個角色名已經啟用咗雲端帳戶，請直接登入。", 409);
+
+  const salt = randomBytes(16);
+  const hash = await hashPassword(password, salt);
+  const now = Date.now();
+  try {
+    await env.DB.prepare(
+      "INSERT INTO accounts (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
+      .bind(key, name, bytesToB64(salt), bytesToB64(hash), snapshot, now, now).run();
+  } catch (e) {
+    // 併發註冊同名時以資料庫主鍵為準
+    if (String(e && e.message || e).match(/unique|constraint/i)) {
+      return err("呢個角色名已經啟用咗雲端帳戶，請直接登入。", 409);
+    }
+    throw e;
+  }
+  const token = await createSession(env.DB, key);
+  return json({ ok: true, token, name, version: 1, updatedAt: now });
+}
+
+async function handleLogin(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const key = nameKey(body.name);
+  const password = normalizePassword(body.password);
+  const account = key ? await env.DB.prepare(
+    "SELECT name_key, name, pass_salt, pass_hash, snapshot, version, updated_at " +
+    "FROM accounts WHERE name_key = ?").bind(key).first() : null;
+  // 帳戶不存在時也做一次同等成本的雜湊，回覆不洩露帳戶是否存在
+  const salt = account ? b64ToBytes(account.pass_salt) : new Uint8Array(16);
+  const candidate = await hashPassword(password || " ", salt);
+  const ok = !!account && password.length >= 4 &&
+    timingSafeEqual(candidate, b64ToBytes(account.pass_hash));
+  if (!ok) return err("角色名或密碼唔正確，或者呢個角色未啟用雲端帳戶。", 401);
+  await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?")
+    .bind(Date.now()).run();
+  const token = await createSession(env.DB, account.name_key);
+  return json({
+    ok: true, token, name: account.name, snapshot: account.snapshot,
+    version: account.version, updatedAt: account.updated_at,
+  });
+}
+
+async function handleSave(request, env) {
+  const account = await authenticate(request, env.DB);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const snapshot = cleanSnapshot(body.snapshot);
+  if (!snapshot) return err("進度資料唔正確或者太大，未能同步。", 400);
+  const baseVersion = Math.floor(Number(body.baseVersion));
+  if (!Number.isFinite(baseVersion) || baseVersion < 1) {
+    return err("同步版本唔正確，請重新登入下載最新進度。", 400);
+  }
+  const now = Date.now();
+  const result = await env.DB.prepare(
+    "UPDATE accounts SET snapshot = ?, version = version + 1, updated_at = ? " +
+    "WHERE name_key = ? AND version = ?")
+    .bind(snapshot, now, account.name_key, baseVersion).run();
+  const changes = result && result.meta ? Number(result.meta.changes || 0) : 0;
+  if (!changes) {
+    const current = await env.DB.prepare(
+      "SELECT name, snapshot, version, updated_at FROM accounts WHERE name_key = ?")
+      .bind(account.name_key).first();
+    return err("另一部裝置已經更新咗雲端進度，為免覆蓋，請揀用邊一份。", 409, {
+      conflict: true,
+      name: current.name, snapshot: current.snapshot,
+      version: current.version, updatedAt: current.updated_at,
+    });
+  }
+  return json({ ok: true, version: baseVersion + 1, updatedAt: now });
+}
+
+async function handleCommunity(request, env) {
+  const account = await authenticate(request, env.DB);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const rows = await env.DB.prepare(
+    "SELECT name, snapshot, version, updated_at FROM accounts " +
+    "WHERE name_key != ? ORDER BY updated_at DESC LIMIT 200")
+    .bind(account.name_key).all();
+  const users = (rows && rows.results ? rows.results : []).map((r) => ({
+    name: r.name, snapshot: r.snapshot, version: r.version, updatedAt: r.updated_at,
+  }));
+  return json({ ok: true, users });
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/api";
+  try {
+    if (path === "/api/health") {
+      if (request.method !== "GET") return err("方法唔正確。", 405);
+      let db = false;
+      if (env && env.DB) {
+        try {
+          await env.DB.prepare("SELECT 1 AS ok").first();
+          db = true;
+        } catch { db = false; }
+      }
+      return json({ ok: true, db });
+    }
+    if (!env || !env.DB) return err("雲端同步未設定好，請稍後再試。", 503);
+    await ensureTables(env.DB);
+    if (path === "/api/register" && request.method === "POST") return handleRegister(request, env);
+    if (path === "/api/login" && request.method === "POST") return handleLogin(request, env);
+    if (path === "/api/save" && request.method === "POST") return handleSave(request, env);
+    if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env);
+    return err("搵唔到呢個雲端功能。", 404);
+  } catch (e) {
+    // 不把內部錯誤或任何憑證寫入回覆
+    return err("雲端同步暫時出錯，請稍後再試。", 500);
+  }
+}
