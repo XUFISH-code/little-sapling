@@ -3449,31 +3449,15 @@ Promise.resolve(promise).then(v=>{if(done){if(onLate)try{onLate(v)}catch(e){}}
 else{done=true;clearTimeout(timer);res(v)}},
 e=>{if(!done){done=true;clearTimeout(timer);rej(e)}})})}
 async function decodeUploadBitmap(file,onMethod){
-/* 解碼逐種方法試，每種有時限，唔可以無限卡喺「縮細張相」：
-   方法1 createImageBitmap 縮細解碼 3秒 → 方法2 createImageBitmap 原尺寸 3秒
-   → 方法3 Image+objectURL 5秒。最差約11秒有結果。 */
-const closeLate=b=>{if(b&&b.close)try{b.close()}catch(e){}};
-if(window.createImageBitmap){
-const variants=[
-{label:L("縮細張相（方法1）","Resizing photo (method 1)"),ms:3000,
- opts:[{resizeWidth:1600,imageOrientation:"from-image"},{resizeWidth:1600}]},
-{label:L("縮細張相（方法2）","Resizing photo (method 2)"),ms:3000,
- opts:[{imageOrientation:"from-image"},null]}];
-for(const v of variants){
-if(onMethod)await onMethod(v.label);
-const deadline=Date.now()+v.ms;
-for(const opts of v.opts){
-const left=deadline-Date.now();if(left<=0)break;
-try{return await raceTimeout(
-opts?createImageBitmap(file,opts):createImageBitmap(file),left,closeLate)}
-catch(e){/* 唔支援選項/超時/解碼失敗：試下一個選項或下一個方法 */}}}}
-if(onMethod)await onMethod(L("縮細張相（方法3）","Resizing photo (method 3)"));
+/* Redmi 實測 createImageBitmap 會同步塞死主線程（timeout 都行唔到、波浪點停），
+   完全唔用。只用 Image+objectURL 非同步解碼，之後 canvas 逐步縮細。 */
+if(onMethod)await onMethod(L("讀緊張相","Reading photo"));
 return raceTimeout(new Promise((res,rej)=>{
 const url=URL.createObjectURL(file);const img=new Image();
 img.decoding="async";
 img.onload=()=>{URL.revokeObjectURL(url);res(img)};
 img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("decode"))};
-img.src=url}),5000)}
+img.src=url}),15000)}
 
 async function openUpload(file){if(!requireMe())return;
 if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
