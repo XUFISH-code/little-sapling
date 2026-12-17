@@ -26224,6 +26224,26 @@ armStoragePersistence();
   new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
+/* 清理殘留存檔碼文案（文字節點層面） */
+(function () {
+  var pairs = [
+    ["已自動存喺呢部裝置", "已自動上雲同步"],
+    ["全部資料會包入存檔碼，記得玩完一鍵存檔", "全部資料會自動同步去雲端"],
+    ["保管好你嘅進度", "雲端同步進度"]
+  ];
+  function clean() {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var node;
+    while ((node = walker.nextNode())) {
+      var t = node.nodeValue;
+      pairs.forEach(function (p) { t = t.split(p[0]).join(p[1]); });
+      if (t !== node.nodeValue) node.nodeValue = t;
+    }
+  }
+  clean();
+  new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>
