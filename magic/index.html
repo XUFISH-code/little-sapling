@@ -6319,15 +6319,26 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-rad
 function findPerson(key){const a=me();
  if(a&&normName(a.name)===key)return a;
  return (S.friends||{})[key]||Object.values(S.friends||{}).find(f=>normName(f.name)===key)}
+function publishedForRankTab(published,tab){
+ const list=Array.isArray(published)?published:[];
+ if(tab==="draw"||tab==="art"||tab==="artwork")return list.filter(w=>w&&w.kind==="draw");
+ if(tab==="code")return list.filter(w=>w&&w.kind==="code");
+ if(tab==="sci")return list.filter(w=>w&&w.kind==="sci");
+ return list}
 function viewPerson(key){const p=findPerson(key);if(!p)return;
+ const cats={total:["🏆",L("全部","All")],draw:["🎨",L("繪畫","Drawing")],
+  art:["🖼️",L("畫作","Artwork")],artwork:["🖼️",L("畫作","Artwork")],
+  code:["🤖",L("編程","Coding")],sci:["🔬",L("科學","Science")]};
+ const cat=cats[rankTab]||cats.total;
+ const works=publishedForRankTab(p.published,rankTab);
  openModal(`${namecardHTML(p)}
- <h3 style="margin-top:16px">📮 已發佈作品（${(p.published||[]).length}）</h3>
- ${(p.published||[]).length?p.published.map(w=>`<button class="rankrow" onclick="viewWork('${esc(key)}','${w.id}')">
+ <h3 style="margin-top:16px">📮 ${cat[0]} ${cat[1]}${L("已發佈作品"," published works")}（${works.length}）</h3>
+ ${works.length?works.map(w=>`<button class="rankrow" onclick="viewWork('${esc(key)}','${w.id}')">
   <span style="font-size:1.5rem">${w.kind==="draw"?"🎨":w.kind==="code"?"🤖":"🔬"}</span>
   <span style="flex:1"><b>${esc(w.title)}</b><br><span class="small muted">${fmtTime(w.ts)}</span></span>
   <span class="tag warn">${w.score+" 分"}</span></button>`).join("")
- :'<p class="muted bold">未有已發佈作品。</p>'}
- <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">關閉</button>`)}
+ :`<p class="muted bold">${L("未有","No ")}${cat[1]}${L("作品"," works yet")}。</p>`}
+ <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">${L("關閉","Close")}</button>`)}
 function viewWork(personKey,workId){const p=findPerson(personKey);const w=(p.published||[]).find(x=>x.id===workId);if(!w)return;if(w.kind==="sci"&&!["sci","publish","rank"].includes(curPage))return;
  openModal(`<span class="tag grape">${w.kind==="draw"?"🎨 繪畫作品":w.kind==="code"?"🤖 編程創作":"🔬 科學觀察"}</span>
  <h2 style="margin-top:8px">${esc(w.title)}</h2>
