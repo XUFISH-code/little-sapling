@@ -151,6 +151,10 @@ async function ensureTables(db) {
   } catch (e) { /* 欄位已存在 */ }
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_sessions_name_key ON sessions(name_key)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS visits (" +
+    "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
+    "PRIMARY KEY (app, day))").run();
 }
 
 async function readJsonBody(request) {
@@ -308,6 +312,50 @@ async function handleCommunity(request, env, url) {
   return json({ ok: true, users });
 }
 
+async function handleVisit(request, env) {
+  const body = await readJsonBody(request);
+  const app = appOf(body, null);
+  if (!app) return err("app 唔正確。", 400);
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  await env.DB.prepare(
+    "INSERT INTO visits (app, day, count) VALUES (?, ?, 1) " +
+    "ON CONFLICT(app, day) DO UPDATE SET count = count + 1")
+    .bind(app, day).run();
+  return json({ ok: true });
+}
+
+async function handleAdminStats(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account || account.name_key !== ADMIN_NAME_KEY) {
+    return err("只有管理員可以睇使用量。", 403);
+  }
+  const now = Date.now();
+  const out = { ok: true, now, apps: {} };
+  for (const [app, table] of Object.entries(APP_TABLES)) {
+    const rows = await env.DB.prepare(
+      "SELECT name, version, created_at, updated_at, LENGTH(snapshot) AS bytes FROM " +
+      table + " ORDER BY updated_at DESC LIMIT 500").all();
+    const users = (rows && rows.results ? rows.results : []).map((r) => ({
+      name: r.name, version: r.version, createdAt: r.created_at,
+      updatedAt: r.updated_at, bytes: r.bytes,
+    }));
+    const visits = await env.DB.prepare(
+      "SELECT day, count FROM visits WHERE app = ? ORDER BY day DESC LIMIT 14")
+      .bind(app).all();
+    const visitRows = visits && visits.results ? visits.results : [];
+    out.apps[app] = {
+      accounts: users.length,
+      active24h: users.filter((u) => now - u.updatedAt < 86400000).length,
+      active7d: users.filter((u) => now - u.updatedAt < 7 * 86400000).length,
+      totalBytes: users.reduce((a, u) => a + (u.bytes || 0), 0),
+      users,
+      visits: visitRows,
+      visitsTotal: visitRows.reduce((a, v) => a + v.count, 0),
+    };
+  }
+  return json(out);
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -330,6 +378,8 @@ export async function onRequest(context) {
     if (path === "/api/login" && request.method === "POST") return handleLogin(request, env);
     if (path === "/api/save" && request.method === "POST") return handleSave(request, env);
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
+    if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
+    if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
