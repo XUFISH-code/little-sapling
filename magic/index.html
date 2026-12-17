@@ -6472,7 +6472,26 @@ let p;try{p=decodePayload(r.code,"MAKER1.")}catch(e){return}
 if(isTestPayload(p))return;
  const i=S.adminRecords.findIndex(x=>normName(x.name)===normName(p.n));
  if(i>-1&&(S.adminRecords[i].savedAt||0)>=(p.savedAt||0))return;
- const rec={name:p.n,grade:p.g,gender:p.sex,stars:p.stars||0,avatar:p.av||0,avs:p.avs||null,nc:sanitizeNamecard({gender:p.sex,namecard:p.nc||{}}),skyGrowth:p.sky||0,savedAt:p.savedAt||Date.now(),cod<script>
+ const rec={name:p.n,grade:p.g,gender:p.sex,stars:p.stars||0,avatar:p.av||0,avs:p.avs||null,nc:sanitizeNamecard({gender:p.sex,namecard:p.nc||{}}),skyGrowth:p.sky||0,savedAt:p.savedAt||Date.now(),code:r.code};
+ if(i>-1)S.adminRecords[i]=rec;else S.adminRecords.push(rec)}
+/* ============ 啟動 ============ */
+$("#btnLang").onclick=()=>setLang(S.lang==="zh"?"en":"zh");
+$("#btnAnn").onclick=()=>go("ann");
+try{initXmasMusic()}catch(e){console.error(e)}
+try{renderNav()}catch(e){console.error(e)}
+try{renderHeader()}catch(e){console.error(e)}
+go("home");
+if(!$("#app").innerHTML.trim())pageFallback("home",new Error("boot empty"));
+window.addEventListener("pageshow",()=>renderHeader());
+
+
+
+
+
+
+
+</script>
+<script>
 /* 小小創客魔法島 — 雲端帳戶同步 overlay（magic-cloud-overlay-v1）
    日常進度自動同步到 Cloudflare（同小樹苗共用 /api，app:"magic" 分開帳戶）；
    MAKER1. 備份碼保留作第一次匯入／緊急備份。
@@ -6972,25 +6991,6 @@ if(isTestPayload(p))return;
     checkHealth();
   }
 })();
-
-</script>
-e:r.code};
- if(i>-1)S.adminRecords[i]=rec;else S.adminRecords.push(rec)}
-/* ============ 啟動 ============ */
-$("#btnLang").onclick=()=>setLang(S.lang==="zh"?"en":"zh");
-$("#btnAnn").onclick=()=>go("ann");
-try{initXmasMusic()}catch(e){console.error(e)}
-try{renderNav()}catch(e){console.error(e)}
-try{renderHeader()}catch(e){console.error(e)}
-go("home");
-if(!$("#app").innerHTML.trim())pageFallback("home",new Error("boot empty"));
-window.addEventListener("pageshow",()=>renderHeader());
-
-
-
-
-
-
 
 </script>
 </body>
