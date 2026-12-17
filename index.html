@@ -26317,6 +26317,84 @@ armStoragePersistence();
   } catch (e) {}
 })();
 
+/* 小作文雲端化：唔使再傳 QR 去 WhatsApp，自動收集雲端作文排名 */
+(function () {
+  var lastFetch = 0, cached = null;
+  function weekStart() {
+    var now = new Date(Date.now() + 8 * 3600 * 1000);
+    var day = (now.getUTCDay() + 6) % 7;
+    now.setUTCDate(now.getUTCDate() - day);
+    now.setUTCHours(0, 0, 0, 0);
+    return now.getTime() - 8 * 3600 * 1000;
+  }
+  function collect(users) {
+    var start = weekStart(), out = [], seen = {};
+    function addEssays(name, essays) {
+      (essays || []).forEach(function (e) {
+        if (!e || e.ts < start) return;
+        var key = name + "|" + e.title + "|" + e.ts;
+        if (seen[key]) return; seen[key] = 1;
+        out.push({ author: name, title: e.title, score: e.score, grade: e.grade, ts: e.ts });
+      });
+    }
+    try {
+      S.users.forEach(function (u) { addEssays(u.name, u.essays); });
+    } catch (e) {}
+    (users || []).forEach(function (account) {
+      try {
+        var snap = JSON.parse(account.snapshot);
+        var incoming = decodeSaveV2Bytes(b64ToBytes(snap.state));
+        incoming.users.forEach(function (u) {
+          if (userNameKey(u.name) === userNameKey(account.name)) addEssays(account.name, u.essays);
+        });
+      } catch (e) {}
+    });
+    out.sort(function (a, b) { return b.score - a.score || b.ts - a.ts; });
+    return out.slice(0, 10);
+  }
+  function renderRank(box, list) {
+    if (!list.length) {
+      box.innerHTML = "<p><b>☁️ 本週小作文雲端排名</b><br>今個星期仲未有作文上雲，寫好保存就會自動參加，唔使再傳 QR 俾管理員。</p>";
+      return;
+    }
+    box.innerHTML = "<p><b>☁️ 本週小作文雲端排名</b>（自動收集，唔使傳 QR）</p><p>" +
+      list.map(function (e, i) {
+        return (i + 1) + ". " + cesc(e.author) + "《" + cesc(e.title) + "》" + e.score + " 分";
+      }).join("<br>") + "</p>";
+  }
+  function inject() {
+    var btns = document.querySelectorAll("button");
+    var anchor = null;
+    btns.forEach(function (b) {
+      var t = b.textContent || "";
+      if (t.indexOf("傳 QR 去 WhatsApp") >= 0 || t.indexOf("生成 QR Code") >= 0 ||
+          t.indexOf("複製文章碼") >= 0) {
+        b.style.display = "none";
+        if (!anchor) anchor = b;
+      }
+    });
+    if (!anchor || document.getElementById("sapling-cloud-essay-rank")) return;
+    var box = document.createElement("div");
+    box.id = "sapling-cloud-essay-rank";
+    box.style.cssText = "background:#f1f8e9;border-radius:12px;padding:12px;margin:10px 0";
+    box.innerHTML = "<p><b>☁️ 本週小作文雲端排名</b><br>載入緊…</p>";
+    anchor.parentNode.insertBefore(box, anchor);
+    var cloud = null;
+    try { cloud = JSON.parse(localStorage.getItem("sapling-cloud-v1") || "null"); } catch (e) {}
+    if (!cloud || !cloud.token) { renderRank(box, collect([])); return; }
+    if (cached && Date.now() - lastFetch < 60000) { renderRank(box, cached); return; }
+    fetch("/api/community", { headers: { authorization: "Bearer " + cloud.token } })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        cached = collect(res.users || []); lastFetch = Date.now();
+        renderRank(box, cached);
+      })
+      .catch(function () { renderRank(box, collect([])); });
+  }
+  setInterval(inject, 1000);
+  inject();
+})();
+
 </script>
 </body>
 </html>
