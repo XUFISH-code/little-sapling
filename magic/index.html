@@ -3328,6 +3328,7 @@ function pageGallery(){if(!requireMe())return;const a=me();
   ${!isUp?`<button class="btn sm" onclick="reopenDraw('${g.id}')">✏️ ${L("重開再畫","Reopen")}</button>`:""}
   ${st==="approved"?`<button class="btn sm ghost" onclick="publishFromGallery('${g.id}')">📮 ${L("發佈","Publish")}</button>`:""}
   ${isUp&&st==="approved"&&g.img&&!g.imgMissing?`<button class="btn sm wa" onclick="shareApprovedArtworkWhatsApp('${g.id}')">💚 ${L("分享去 WhatsApp","Share to WhatsApp")}</button>`:""}
+  ${isUp&&st==="pending"?`<button class="btn sm" onclick="submitArtworkToCloudManual('${g.id}')">☁️ ${L("交雲端覆核","Send for cloud review")}</button>`:""}
   <button class="btn sm sun" onclick="showAdviceGallery('${g.id}')">🧑‍🏫 ${L("小老師建議","Teacher tips")}</button>
   ${isUp&&(st==="pending"||st==="needs_evidence")?`<button class="btn sm" onclick="showSubmissionImage('${g.id}',false)">📮 ${L("審核提交圖","Submission image")}</button>
   <button class="btn sm ghost" onclick="attachEvidence('${g.id}')">📷 ${L("附加過程圖","Add process photo")}</button>
@@ -3631,18 +3632,61 @@ toast(L("提交出咗問題，請再撳一次提交。","Submit ran into a probl
 /* --- 作品雲端覆核（v8 no-decode 之上加：提交背景上雲，開頁/入作品簿同步結果）--- */
 function magicCloudSession(){try{const c=JSON.parse(localStorage.getItem("magic-cloud-v1")||"null");
 return c&&c.token&&c.app==="magic"?c:null}catch(e){return null}}
-function submitArtworkToCloud(item){const cloud=magicCloudSession();const a=me();
-if(!cloud||!a||isTester()||normName(cloud.name)!==normName(a.name))return;
-fetch("/api/artworks",{method:"POST",headers:{"content-type":"application/json",
-authorization:"Bearer "+cloud.token},body:JSON.stringify({title:item.title,descr:item.desc,
-materials:item.materials,img:item.img,hash:item.review.hash})})
-.then(r=>r.json()).then(res=>{
-if(res&&res.ok)toast(L("☁️ 作品已交管理員雲端覆核，覆核完會自動更新。","☁️ Sent for cloud admin review; the result will update automatically."));
-else toast(L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核：","⚠️ Saved in your portfolio, but cloud review submit failed: ")+((res&&res.error)||""))})
-.catch(()=>toast(L("⚠️ 作品已保存喺作品簿，但暫時交唔到雲端覆核，連返網再開作品簿會再試。","⚠️ Saved in your portfolio; cloud review will retry when you reopen the portfolio online.")))}
+function cloudReviewSession(){const cloud=magicCloudSession();const a=me();
+if(!cloud||!a||isTester()||normName(cloud.name)!==normName(a.name))return null;
+return{cloud,a}}
+function isCloudReviewCandidate(g){return !!(g&&!g.test&&g.source==="upload"&&g.review&&g.review.status==="pending"&&
+g.review.hash&&!g.imgMissing&&typeof g.img==="string"&&/^data:image\/(?:jpeg|png|webp);base64,/.test(g.img))}
+const _cloudArtSubmitting=new Set();
+async function submitArtworkToCloud(item,opts){
+opts=opts||{};
+if(!item||!item.review)return false;
+if(item.review.cloudSubmitted&&!opts.force)return true;
+const sess=cloudReviewSession();
+if(!sess||!isCloudReviewCandidate(item))return false;
+const key=item.id||item.review.hash;
+if(_cloudArtSubmitting.has(key))return false;
+_cloudArtSubmitting.add(key);
+try{
+const r=await fetch("/api/artworks",{method:"POST",headers:{"content-type":"application/json",
+authorization:"Bearer "+sess.cloud.token},body:JSON.stringify({title:item.title,descr:item.desc||"",
+materials:item.materials||"",img:item.img,hash:item.review.hash})});
+const res=await r.json().catch(()=>null);
+if(res&&res.ok){
+item.review.cloudSubmitted=true;item.review.cloudSubmittedAt=Date.now();
+delete item.review.cloudSubmitFailedAt;touch();
+if(!opts.quietSuccess)toast(L("☁️ 已交雲端覆核","☁️ Sent for cloud review"));
+return true}
+throw new Error((res&&res.error)||("HTTP "+r.status))
+}catch(e){
+item.review.cloudSubmitFailedAt=Date.now();touch();
+if(!opts.quietFailure)toast(L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核：","⚠️ Saved in your portfolio, but cloud review submit failed: ")+((e&&e.message)||""));
+return false
+}finally{_cloudArtSubmitting.delete(key)}}
+async function submitPendingArtworksToCloud(){
+const sess=cloudReviewSession();if(!sess)return 0;
+const now=Date.now();
+const pending=(sess.a.gallery||[]).filter(g=>isCloudReviewCandidate(g)&&!g.review.cloudSubmitted&&
+!(g.review.cloudSubmitFailedAt&&now-g.review.cloudSubmitFailedAt<5*60*1000));
+let sent=0;
+for(const item of pending){
+if(await submitArtworkToCloud(item,{quietSuccess:true,quietFailure:true}))sent++}
+if(sent)toast(L("☁️ 已交雲端覆核","☁️ Sent for cloud review")+(sent>1?"（"+sent+L(" 幅"," artworks")+"）":""));
+return sent}
+async function submitArtworkToCloudManual(id){
+const a=me();const item=a&&(a.gallery||[]).find(g=>g.id===id);
+if(!item)return;
+if(isTester()||item.test){toast(L("🧪 測試員唔入覆核清單，請用正式角色提交。","🧪 Tester artworks do not enter the review queue. Please use a real character."));return}
+const cloud=magicCloudSession();
+if(!cloud){toast(L("☁️ 未登入雲端，請先撳左下 ☁️ 登入雲端再交覆核。","☁️ Not logged in to cloud. Tap ☁️ at bottom left to log in first."));return}
+if(normName(cloud.name)!==normName(a.name)){toast(L("☁️ 雲端登入帳戶同目前角色唔同，請先用目前角色登入雲端。","☁️ The cloud account does not match the current character. Please log in as this character first."));return}
+if(!isCloudReviewCandidate(item)){toast(L("⚠️ 呢幅作品本地冇原圖，交唔到雲端覆核。","⚠️ The original image is not on this device, so it cannot be sent for cloud review."));return}
+await submitArtworkToCloud(item,{force:true})}
 let _artSyncBusy=false,_artSyncAt=0;
-function syncArtworkReviews(){const cloud=magicCloudSession();const a=me();
-if(!cloud||!a||isTester()||normName(cloud.name)!==normName(a.name))return;
+function syncArtworkReviews(){const sess=cloudReviewSession();
+if(!sess)return;
+const cloud=sess.cloud,a=sess.a;
+submitPendingArtworksToCloud().then(()=>{
 if(_artSyncBusy||Date.now()-_artSyncAt<30000)return;
 _artSyncBusy=true;_artSyncAt=Date.now();
 fetch("/api/artworks/mine",{headers:{authorization:"Bearer "+cloud.token}})
@@ -3651,7 +3695,9 @@ if(!res||!res.ok||!Array.isArray(res.artworks))return;
 const byHash={};res.artworks.forEach(w=>{if(w.hash)byHash[w.hash]=w});
 let approved=0,rejected=0,changed=false;
 for(const g of a.gallery){if(!g.review||!["pending","needs_evidence"].includes(g.review.status))continue;
-const w=byHash[g.review.hash];if(!w||!["approved","rejected"].includes(w.status))continue;
+const w=byHash[g.review.hash];if(!w)continue;
+if(!g.review.cloudSubmitted){g.review.cloudSubmitted=true;delete g.review.cloudSubmitFailedAt;changed=true}
+if(!["approved","rejected"].includes(w.status))continue;
 g.review.status=w.status;g.review.decidedAt=w.reviewedAt||Date.now();
 g.review.reason=w.status==="approved"?L("管理員雲端覆核通過","Approved by admin cloud review")
 :L("管理員雲端覆核未通過","Not approved in admin cloud review");
@@ -3665,7 +3711,7 @@ if(changed){touch();
 if(approved)toast(L("✅🎉 有 "+approved+" 幅作品覆核通過，可以發佈同計分啦！","✅🎉 "+approved+" artwork(s) approved — you can publish and score them now!"));
 if(rejected)toast(L("❌ 有 "+rejected+" 幅作品覆核未通過，親手畫一幅新作再上傳啦。","❌ "+rejected+" artwork(s) not approved. Draw a new one yourself and upload again."));
 if(curPage==="gallery"&&!document.querySelector("#modalBack.on"))go("gallery")}})
-.catch(()=>{_artSyncBusy=false})}
+.catch(()=>{_artSyncBusy=false})})}
 /* --- App 即時審核三級判定 + 💚 一按傳俾管理員記錄（作品碼 MAKERA1.） ---
 作品碼格式：MAKERA1. + base64url（pako 壓縮 JSON），欄位：
 v=1, k="art", id=作品 id, t=題目, n=作者名, g=年級(1-6),
@@ -6306,7 +6352,9 @@ review:g.review?{status:g.review.status,rid:g.review.rid,hash:g.review.hash,shor
 flags:g.review.flags||[],evidence:g.review.evidence||[],suspects:g.review.suspects||[],
 decisionBy:g.review.decisionBy||"",score:typeof g.review.score==="number"?g.review.score:null,
 metrics:g.review.metrics||null,reason:g.review.reason||"",submittedAt:g.review.submittedAt,
-decidedAt:g.review.decidedAt||0,adminNote:g.review.adminNote||"",rewarded:!!g.review.rewarded,thumb:g.review.thumb}:null})),
+decidedAt:g.review.decidedAt||0,adminNote:g.review.adminNote||"",rewarded:!!g.review.rewarded,
+cloudSubmitted:!!g.review.cloudSubmitted,cloudSubmittedAt:g.review.cloudSubmittedAt||0,
+cloudSubmitFailedAt:g.review.cloudSubmitFailedAt||0,thumb:g.review.thumb}:null})),
  savedAt:a.savedAt||Date.now()}}
 function payloadToProfile(p){return{name:p.n,tester:!!p.test,grade:p.g,gender:p.sex,salt:p.salt,hash:p.hash,
  xp:p.xp||0,coins:p.coins||0,stars:p.stars||0,nutrients:p.nut||0,skyGrowth:p.sky||0,
