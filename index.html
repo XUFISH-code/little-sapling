@@ -25740,5 +25740,463 @@ checkBackupAutoSave();
 armStoragePersistence();
 
 </script>
+<!-- sapling-cloud-overlay -->
+<script>
+/* 小樹苗學堂大冒險 — 雲端帳戶同步 overlay
+   日常進度自動同步到 Cloudflare；HK3. 存檔碼保留作第一次匯入／緊急備份。
+   本機只保存 session token，永遠不保存雲端密碼。 */
+(function () {
+  "use strict";
+  if (window.__saplingCloudOverlay) return;
+  window.__saplingCloudOverlay = true;
+
+  var CLOUD_KEY = "sapling-cloud-v1";
+  var cloud = null;          // {name, token, version}
+  var statusText = "未登入雲端帳戶";
+  var busy = false;
+  var uploading = false;
+  var lastSyncedHash = "";
+  var conflict = null;       // {snapshot, version, updatedAt}
+  var healthOk = null;       // null=未檢查 true/false
+  var debounceTimer = null;
+
+  try {
+    var saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
+    if (saved && saved.name && saved.token && saved.version) cloud = saved;
+  } catch (e) { cloud = null; }
+  if (cloud) statusText = "已登入「" + cloud.name + "」，進度會自動同步";
+
+  function cesc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function saveCloud() {
+    try {
+      if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
+      else localStorage.removeItem(CLOUD_KEY);
+    } catch (e) {}
+  }
+  function setStatus(text) {
+    statusText = text;
+    var el = document.getElementById("sapling-cloud-status");
+    if (el) el.textContent = text;
+    var btn = document.getElementById("sapling-cloud-btn");
+    if (btn) btn.title = "雲端同步：" + text;
+    var dot = document.getElementById("sapling-cloud-dot");
+    if (dot) dot.style.background = conflict ? "#e53935" : (cloud ? "#43a047" : "#bdbdbd");
+  }
+
+  /* ---------- snapshot 處理 ---------- */
+  function strippedSnapshotObject() {
+    var raw = null;
+    try { raw = localStorage.getItem(AUTO_SAVE_KEY); } catch (e) {}
+    if (!raw) return null;
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return null; }
+    if (!data || data.v !== 1 || typeof data.state !== "string") return null;
+    delete data.pw; delete data.hint; delete data.lastSave;
+    return data;
+  }
+  function snapshotHash(data) {
+    if (!data) return "";
+    var copy = {};
+    Object.keys(data).forEach(function (k) { if (k !== "at") copy[k] = data[k]; });
+    var s = JSON.stringify(copy), h1 = 5381, h2 = 52711;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 = ((h1 << 5) + h1 + c) >>> 0;
+      h2 = ((h2 << 5) + h2) ^ c; h2 = h2 >>> 0;
+    }
+    return s.length + ":" + h1.toString(36) + ":" + h2.toString(36);
+  }
+  function currentStripped() {
+    try { deviceAutoSave(true); } catch (e) {}
+    return strippedSnapshotObject();
+  }
+
+  /* ---------- API ---------- */
+  function api(path, options) {
+    options = options || {};
+    var headers = { "content-type": "application/json" };
+    if (cloud && cloud.token && options.auth !== false)
+      headers.authorization = "Bearer " + cloud.token;
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body == null ? undefined : JSON.stringify(options.body),
+      keepalive: !!options.keepalive,
+      credentials: "same-origin"
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (!data) throw new Error("雲端回覆唔正確。");
+        data.__status = res.status;
+        return data;
+      });
+    });
+  }
+  function cloudUnavailableText() {
+    return "雲端同步只喺 Cloudflare 網站（little-sapling-hk.pages.dev）先用到。" +
+      "如果你而家用緊本機檔案或者 Muse 連結，進度仍然會存喺呢部裝置，" +
+      "亦可以照舊用 HK3. 存檔碼備份／匯入。";
+  }
+  function checkHealth() {
+    return api("/api/health", { auth: false }).then(function (data) {
+      healthOk = !!(data && data.ok && data.db);
+      if (!healthOk && !cloud) setStatus(cloudUnavailableText());
+      return healthOk;
+    }).catch(function () {
+      healthOk = false;
+      if (!cloud) setStatus(cloudUnavailableText());
+      return false;
+    });
+  }
+  function handleApiError(data, fallback) {
+    if (data && data.__status === 401 && cloud) {
+      cloud = null; saveCloud(); refreshPanel();
+    }
+    setStatus((data && data.error) || fallback);
+  }
+
+  /* ---------- 登入後套用雲端進度 ---------- */
+  function applyCloudSnapshot(snapshotText, password, accountName) {
+    var data;
+    try { data = JSON.parse(snapshotText); } catch (e) { return false; }
+    data.pw = password || "";
+    data.hint = "";
+    data.lastSave = null;
+    if (!applyAutoSnapshot(JSON.stringify(data))) return false;
+    // 確保目前角色係登入嗰位
+    var me = null;
+    S.users.forEach(function (u) {
+      if (!me && userNameKey(u.name) === userNameKey(accountName)) me = u;
+    });
+    if (me) S.currentUserId = me.id;
+    render();
+    try { deviceAutoSave(true); } catch (e) {}
+    lastSyncedHash = snapshotHash(strippedSnapshotObject());
+    return true;
+  }
+
+  /* ---------- 自動上載 ---------- */
+  function uploadNow(keepalive) {
+    if (!cloud || uploading || conflict) return Promise.resolve(false);
+    var data = strippedSnapshotObject();
+    if (!data) return Promise.resolve(false);
+    var hash = snapshotHash(data);
+    if (hash === lastSyncedHash) return Promise.resolve(true);
+    uploading = true;
+    setStatus("正在同步「" + cloud.name + "」嘅進度去雲端…");
+    return api("/api/save", {
+      method: "POST", keepalive: keepalive,
+      body: { snapshot: JSON.stringify(data), baseVersion: cloud.version }
+    }).then(function (res) {
+      uploading = false;
+      if (res.ok) {
+        cloud.version = res.version; saveCloud();
+        lastSyncedHash = hash;
+        setStatus("☁️ 已同步「" + cloud.name + "」嘅進度（" +
+          new Date(res.updatedAt || Date.now()).toLocaleTimeString() + "）");
+        return true;
+      }
+      if (res.__status === 409 && res.conflict) {
+        conflict = { snapshot: res.snapshot, version: res.version, updatedAt: res.updatedAt };
+        setStatus("⚠️ 另一部裝置已經更新咗雲端進度。為免覆蓋任何一邊，請喺下面揀用邊一份。");
+        refreshPanel();
+        return false;
+      }
+      handleApiError(res, "同步失敗，稍後會再試。");
+      return false;
+    }).catch(function () {
+      uploading = false;
+      setStatus("暫時連唔到雲端，進度已存喺呢部裝置，連返網會再同步。");
+      return false;
+    });
+  }
+  function scheduleUpload() {
+    if (!cloud || conflict) return;
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(function () { uploadNow(false); }, 1500);
+  }
+  setInterval(function () {
+    if (!cloud || conflict || document.hidden) return;
+    var data = strippedSnapshotObject();
+    if (data && snapshotHash(data) !== lastSyncedHash) scheduleUpload();
+  }, 5000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden || !cloud || conflict) return;
+    try { deviceAutoSave(true); } catch (e) {}
+    uploadNow(true);
+  });
+
+  /* ---------- 雲端排名合併 ---------- */
+  function mergeCommunity(users) {
+    var currentId = S.currentUserId;
+    var merged = 0;
+    users.forEach(function (account) {
+      var incoming;
+      try {
+        var snap = JSON.parse(account.snapshot);
+        incoming = decodeSaveV2Bytes(b64ToBytes(snap.state));
+      } catch (e) { return; }
+      var iu = null;
+      incoming.users.forEach(function (u) {
+        if (!iu && userNameKey(u.name) === userNameKey(account.name)) iu = u;
+      });
+      if (!iu) return;
+      // 永遠唔取代目前登入緊嗰位（亦唔取代目前角色）
+      if (cloud && userNameKey(account.name) === userNameKey(cloud.name)) return;
+      var existingIndex = -1;
+      S.users.forEach(function (u, i) {
+        if (existingIndex < 0 && userNameKey(u.name) === userNameKey(account.name) &&
+            u.id !== currentId) existingIndex = i;
+      });
+      if (existingIndex >= 0) {
+        var oldId = S.users[existingIndex].id;
+        S.users.splice(existingIndex, 1);
+        S.attempts = S.attempts.filter(function (a) { return a.userId !== oldId; });
+        S.redemptions = S.redemptions.filter(function (r) { return r.userId !== oldId; });
+      }
+      var nu = JSON.parse(JSON.stringify(iu));
+      nu.id = S.nextUserId++;
+      nu.name = account.name;
+      // 雲端合併返嚟嘅角色鎖住，唔可以喺呢部裝置冒充切換
+      nu.pw = { mode: 2, salt: [], hash: [], hint: "" };
+      S.users.push(nu);
+      incoming.attempts.forEach(function (a) {
+        if (a.userId !== iu.id) return;
+        var na = JSON.parse(JSON.stringify(a));
+        na.id = S.nextAttemptId++;
+        na.userId = nu.id;
+        S.attempts.push(na);
+      });
+      incoming.redemptions.forEach(function (r) {
+        if (r.userId !== iu.id) return;
+        var nr = JSON.parse(JSON.stringify(r));
+        nr.userId = nu.id;
+        S.redemptions.push(nr);
+      });
+      merged++;
+    });
+    // 保證 id 計數器唔會撞
+    S.users.forEach(function (u) { if (u.id >= S.nextUserId) S.nextUserId = u.id + 1; });
+    S.attempts.forEach(function (a) { if (a.id >= S.nextAttemptId) S.nextAttemptId = a.id + 1; });
+    S.currentUserId = currentId;
+    if (!S.users.some(function (u) { return u.id === S.currentUserId; }) && S.users.length)
+      S.currentUserId = S.users[0].id;
+    render();
+    try { deviceAutoSave(true); } catch (e) {}
+    return merged;
+  }
+
+  /* ---------- UI ---------- */
+  var style = document.createElement("style");
+  style.textContent =
+    "#sapling-cloud-btn{position:fixed;left:14px;bottom:14px;z-index:9998;width:48px;height:48px;" +
+    "border-radius:50%;border:2px solid rgba(0,0,0,.15);background:#fff;font-size:22px;" +
+    "box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;padding:0}" +
+    "#sapling-cloud-dot{position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;" +
+    "background:#bdbdbd;border:2px solid #fff}" +
+    "#sapling-cloud-panel{position:fixed;left:14px;bottom:72px;z-index:9999;width:min(340px,calc(100vw - 28px));" +
+    "max-height:calc(100vh - 96px);overflow:auto;background:#fff;color:#263238;border-radius:16px;" +
+    "box-shadow:0 10px 34px rgba(0,0,0,.35);padding:16px;font-family:inherit;display:none}" +
+    "#sapling-cloud-panel h3{margin:0 0 8px;font-size:18px}" +
+    "#sapling-cloud-panel p{margin:6px 0;font-size:14px;line-height:1.6}" +
+    "#sapling-cloud-panel label{display:block;font-size:13px;margin:10px 0 4px;font-weight:700}" +
+    "#sapling-cloud-panel input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b0bec5;" +
+    "border-radius:10px;font-size:16px}" +
+    "#sapling-cloud-panel button{width:100%;margin-top:10px;padding:11px;border:0;border-radius:10px;" +
+    "background:#2e7d32;color:#fff;font-size:15px;font-weight:700;cursor:pointer}" +
+    "#sapling-cloud-panel button.secondary{background:#eceff1;color:#37474f}" +
+    "#sapling-cloud-panel button.warn{background:#c62828}" +
+    "#sapling-cloud-panel button:disabled{opacity:.55;cursor:wait}" +
+    "#sapling-cloud-status{background:#f1f8e9;border-radius:10px;padding:10px}";
+  document.head.appendChild(style);
+
+  var btn = document.createElement("button");
+  btn.id = "sapling-cloud-btn";
+  btn.type = "button";
+  btn.setAttribute("aria-label", "雲端同步");
+  btn.innerHTML = "☁️<span id=\"sapling-cloud-dot\"></span>";
+  document.body.appendChild(btn);
+
+  var panel = document.createElement("div");
+  panel.id = "sapling-cloud-panel";
+  document.body.appendChild(panel);
+
+  function inputValue(id) {
+    var el = document.getElementById(id);
+    return el ? el.value : "";
+  }
+  function refreshPanel() {
+    var me = null;
+    try { me = currentUser(); } catch (e) {}
+    var defaultName = cloud ? cloud.name : (me ? me.name : "");
+    var html = "<h3>☁️ 雲端帳戶同步</h3>" +
+      "<p id=\"sapling-cloud-status\">" + cesc(statusText) + "</p>" +
+      "<p>登入後進度會自動存去雲端，換裝置登入就接續到，日常唔使再用存檔碼。" +
+      "HK3. 存檔碼保留作第一次匯入同緊急備份。</p>";
+    if (conflict) {
+      html += "<p><b>雲端版本更新時間：</b>" +
+        cesc(new Date(conflict.updatedAt || Date.now()).toLocaleString()) + "</p>" +
+        "<button type=\"button\" id=\"sapling-cloud-use-server\">下載雲端版本，覆蓋呢部裝置</button>" +
+        "<button type=\"button\" class=\"warn\" id=\"sapling-cloud-use-local\">保留呢部裝置版本，覆蓋雲端</button>";
+    }
+    html +=
+      "<label for=\"sapling-cloud-name\">角色名</label>" +
+      "<input id=\"sapling-cloud-name\" autocomplete=\"username\" value=\"" + cesc(defaultName) + "\">" +
+      "<label for=\"sapling-cloud-password\">密碼（同角色密碼一樣）</label>" +
+      "<input id=\"sapling-cloud-password\" type=\"password\" autocomplete=\"current-password\">" +
+      "<div id=\"sapling-cloud-admin-wrap\" style=\"display:none\">" +
+      "<label for=\"sapling-cloud-admin\">管理員認領碼（只限衰魚首次註冊）</label>" +
+      "<input id=\"sapling-cloud-admin\" type=\"password\" autocomplete=\"off\"></div>" +
+      "<button type=\"button\" id=\"sapling-cloud-login\">登入並下載進度</button>" +
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-register\">首次啟用雲端（用目前進度註冊）</button>" +
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-community\">更新雲端排名</button>";
+    if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-logout\">登出雲端帳戶</button>";
+    panel.innerHTML = html;
+
+    var nameInput = document.getElementById("sapling-cloud-name");
+    function toggleAdmin() {
+      var wrap = document.getElementById("sapling-cloud-admin-wrap");
+      if (wrap) wrap.style.display =
+        userNameKey(nameInput.value) === userNameKey("衰魚") ? "block" : "none";
+    }
+    nameInput.addEventListener("input", toggleAdmin);
+    toggleAdmin();
+
+    document.getElementById("sapling-cloud-login").addEventListener("click", doLogin);
+    document.getElementById("sapling-cloud-register").addEventListener("click", doRegister);
+    document.getElementById("sapling-cloud-community").addEventListener("click", doCommunity);
+    var logout = document.getElementById("sapling-cloud-logout");
+    if (logout) logout.addEventListener("click", doLogout);
+    var useServer = document.getElementById("sapling-cloud-use-server");
+    if (useServer) useServer.addEventListener("click", function () {
+      var c = conflict;
+      conflict = null;
+      if (applyCloudSnapshot(c.snapshot, "", cloud.name)) {
+        cloud.version = c.version; saveCloud();
+        setStatus("已下載雲端版本，之後會繼續自動同步。");
+      } else setStatus("雲端版本讀唔到，呢部裝置嘅進度冇被改動。");
+      refreshPanel();
+    });
+    var useLocal = document.getElementById("sapling-cloud-use-local");
+    if (useLocal) useLocal.addEventListener("click", function () {
+      cloud.version = conflict.version; saveCloud();
+      conflict = null; lastSyncedHash = "";
+      refreshPanel();
+      uploadNow(false);
+    });
+    setStatus(statusText);
+  }
+
+  function setBusy(value) {
+    busy = value;
+    panel.querySelectorAll("button").forEach(function (b) { b.disabled = value; });
+  }
+
+  function doRegister() {
+    if (busy) return;
+    if (typeof testerMode !== "undefined" && testerMode) {
+      setStatus("測試員帳戶唔可以啟用雲端同步。"); return;
+    }
+    var me = null;
+    try { me = currentUser(); } catch (e) {}
+    var name = inputValue("sapling-cloud-name").trim();
+    var password = normalizePassword(inputValue("sapling-cloud-password"));
+    if (!me) { setStatus("請先喺 App 建立／載入你嘅角色，再首次啟用雲端。"); return; }
+    if (userNameKey(name) !== userNameKey(me.name)) {
+      setStatus("註冊角色名要同目前角色「" + me.name + "」一樣。"); return;
+    }
+    if (password.length < 4) { setStatus("密碼至少要 4 個字。"); return; }
+    if (ensureUserPw(me).mode === 1 && !verifyUserPassword(me, password)) {
+      setStatus("密碼同目前角色嘅密碼唔吻合，請輸入返角色密碼。"); return;
+    }
+    var data = currentStripped();
+    if (!data) { setStatus("讀唔到目前進度，請先玩一陣或者用存檔碼載入進度。"); return; }
+    setBusy(true); setStatus("正在首次啟用雲端帳戶…");
+    api("/api/register", {
+      method: "POST", auth: false,
+      body: {
+        name: me.name, password: password, snapshot: JSON.stringify(data),
+        adminCode: inputValue("sapling-cloud-admin")
+      }
+    }).then(function (res) {
+      setBusy(false);
+      if (!res.ok) { handleApiError(res, "註冊失敗，請稍後再試。"); return; }
+      cloud = { name: res.name, token: res.token, version: res.version };
+      saveCloud(); conflict = null;
+      lastSyncedHash = snapshotHash(data);
+      setStatus("☁️ 已啟用雲端帳戶「" + res.name + "」，之後進度會自動同步。");
+      refreshPanel();
+    }).catch(function () {
+      setBusy(false); setStatus(cloudUnavailableText());
+    });
+  }
+
+  function doLogin() {
+    if (busy) return;
+    var name = inputValue("sapling-cloud-name").trim();
+    var password = normalizePassword(inputValue("sapling-cloud-password"));
+    if (!name || !password) { setStatus("請輸入角色名同密碼。"); return; }
+    setBusy(true); setStatus("正在登入並下載雲端進度…");
+    api("/api/login", {
+      method: "POST", auth: false, body: { name: name, password: password }
+    }).then(function (res) {
+      setBusy(false);
+      if (!res.ok) { handleApiError(res, "登入失敗，請檢查角色名同密碼。"); return; }
+      cloud = { name: res.name, token: res.token, version: res.version };
+      saveCloud(); conflict = null;
+      if (applyCloudSnapshot(res.snapshot, password, res.name)) {
+        setStatus("☁️ 已登入「" + res.name + "」並下載最新進度，之後會自動同步。");
+      } else {
+        setStatus("已登入，但雲端進度讀唔到；呢部裝置嘅進度冇被改動。");
+      }
+      refreshPanel();
+    }).catch(function () {
+      setBusy(false); setStatus(cloudUnavailableText());
+    });
+  }
+
+  function doCommunity() {
+    if (busy) return;
+    if (!cloud) { setStatus("請先登入雲端帳戶，先可以更新雲端排名。"); return; }
+    setBusy(true); setStatus("正在下載其他雲端用戶嘅最新排名…");
+    api("/api/community").then(function (res) {
+      setBusy(false);
+      if (!res.ok) { handleApiError(res, "更新雲端排名失敗。"); return; }
+      var merged = mergeCommunity(res.users || []);
+      setStatus("☁️ 已更新雲端排名，合併咗 " + merged + " 位用戶嘅最新進度。");
+      scheduleUpload();
+    }).catch(function () {
+      setBusy(false); setStatus(cloudUnavailableText());
+    });
+  }
+
+  function doLogout() {
+    cloud = null; conflict = null; lastSyncedHash = "";
+    saveCloud();
+    setStatus("已登出雲端帳戶。進度仍然存喺呢部裝置，亦可以用 HK3. 存檔碼備份。");
+    refreshPanel();
+  }
+
+  btn.addEventListener("click", function () {
+    var open = panel.style.display === "block";
+    panel.style.display = open ? "none" : "block";
+    if (!open) { refreshPanel(); checkHealth(); }
+  });
+  refreshPanel();
+  setStatus(statusText);
+  if (cloud) {
+    // 開頁時先記住本機現況；只有之後嘅改動先自動上載，避免舊裝置一開頁就覆蓋雲端
+    var initial = strippedSnapshotObject();
+    lastSyncedHash = initial ? snapshotHash(initial) : "";
+    checkHealth();
+  }
+})();
+
+</script>
 </body>
 </html>
