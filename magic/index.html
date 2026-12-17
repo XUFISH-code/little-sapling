@@ -478,7 +478,7 @@ const safeColor=(c,d)=>typeof c==="string"&&/^#[0-9a-fA-F]{3,8}$/.test(c)?c:d;
 const safeBg=(b,d)=>typeof b==="string"&&/^(linear-gradient|radial-gradient)\([0-9a-zA-Z#(),.%\s-]+\)$/.test(b)?b:d;
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtTime=ts=>{const d=new Date(ts);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900)}
+function toast(msg){try{if((curPage==="draw"||curPage==="code")&&/科學觀察|觀察記錄|先寫低你嘅觀察|Science observation|Observation record|Write your observation/i.test(String(msg||"")))return}catch(e){}const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900)}
 function hashPw(pw,salt){let h1=0x811c9dc5,h2=0x01000193;const s=salt+"|"+pw+"|maker-island";for(let r=0;r<400;r++){for(let i=0;i<s.length;i++){h1^=s.charCodeAt(i)+r;h1=Math.imul(h1,0x01000193)>>>0;h2=(Math.imul(h2^h1,33)+i)>>>0}}return h1.toString(16).padStart(8,"0")+h2.toString(16).padStart(8,"0")}
 const newSalt=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 const normName=n=>String(n||"").normalize("NFKC").trim().toLowerCase().replace(/\s+/g,"");
@@ -1849,7 +1849,7 @@ function renderHeader(){const a=me();const tester=isTester();
  $$("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(I18N[k])el.textContent=I18N[k][S.lang]||I18N[k].zh})}
 const t=k=>(I18N[k]&&I18N[k][S.lang])||k;
 /* modal */
-function openModal(html){$("#modalBox").innerHTML=html;$("#modalBack").classList.add("on")}
+function openModal(html){try{if((curPage==="draw"||curPage==="code")&&/科學觀察|觀察記錄|Science observation|Observation record|Publish observation/i.test(String(html||"")))return}catch(e){}$("#modalBox").innerHTML=html;$("#modalBack").classList.add("on")}
 function closeModal(){const mb=$("#modalBack");if(mb)mb.classList.remove("on");const bx=$("#modalBox");if(bx&&bx.querySelector("#upPreview")&&typeof uploadState!=="undefined")uploadState=null;if(bx)bx.innerHTML=""}
 $("#modalBack").addEventListener("click",e=>{if(e.target.id==="modalBack")closeModal()});
 function confirmModal(title,body,okLabel,onOk,danger){
@@ -2621,16 +2621,44 @@ function pageFallback(page,err){console.error("page render failed:",page,err);
    <button class="btn ghost" onclick="location.reload()">🔄 重新整理</button>
   </div></section>`;
  try{renderHeader()}catch(e){}}
-function go(page){curPage=page;if(page!=="sci"){document.querySelectorAll("#expDetail,#virtDetail,[id^=\"obs-\"],[id^=\"vobs-\"]").forEach(el=>el.remove());const mb=$("#modalBack");if(mb&&mb.classList.contains("on")&&/科學觀察|觀察記錄/.test(mb.textContent||""))closeModal();if(page!=="publish"&&typeof publishPick!=="undefined"&&publishPick&&publishPick.kind==="sci")publishPick=null}try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
+/* 科學觀察只准喺科學頁同明確發佈流程出現；其他頁一律清除殘留節點/modal/toast，
+   包括非同步計時器之後先注入嘅內容（MutationObserver 攔截）。 */
+const SCI_OBS_MARKER=/科學觀察|觀察記錄|先寫低你嘅觀察|Science observation|Observation record|Publish observation|Write your observation/i;
+const SCI_OBS_SELECTOR='#expDetail,#virtDetail,#expList,#virtGrid,#vobsHint,#virtPredMsg,[id^="obs-"],[id^="vobs-"],[id^="exp-"],[onclick^="openExp("],[onclick^="openVirtual("]';
+function purgeSciObsDOM(){
+ if(curPage==="sci"||curPage==="publish")return;
+ if(window._engTimer)clearInterval(window._engTimer);
+ document.querySelectorAll(SCI_OBS_SELECTOR).forEach(el=>el.remove());
+ const mb=$("#modalBack");
+ if(mb&&mb.classList.contains("on")&&curPage!=="rank"&&(mb.querySelector(SCI_OBS_SELECTOR)||SCI_OBS_MARKER.test(mb.textContent||"")))closeModal();
+ const toastEl=$("#toast");
+ if(toastEl&&SCI_OBS_MARKER.test(toastEl.textContent||"")){toastEl.classList.remove("on");toastEl.textContent=""}
+ if(typeof publishPick!=="undefined"&&publishPick&&publishPick.kind==="sci")publishPick=null;
+ window._publishSciExplicit=null;
+}
+let _sciObsObserverBusy=false;
+new MutationObserver(muts=>{
+ if(_sciObsObserverBusy||curPage==="sci"||curPage==="publish")return;
+ let hit=false;
+ for(const m of muts){for(const n of m.addedNodes){
+  if(n.nodeType!==1)continue;
+  if((n.matches&&n.matches(SCI_OBS_SELECTOR))||(n.querySelector&&n.querySelector(SCI_OBS_SELECTOR))||
+     /發佈觀察記錄|第三步：觀察記錄|🔬 科學觀察|Publish observation|Science observation/.test(n.textContent||"")){hit=true;break}
+ }if(hit)break}
+ if(hit){_sciObsObserverBusy=true;try{purgeSciObsDOM()}finally{_sciObsObserverBusy=false}}
+}).observe(document.body,{childList:true,subtree:true});
+function go(page){curPage=page;purgeSciObsDOM();try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
  try{
-  if(isTimeLockedPage(page)){pageTimeLock();renderHeader();return}
+  if(isTimeLockedPage(page)){pageTimeLock();renderHeader();purgeSciObsDOM();return}
   const pages={home:pageHome,draw:pageDraw,code:pageCode,sci:pageSci,sky:pageSky,rank:pageRank,reward:pageReward,more:pageMore,
    profile:pageProfile,daily:pageDaily,analysis:pageAnalysis,publish:pagePublish,gallery:pageGallery,
    save:pageSave,tutorial:pageTutorial,ann:pageAnn,account:pageAccount,admin:pageAdmin,lessons:pageLessons,xmas:pageXmas,time:pageTime};
-  (pages[page]||pageHome)();renderHeader();
+  (pages[page]||pageHome)();renderHeader();purgeSciObsDOM();
+  setTimeout(()=>{if(curPage===page)purgeSciObsDOM()},0);
+  setTimeout(()=>{if(curPage===page)purgeSciObsDOM()},350);
   if((page==="gallery"||page==="home")&&typeof syncArtworkReviews==="function")setTimeout(syncArtworkReviews,600);
   if(!$("#app").innerHTML.trim())pageFallback(page,new Error("empty render"));
- }catch(e){pageFallback(page,e)}}
+ }catch(e){pageFallback(page,e)}purgeSciObsDOM()}
 document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go)});
 /* 🧪 測試者入口／退出統一用事件委派：歡迎頁、主頁、更多、帳戶、創角彈窗所有入口一按即入，
    唔靠個別 inline onclick，撳中按鈕入面嘅文字／圖示都一樣生效 */
@@ -4910,7 +4938,7 @@ function saveFreeProgram(){const a=me();if(!codeState.freeProgram.length){toast(
 /* ============ 科學小實驗 ============ */
 let sciState={open:null,pred:{},quiz:{},tab:"real",gradeFilter:null,search:"",status:"all",vopen:"float",vpred:{},vtried:{},vgrade:null,vsearch:"",vstatus:"all",vtopic:""};
 let simState={leverL:0,leverR:0,water:false,sun:false,seen:{},eng:{}};
-function pageSci(){if(!requireMe())return;const a=me();if(sciState.gradeFilter==null)sciState.gradeFilter=a.grade;
+function pageSci(){if(curPage!=="sci")return;if(!requireMe())return;const a=me();if(sciState.gradeFilter==null)sciState.gradeFilter=a.grade;
  $("#app").innerHTML=`
  <section class="card"><div class="row"><h2>🔬 科學小實驗</h2><span class="tag danger">⚠️ 紅框危險實驗：現實切勿私自模仿</span>
  <div class="spacer"></div><div class="seg">
@@ -4927,7 +4955,7 @@ function pageSci(){if(!requireMe())return;const a=me();if(sciState.gradeFilter==
  :virtualHTML()}
  </section>`;
  if(sciState.tab==="virtual")initVirtual()}
-function expListHTML(a){const gf=sciState.gradeFilter??a.grade;const q=(sciState.search||"").trim();
+function expListHTML(a){if(curPage!=="sci")return"";const gf=sciState.gradeFilter??a.grade;const q=(sciState.search||"").trim();
  const list=EXPERIMENTS.filter(e=>(gf===0||e.g.includes(gf))&&
   (sciState.status==="all"||(sciState.status==="done")===!!a.sciDone[e.id])&&
   (!q||enMatch(q,e.t,EXP_TOPIC[e.id]||"",e.mat.join("、"))));
@@ -4938,7 +4966,7 @@ function expListHTML(a){const gf=sciState.gradeFilter??a.grade;const q=(sciState
   <span class="tag">${EXP_TOPIC[e.id]||""}</span>${expDanger(e)?'<span class="tag danger">⚠️ 危險</span>':""}
   ${a.sciDone[e.id]?'<span class="tag warn">已完成</span>':""}
   <div class="small muted" style="margin-top:6px">材料：${e.mat.slice(0,2).join("、")}…</div></button>`).join("")}</div>`}
-function sciSearch(v){sciState.search=v;const el=$("#expList");if(el)el.innerHTML=expListHTML(me())}
+function sciSearch(v){if(curPage!=="sci")return;sciState.search=v;const el=$("#expList");if(el)el.innerHTML=expListHTML(me())}
 function openExp(id){if(curPage!=="sci")return;sciState.open=id;const el=$("#expDetail");
  if(el){el.innerHTML=expHTML(EXPERIMENTS.find(e=>e.id===id));el.scrollIntoView({behavior:"smooth"})}}
 function expHTML(e){if(curPage!=="sci")return"";const a=me();if(!e)return"";
@@ -4965,13 +4993,13 @@ function expHTML(e){if(curPage!=="sci")return"";const a=me();if(!e)return"";
  <div class="row" style="margin-top:16px">
  <button class="btn" onclick="finishExp('${e.id}')">🏁 完成實驗攞星星</button>
  <button class="btn ghost" onclick="publishScience('${e.id}')">📮 發佈觀察記錄</button></div></div>`}
-function pickPred(id,i){sciState.pred[id]=i;openExp(id)}
-function pickQuiz(id,qi,oi){sciState.quiz[id]=sciState.quiz[id]||{};sciState.quiz[id][qi]=oi;openExp(id)}
+function pickPred(id,i){if(curPage!=="sci")return;sciState.pred[id]=i;openExp(id)}
+function pickQuiz(id,qi,oi){if(curPage!=="sci")return;sciState.quiz[id]=sciState.quiz[id]||{};sciState.quiz[id][qi]=oi;openExp(id)}
 function obsCharCount(t){return [...String(t||"").replace(/\s/g,"")].length}
 function requireObs(text,elId){if(obsCharCount(text)>=10)return true;
  toast(L("先寫低你嘅觀察（最少10個字）先可以提交拎獎勵","Write your observation first (at least 10 characters) to submit and earn rewards"));
  const el=document.getElementById(elId);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>el.focus(),250)}return false}
-function finishExp(id){const a=me(),e=EXPERIMENTS.find(x=>x.id===id);
+function finishExp(id){if(curPage!=="sci")return;const a=me(),e=EXPERIMENTS.find(x=>x.id===id);
  const obs=($("#obs-"+id)||{}).value||"";
  a.sciObs=a.sciObs||{};a.sciObs[id]=obs;
  if(!requireObs(obs,"obs-"+id))return;
@@ -4984,7 +5012,7 @@ function finishExp(id){const a=me(),e=EXPERIMENTS.find(x=>x.id===id);
  toast(correct===e.quiz.length?"🔬 實驗完成，小測驗全對！":"🔬 實驗完成！小測驗答啱 "+correct+"/"+e.quiz.length+"，睇返原理再諗下。");
  const el=$("#expList");if(el)el.innerHTML=expListHTML(a);
  openExp(id)}
-function virtualHTML(){const a=me();a.virtualDone=a.virtualDone||{};
+function virtualHTML(){if(curPage!=="sci")return"";const a=me();a.virtualDone=a.virtualDone||{};
  if(sciState.vgrade==null)sciState.vgrade=a.grade;
  const doneToday=VIRTUAL_EXPS.filter(v=>a.virtualDone[v.id]===todayStr()).length;
  const gradeList=sciState.vgrade?VIRTUAL_EXPS.filter(v=>v.g===sciState.vgrade):VIRTUAL_EXPS;
@@ -5001,9 +5029,9 @@ function virtualHTML(){const a=me();a.virtualDone=a.virtualDone||{};
  <div class="filterrow"><div class="seg">${[["all","全部"],["todo","今日未完成"],["done","今日已完成 ✅"]].map(([k,t])=>`<button class="${sciState.vstatus===k?"on":""}" onclick="sciState.vstatus='${k}';go('sci')">${t}</button>`).join("")}</div></div>
  <div class="expgrid" id="virtGrid">${virtGridHTML(a)}</div>
  <div id="virtDetail" style="margin-top:14px">${virtDetailHTML(sciState.vopen)}</div>`}
-function virtSearch(v){sciState.vsearch=v;const el=$("#virtGrid");if(el)el.innerHTML=virtGridHTML(me())}
-function virtTopic(v){sciState.vtopic=v;const el=$("#virtGrid");if(el)el.innerHTML=virtGridHTML(me())}
-function virtGridHTML(a){const q=(sciState.vsearch||"").trim();
+function virtSearch(v){if(curPage!=="sci")return;sciState.vsearch=v;const el=$("#virtGrid");if(el)el.innerHTML=virtGridHTML(me())}
+function virtTopic(v){if(curPage!=="sci")return;sciState.vtopic=v;const el=$("#virtGrid");if(el)el.innerHTML=virtGridHTML(me())}
+function virtGridHTML(a){if(curPage!=="sci")return"";const q=(sciState.vsearch||"").trim();
  const list=VIRTUAL_EXPS.filter(v=>(!sciState.vgrade||v.g===sciState.vgrade)&&
   (!sciState.vtopic||v.topic===sciState.vtopic)&&
   (sciState.vstatus==="all"||(sciState.vstatus==="done")===(a.virtualDone[v.id]===todayStr()))&&
@@ -5030,19 +5058,19 @@ function virtDetailHTML(kind){if(curPage!=="sci")return "";const v=VIRTUAL_EXPS.
  <label class="fl">✏️ 第三步：觀察記錄（最少10個字，寫夠先有獎勵）— ${esc(v.obs)}</label>
  <textarea id="vobs-${kind}" placeholder="最少10個字，寫低你觀察到咩…" oninput="saveVirtObs('${kind}',this.value)" onchange="saveVirtObs('${kind}',this.value)">${esc((a.sciObs||{})["v_"+kind]||"")}</textarea><p id="vobsHint" class="small bold" style="color:#b26a00"></p>
  <h3 style="margin-top:12px">💡 原理小結</h3><p class="bold">${esc(v.why)}</p></div>`}
-function pickVirtPred(id,i){sciState.vpred=sciState.vpred||{};sciState.vpred[id]=i;
+function pickVirtPred(id,i){if(curPage!=="sci")return;sciState.vpred=sciState.vpred||{};sciState.vpred[id]=i;
  const v=VIRTUAL_EXPS.find(x=>x.id===id);
  $$(".vpredbtn").forEach((b,bi)=>b.classList.toggle("on",bi===i));
  const pm=$("#virtPredMsg");if(pm)pm.textContent=i===v.predAns?"🎯 預測正確，好有科學家眼光！而家玩下面嘅模擬驗證下！":"🤔 預測唔啱唔緊要，玩下面嘅模擬就會知點解！";
  if(sciState.vtried&&sciState.vtried[id])virtualDone(id,true)}
-function saveVirtObs(id,val){const a=me();a.sciObs=a.sciObs||{};a.sciObs["v_"+id]=val;touch();
+function saveVirtObs(id,val){if(curPage!=="sci")return;const a=me();a.sciObs=a.sciObs||{};a.sciObs["v_"+id]=val;touch();
  const hint=$("#vobsHint");const n=obsCharCount(val);
  if(hint)hint.textContent=n>=10?"✅ 觀察夠字啦！":"✏️ 觀察仲差 "+(10-n)+" 個字（最少10個字先有獎勵）";
  if(n>=10&&sciState.vtried&&sciState.vtried[id])virtualDone(id,true)}
 function virtSeen(kind,key,need){simState.seen=simState.seen||{};simState.seen[kind]=simState.seen[kind]||{};
  simState.seen[kind][key]=true;const n=Object.keys(simState.seen[kind]).length;
  if(n>=need)virtualDone(kind,true);return n}
-function virtSimHTML(kind){
+function virtSimHTML(kind){if(curPage!=="sci")return"";
  if(kind==="float")return `<div>
   <p class="small muted bold">揀一件物件，估下浮定沉，再放入水。</p>
   <div class="tank"><div id="floatObj">❓</div></div>
@@ -5360,7 +5388,7 @@ function simRefract(on){const w=$("#refWater"),st=$("#refStraw"),m=$("#refMsg");
  m.textContent=on?"🥢 筷子睇落喺水面彎咗！其實係光折射，筷子本身冇彎。":"空杯入面，筷子係直嘅。";
  if(on)virtualDone("refraction",true)}
 let mixState={r:0,y:0,b:0};
-function initVirtual(){const pr=$("#pendRange");
+function initVirtual(){if(curPage!=="sci")return;const pr=$("#pendRange");
  if(pr){const updP=()=>{const v=+pr.value;const rod=$("#pendRod"),bob=$("#pendBob"),msg=$("#pendMsg");
    rod.style.height=v+"px";bob.style.top=(v-12)+"px";
    rod.style.animationDuration=(0.7+v/90)+"s";
@@ -5391,7 +5419,7 @@ function mixColor(c){mixState[c]++;const{r,y,b}=mixState;const cup=$("#mixCup"),
  if(total>=2)virtualDone("mix",true)}
 function mixReset(){mixState={r:0,y:0,b:0};const cup=$("#mixCup");
  cup.style.background="#e8f4ff";cup.style.color="var(--ink)";cup.textContent="清水";$("#mixMsg").textContent=""}
-function virtualDone(kind,silent){const a=me();a.virtualDone=a.virtualDone||{};
+function virtualDone(kind,silent){if(curPage!=="sci")return;const a=me();a.virtualDone=a.virtualDone||{};
  sciState.vtried=sciState.vtried||{};sciState.vtried[kind]=true;
  if(a.virtualDone[kind]===todayStr()){if(!silent)toast("今日已經玩過呢個虛擬實驗啦，聽日再嚟攞獎勵！");return}
  const vobsEl=document.getElementById("vobs-"+kind);
@@ -6300,7 +6328,7 @@ function viewPerson(key){const p=findPerson(key);if(!p)return;
   <span class="tag warn">${w.score+" 分"}</span></button>`).join("")
  :'<p class="muted bold">未有已發佈作品。</p>'}
  <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">關閉</button>`)}
-function viewWork(personKey,workId){const p=findPerson(personKey);const w=(p.published||[]).find(x=>x.id===workId);if(!w)return;
+function viewWork(personKey,workId){const p=findPerson(personKey);const w=(p.published||[]).find(x=>x.id===workId);if(!w)return;if(w.kind==="sci"&&!["sci","publish","rank"].includes(curPage))return;
  openModal(`<span class="tag grape">${w.kind==="draw"?"🎨 繪畫作品":w.kind==="code"?"🤖 編程創作":"🔬 科學觀察"}</span>
  <h2 style="margin-top:8px">${esc(w.title)}</h2>
  <p class="bold">作者：${esc(p.name)}・${GRADES[p.grade-1]}・${"評分 "+w.score+"/100"}</p>
@@ -6317,11 +6345,11 @@ let publishPick=null;
 function publishFromGallery(id){const g=me().gallery.find(x=>x.id===id);
  if(g&&reviewStatus(g)!=="approved"){toast("⏳ "+L("這幅上傳作品未通過審核／需管理員覆核，通過前不可發佈。","This upload is not approved yet / needs admin review and cannot be published."));return}
  publishPick={kind:"draw",id};go("publish")}
-function publishScience(id){const a=me();const el=document.getElementById("obs-"+id);
+function publishScience(id){if(curPage!=="sci")return;const a=me();const el=document.getElementById("obs-"+id);
  const text=el?el.value:((a.sciObs||{})[id]||"");
  if(el){a.sciObs=a.sciObs||{};a.sciObs[id]=text}
  if(!requireObs(text,"obs-"+id))return;
- publishPick={kind:"sci",id};go("publish")}
+ publishPick={kind:"sci",id};window._publishSciExplicit=id;go("publish")}
 function scoreWork(kind,contentLen,grade){let base=62+Math.min(24,Math.floor(contentLen/6))+(grade>=5?4:0);
  const jitter=[...String(contentLen)+kind].reduce((s,c)=>s+c.charCodeAt(0),0)%9;
  return clamp(base+jitter,1,100)}
@@ -6331,7 +6359,7 @@ function pagePublish(){if(!requireMe())return;const a=me();
  a.freePrograms.forEach(f=>sources.push({kind:"code",id:f.id,label:"🤖 "+f.title,program:f.program}));
  /* 科學觀察只喺科學頁出現：發佈清單唔撈埋科學觀察，
     只有喺科學頁撳「發佈觀察記錄」明確揀咗嗰一項先顯示 */
- if(publishPick&&publishPick.kind==="sci"){const text=(a.sciObs||{})[publishPick.id];
+ if(publishPick&&publishPick.kind==="sci"&&window._publishSciExplicit===publishPick.id){const text=(a.sciObs||{})[publishPick.id];
   const e=EXPERIMENTS.find(x=>x.id===publishPick.id);
   if(text)sources.push({kind:"sci",id:publishPick.id,label:"🔬 "+(e?e.t:publishPick.id)+" 觀察記錄",text})}
  if(!publishPick&&sources.length)publishPick={kind:sources[0].kind,id:sources[0].id};
@@ -6347,8 +6375,8 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;paddi
  :`<p class="bold">未有可以發佈嘅作品。去畫畫或者編程自由創作啦！</p>
  <div class="row"><button class="btn" data-go="draw">🎨 繪畫</button><button class="btn grape" data-go="code">🤖 編程</button>
  <button class="btn" data-go="sci">🔬 科學</button></div>`}
- <h3 style="margin-top:20px">我的已發佈作品（${a.published.length}）</h3>
- ${a.published.length?a.published.map(w=>`<div class="rankrow"><span style="font-size:1.5rem">${w.kind==="draw"?"🎨":w.kind==="code"?"🤖":"🔬"}</span>
+ <h3 style="margin-top:20px">我的已發佈作品（${a.published.filter(w=>w.kind!=="sci"||(publishPick&&publishPick.kind==="sci"&&window._publishSciExplicit===publishPick.id)).length}）</h3>
+ ${a.published.filter(w=>w.kind!=="sci"||(publishPick&&publishPick.kind==="sci"&&window._publishSciExplicit===publishPick.id)).length?a.published.filter(w=>w.kind!=="sci"||(publishPick&&publishPick.kind==="sci"&&window._publishSciExplicit===publishPick.id)).map(w=>`<div class="rankrow"><span style="font-size:1.5rem">${w.kind==="draw"?"🎨":w.kind==="code"?"🤖":"🔬"}</span>
   <span style="flex:1"><b>${esc(w.title)}</b><br><span class="small muted">${fmtTime(w.ts)}・${esc(w.comment||"")}</span></span>
    <span class="tag warn">${w.score+" 分"}</span>${w.test?'<span class="tag warn">🧪 測試作品・不計排名</span>':""}${w.uploaded?'<span class="tag green">✅ 上傳作品・已審核自創</span>':""}
   <button class="btn sm ghost" onclick="viewWork('${esc(normName(a.name))}','${w.id}')">查看</button>
@@ -6357,7 +6385,7 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;paddi
  :'<p class="muted bold">未發佈過作品，發佈第一件啦！</p>'}
  <div class="row" style="margin-top:14px"><button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button></div></section>`;
  rescoreOldWorks().catch(()=>{})}
-async function doPublish(){const a=me();if(!publishPick){toast("先揀一件作品");return}
+async function doPublish(){if(curPage!=="publish")return;const a=me();if(!publishPick){toast("先揀一件作品");return}if(publishPick.kind==="sci"&&window._publishSciExplicit!==publishPick.id){toast("先去科學頁揀觀察記錄再發佈");return}
  const title=($("#pubTitle").value||"").trim()||"我的作品";
   let work={id:uid(),kind:publishPick.kind,title,ts:Date.now(),test:isTester()||undefined};
  if(publishPick.kind==="draw"){const g=a.gallery.find(x=>x.id===publishPick.id);if(!g)return;
