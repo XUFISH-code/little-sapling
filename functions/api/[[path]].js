@@ -356,6 +356,19 @@ async function handleAdminStats(request, env) {
   return json(out);
 }
 
+async function handleSaplingState(request, env) {
+  const account = await authenticate(request, env.DB, "magic");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const row = await env.DB.prepare(
+    "SELECT snapshot, updated_at FROM accounts WHERE name_key = ?")
+    .bind(account.name_key).first();
+  if (!row) return err("小樹苗嗰邊未啟用雲端帳戶，請先去小樹苗撳 ☁️ 首次啟用。", 404);
+  let state = "";
+  try { state = JSON.parse(row.snapshot).state || ""; } catch (e) {}
+  if (!state) return err("讀唔到小樹苗進度。", 500);
+  return json({ ok: true, state, updatedAt: row.updated_at });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -379,6 +392,7 @@ export async function onRequest(context) {
     if (path === "/api/save" && request.method === "POST") return handleSave(request, env);
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
+    if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
