@@ -26141,6 +26141,11 @@ armStoragePersistence();
       setBusy(false); setStatus(cloudUnavailableText());
     });
   }
+  /* 排名自動更新：開頁後、每分鐘、返返嚟頁面時自動合併，唔使手動撳 */
+  function autoCommunity() { if (cloud && !document.hidden) doCommunity(true); }
+  setTimeout(autoCommunity, 3000);
+  setInterval(autoCommunity, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) autoCommunity(); });
 
   function doLogin() {
     if (busy) return;
@@ -26166,9 +26171,9 @@ armStoragePersistence();
     });
   }
 
-  function doCommunity() {
+  function doCommunity(auto) {
     if (busy) return;
-    if (!cloud) { setStatus("請先登入雲端帳戶，先可以更新雲端排名。"); return; }
+    if (!cloud) { if (!auto) setStatus("請先登入雲端帳戶，先可以更新雲端排名。"); return; }
     setBusy(true); setStatus("正在下載其他雲端用戶嘅最新排名…");
     api("/api/community").then(function (res) {
       setBusy(false);
