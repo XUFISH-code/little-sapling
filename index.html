@@ -26203,6 +26203,27 @@ armStoragePersistence();
   }
 })();
 
+/* 雲端版唔再需要一鍵存檔／傳存檔碼去 WhatsApp */
+(function () {
+  function clean() {
+    document.querySelectorAll("button, a").forEach(function (el) {
+      var t = el.textContent || "";
+      if (t.includes("一鍵存檔") || t.includes("傳存檔碼去 WhatsApp")) el.style.display = "none";
+    });
+    document.querySelectorAll("p, div, span").forEach(function (el) {
+      if (el.children.length === 0 && el.textContent) {
+        var t = el.textContent
+          .replace("已自動存喺呢部裝置", "已自動上雲同步")
+          .replace(/更新頁面或者重開都會即刻接續進度；撳「一鍵存檔」生成存檔碼，作備份同換裝置時用。/g,
+                   "進度會自動同步去雲端，換裝置用角色名＋密碼登入就接續到，唔使再用存檔碼。");
+        if (t !== el.textContent) el.textContent = t;
+      }
+    });
+  }
+  clean();
+  new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>
