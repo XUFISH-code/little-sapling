@@ -6241,10 +6241,10 @@ function resetLook(){
  pageProfile();window.scrollTo({top:0,behavior:"instant"})}
 /* 排名 */
 let rankTab="total";
-function rankScore(a,tab){if(tab==="draw")return a.counts.draw*10+(a.drawDone?Object.keys(a.drawDone).length*15:0);
- if(tab==="code")return Object.values(a.codeStars||{}).reduce((s,v)=>s+v,0)*10+Object.keys(a.codeStars||{}).length*5;
- if(tab==="sci")return Object.keys(a.sciDone||{}).length*20+a.counts.sci*5;
+function rankScore(a,tab){if(tab==="draw"||tab==="code"||tab==="sci")
+  return publishedForRankTab(a&&a.published,tab).reduce((sum,w)=>sum+(typeof w.score==="number"&&isFinite(w.score)?w.score:0),0);
  return a.stars*10+a.xp+levelOf(a)*20}
+function rankWorksCount(a,tab){return publishedForRankTab(a&&a.published,tab).length}
 function allRankPeople(){const byName=new Map();
 const freshness=p=>Number(p&&p.savedAt)||Number(p&&p.updatedAt)||0;
 const totalScore=p=>{try{return rankScore(p,"total")}catch(e){return (Number(p&&p.stars)||0)*10+(Number(p&&p.xp)||0)}};
@@ -6292,7 +6292,9 @@ function viewArtworkRankItem(personKey,workId,fromPublished){if(fromPublished){v
  ${img?`<img src="${esc(img)}" alt="${esc(g.title)}" style="width:100%;border-radius:16px;border:2px solid var(--line)">`:`<p class="muted bold">🖼️ ${L("原圖唔喺呢部裝置，入 WhatsApp 群組睇作品啦。","The original is not on this device — see it in the WhatsApp group.")}</p>`}
  ${g.desc?`<p style="font-weight:600;white-space:pre-wrap">${esc(g.desc)}</p>`:""}
  <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">${L("關閉","Close")}</button>`)}
-function pageRank(){const people=allRankPeople().sort((x,y)=>rankScore(y,rankTab)-rankScore(x,rankTab));
+function pageRank(){const isCatTab=["draw","code","sci"].includes(rankTab);
+ const people=allRankPeople().filter(p=>!isCatTab||rankWorksCount(p,rankTab)>0)
+  .sort((x,y)=>rankScore(y,rankTab)-rankScore(x,rankTab)||rankWorksCount(y,rankTab)-rankWorksCount(x,rankTab));
  const tabs=[["total","🏆 "+L("總排名","Overall")],["draw","🎨 "+L("繪畫","Drawing")],["art","🖼️ "+L("畫作榜","Artworks")],["code","🤖 "+L("編程","Coding")],["sci","🔬 "+L("科學","Science")]];
  const podium=[people[1],people[0],people[2]].filter(Boolean);
  $("#app").innerHTML=`<section class="card" style="background:linear-gradient(180deg,#1b2160,#2b2370);color:#fff;border-color:#4a3a8f">
@@ -6305,25 +6307,25 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-rad
    return `<button class="pod ${realRank===1?"first":""}" onclick="viewPerson('${esc(normName(p.name))}')">
    <div style="font-size:2rem">${realRank===1?"👑":realRank===2?"🥈":"🥉"}</div>
    <div style="margin:4px auto">${avatarHTML(p,"lg")}</div>
-   <b>${esc(p.name)}</b><div class="small muted">${GRADES[p.grade-1]}・${rankScore(p,rankTab)} 分</div></button>`}).join("")}</div>
+   <b>${esc(p.name)}</b><div class="small muted">${GRADES[p.grade-1]}${isCatTab?"・"+rankWorksCount(p,rankTab)+L("件作品"," works"):""}・${rankScore(p,rankTab)} 分</div></button>`}).join("")}</div>
  ${people.map((p,i)=>{const title=p.equippedTitle?TITLES.find(x=>x.id===p.equippedTitle):null;
   return `<button class="rankrow" onclick="viewPerson('${esc(normName(p.name))}')">
   <b style="font-size:1.15rem;width:34px">${i+1}</b>${avatarHTML(p)}
   <span style="flex:1"><b>${esc(p.name)}</b> ${title?`<span class="tag grape">${title.e} ${title.n}</span>`:""} ${p.self?'<span class="tag green">我</span>':""}
-  <br><span class="small muted">${GRADES[p.grade-1]}・Lv.${levelOf(p)}・⭐${p.stars}・🌌 已完成星座 ${zodiacProgress(p).done}/12・✨星塵 ${p.nutrients||0}</span></span>
+  <br><span class="small muted">${GRADES[p.grade-1]}・Lv.${levelOf(p)}${isCatTab?"・📮 "+rankWorksCount(p,rankTab)+L("件已發佈作品"," published works"):""}・⭐${p.stars}・🌌 已完成星座 ${zodiacProgress(p).done}/12・✨星塵 ${p.nutrients||0}</span></span>
   <b>${rankScore(p,rankTab)} 分</b></button>`}).join("")}
  <p class="small" style="color:#cfe4ff">最近記錄：${people.slice(0,3).map(p=>esc(p.name)+"（"+fmtTime(p.savedAt||Date.now())+"）").join("、")}</p>`
- :`<p class="bold" style="color:#ffe9a8;line-height:1.6">${rankTab==="draw"?"🎨 ":rankTab==="code"?"🤖 ":rankTab==="sci"?"🔬 ":"🏆 "}${rankEmptyMsg(rankTab)} ${L("創建角色或者合併朋友備份碼，排名就會出現！","Create a character or merge a friend's backup code and the ranking will appear!")}</p>`}
+ :`<p class="bold" style="color:#ffe9a8;line-height:1.6">${rankTab==="draw"?"🎨 ":rankTab==="code"?"🤖 ":rankTab==="sci"?"🔬 ":"🏆 "}${rankEmptyMsg(rankTab)}${isCatTab?"":" "+L("創建角色或者合併朋友備份碼，排名就會出現！","Create a character or merge a friend's backup code and the ranking will appear!")}</p>`}
  <div class="row" style="margin-top:12px"><button class="btn" data-go="save">📷 上載朋友 QR 合併排名</button>
  <button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button></div></section>`}
 function findPerson(key){const a=me();
  if(a&&normName(a.name)===key)return a;
  return (S.friends||{})[key]||Object.values(S.friends||{}).find(f=>normName(f.name)===key)}
 function publishedForRankTab(published,tab){
- const list=Array.isArray(published)?published:[];
- if(tab==="draw"||tab==="art"||tab==="artwork")return list.filter(w=>w&&w.kind==="draw");
- if(tab==="code")return list.filter(w=>w&&w.kind==="code");
- if(tab==="sci")return list.filter(w=>w&&w.kind==="sci");
+ const list=(Array.isArray(published)?published:[]).filter(w=>w&&!w.test);
+ if(tab==="draw"||tab==="art"||tab==="artwork")return list.filter(w=>w.kind==="draw");
+ if(tab==="code")return list.filter(w=>w.kind==="code");
+ if(tab==="sci")return list.filter(w=>w.kind==="sci");
  return list}
 function rankEmptyMsg(tab){
  const msgs={
@@ -6345,7 +6347,7 @@ function viewPerson(key){const p=findPerson(key);if(!p)return;
  ${works.length?works.map(w=>`<button class="rankrow" onclick="viewWork('${esc(key)}','${w.id}')">
   <span style="font-size:1.5rem">${w.kind==="draw"?"🎨":w.kind==="code"?"🤖":"🔬"}</span>
   <span style="flex:1"><b>${esc(w.title)}</b><br><span class="small muted">${fmtTime(w.ts)}</span></span>
-  <span class="tag warn">${w.score+" 分"}</span></button>`).join("")
+  <span class="tag warn">${typeof w.score==="number"?w.score+" 分":L("未評分","Unscored")}</span></button>`).join("")
  :`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-radius:14px;padding:12px 14px;line-height:1.6">${cat[0]} ${rankEmptyMsg(rankTab)}</p>`}
  <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">${L("關閉","Close")}</button>`)}
 function viewWork(personKey,workId){const p=findPerson(personKey);const w=(p.published||[]).find(x=>x.id===workId);if(!w)return;if(w.kind==="sci"&&!["sci","publish","rank"].includes(curPage))return;
