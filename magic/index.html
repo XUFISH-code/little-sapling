@@ -7000,12 +7000,31 @@ window.addEventListener("pageshow",()=>renderHeader());
     });
     document.querySelectorAll("p, div, span").forEach(function (el) {
       if (el.children.length === 0 && (el.textContent || "").includes("一按傳俾管理員記錄")) {
-        el.textContent = el.textContent.replace(/「?💚?\s*一按傳俾管理員記錄」?[^。]*。?/g, "");
+        el.textContent = el.textContent
+          .replace(/；?撳綠色「?💚?\s*一按傳俾管理員記錄」?[^。]*。?/g, "。")
+          .replace(/「?💚?\s*一按傳俾管理員記錄」?[^。]*。?/g, "");
       }
     });
   }
   hideAdminSend();
   new MutationObserver(hideAdminSend).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+/* 清理殘留文案 */
+(function () {
+  function clean() {
+    document.querySelectorAll("p, div, span, li").forEach(function (el) {
+      if (el.children.length === 0 && el.textContent) {
+        var t = el.textContent
+          .replace(/備份碼只可自己保存或傳俾管理員記錄/g, "進度會自動上雲同步")
+          .replace(/，?撳綠色$/, "。")
+          .replace(/；撳綠色。$/, "。");
+        if (t !== el.textContent) el.textContent = t;
+      }
+    });
+  }
+  clean();
+  new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 </script>
