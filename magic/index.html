@@ -3365,7 +3365,7 @@ ${pend?`<span class="tag warn">⏳ ${pend} ${L("幅需管理員覆核","need adm
 <p class="bold" style="margin:4px 0">${L("拖放圖片到這裡，或按下面按鈕；電腦可 Ctrl+V 貼上（JPEG／PNG／WebP）","Drag & drop an image here, use the buttons below, or press Ctrl+V (JPEG/PNG/WebP)")}</p>
 <div class="row" style="justify-content:center;margin-top:8px">
 <label class="btn sm" style="cursor:pointer">🖼️ ${L("揀相簿圖片","Choose from album")}<input type="file" id="uploadFile" accept="image/jpeg,image/png,image/webp" hidden></label>
-<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")} <span class="small muted">v6</span><input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
+<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")} <span class="small muted">v7</span><input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
 <button class="btn sm ghost" onclick="showUploadRules()">${L("審核規則","Review rules")}</button>
 </div></div></div>`}
 function showUploadRules(){openModal(`<h2>🛡️ ${L("上傳審核規則","Upload review rules")}</h2>${uploadRulesHTML()}
@@ -3449,6 +3449,70 @@ const timer=setTimeout(()=>{if(!done){done=true;rej(new Error("timeout"))}},ms);
 Promise.resolve(promise).then(v=>{if(done){if(onLate)try{onLate(v)}catch(e){}}
 else{done=true;clearTimeout(timer);res(v)}},
 e=>{if(!done){done=true;clearTimeout(timer);rej(e)}})})}
+function uploadDecodeWorkerMain(){
+/* Web Worker 內執行（self-contained，唔可以引用主線程變數）：
+   全尺寸解碼+縮細喺 worker 做，主線程唔會俾大相塞死、秒數照跳。 */
+self.onmessage=async e=>{
+try{
+const file=e.data&&e.data.file;
+if(!file)throw new Error("no file");
+if(typeof createImageBitmap!=="function")throw new Error("no createImageBitmap");
+if(typeof OffscreenCanvas!=="function")throw new Error("no OffscreenCanvas");
+let bmp;
+try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"})}
+catch(err){bmp=await createImageBitmap(file)}
+const origW=bmp.width,origH=bmp.height;
+const scale=Math.min(1,1600/Math.max(origW,origH));
+const w=Math.max(1,Math.round(origW*scale)),h=Math.max(1,Math.round(origH*scale));
+const cv=new OffscreenCanvas(w,h);
+const ctx=cv.getContext("2d");
+if(!ctx)throw new Error("no 2d context");
+ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+ctx.drawImage(bmp,0,0,w,h);
+if(bmp.close)try{bmp.close()}catch(err){}
+if(!cv.convertToBlob)throw new Error("no convertToBlob");
+const blob=await cv.convertToBlob({type:"image/jpeg",quality:.88});
+if(!blob)throw new Error("convertToBlob empty");
+self.postMessage({ok:true,blob:blob,w:w,h:h,origW:origW,origH:origH});
+}catch(err){
+self.postMessage({ok:false,error:String((err&&err.message)||err||"worker decode failed")});
+}};
+}
+async function decodeUploadViaWorker(file,onMethod){
+if(typeof Worker!=="function")throw new Error("no Worker");
+if(onMethod)await onMethod(L("讀緊張相 W","Reading photo W"));
+const src="("+uploadDecodeWorkerMain.toString()+")()";
+const url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
+let worker;
+try{worker=new Worker(url)}catch(e){URL.revokeObjectURL(url);throw e}
+try{
+const result=await new Promise((res,rej)=>{
+let done=false;
+const timer=setTimeout(()=>{if(!done){done=true;rej(new Error("worker timeout"))}},15000);
+worker.onmessage=e=>{if(done)return;done=true;clearTimeout(timer);
+const d=e.data||{};
+if(d.ok&&d.blob)res(d);else rej(new Error(d.error||"worker decode failed"))};
+worker.onerror=e=>{if(done)return;done=true;clearTimeout(timer);
+rej(new Error((e&&e.message)||"worker error"))};
+worker.postMessage({file:file});
+});
+/* 主線程只載入縮細後細圖（最長邊1600 JPEG），解碼唔會塞死 */
+const img=await new Promise((res,rej)=>{
+const im=new Image();let done=false;
+im.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+document.body.appendChild(im);
+const objUrl=URL.createObjectURL(result.blob);im._objUrl=objUrl;
+const timer=setTimeout(()=>{if(!done){done=true;try{im.remove()}catch(e){}rej(new Error("resized load timeout"))}},5000);
+im.onload=()=>{if(!done){done=true;clearTimeout(timer);try{im.remove()}catch(e){}res(im)}};
+im.onerror=()=>{if(!done){done=true;clearTimeout(timer);try{im.remove()}catch(e){}rej(new Error("resized load failed"))}};
+im.src=objUrl;
+});
+img._origW=result.origW;img._origH=result.origH;
+return img;
+}finally{
+try{worker.terminate()}catch(e){}
+URL.revokeObjectURL(url);
+}}
 async function decodeUploadBitmap(file,onMethod){
 /* v5：createImageBitmap 塞死主線程唔用；Image+objectURL onload 喺 Redmi 亦可能唔觸發。
    逐種讀法試，每種 4 秒 timeout（主線程自由，timer 行到）：
@@ -3456,6 +3520,8 @@ async function decodeUploadBitmap(file,onMethod){
    B FileReader dataURL → Image（入 DOM）
    C Image+objectURL + img.decode()
    objectURL 唔喺 onload revoke，等 caller 畫完 canvas 先 revoke（img._objUrl）。 */
+/* v7：先用 Web Worker 解碼+縮細（主線程唔塞死）；失敗/唔支援先 fallback A/B/C */
+try{return await decodeUploadViaWorker(file,onMethod)}catch(e){}
 const mkImg=()=>{const img=new Image();
 img.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
 document.body.appendChild(img);return img};
@@ -3510,7 +3576,7 @@ await setStage(L("縮細張相","Resizing photo"));
 const bmp=await decodeUploadBitmap(file,setStage);
 await uploadYield();
 const work=imgToCanvas(bmp,1600);
-const origW=bmp.naturalWidth||bmp.width,origH=bmp.naturalHeight||bmp.height;
+const origW=bmp._origW||bmp.naturalWidth||bmp.width,origH=bmp._origH||bmp.naturalHeight||bmp.height;
 if(bmp._objUrl)try{URL.revokeObjectURL(bmp._objUrl)}catch(e){}
 if(bmp.close)try{bmp.close()}catch(e){}
 uploadState={file,img:work,origW,origH,rot:0,zoom:100,ox:0,oy:0,hash:null,phash:null,reject:null,flags:[],precheckDone:false};
