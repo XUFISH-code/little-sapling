@@ -6217,22 +6217,33 @@ function rankScore(a,tab){if(tab==="draw")return a.counts.draw*10+(a.drawDone?Ob
  if(tab==="code")return Object.values(a.codeStars||{}).reduce((s,v)=>s+v,0)*10+Object.keys(a.codeStars||{}).length*5;
  if(tab==="sci")return Object.keys(a.sciDone||{}).length*20+a.counts.sci*5;
  return a.stars*10+a.xp+levelOf(a)*20}
-function allRankPeople(){const people=[];
-const a=me();if(a&&!isAdmin()&&!isTester()&&!a.tester)people.push({...a,self:true});
-Object.values(S.friends||{}).forEach(f=>{if(!f.tester&&normName(f.name)!==normName(ADMIN_NAME)&&normName(f.name)!==normName("測試員"))people.push(f)});
-return people}
+function allRankPeople(){const byName=new Map();
+const freshness=p=>Number(p&&p.savedAt)||Number(p&&p.updatedAt)||0;
+const totalScore=p=>{try{return rankScore(p,"total")}catch(e){return (Number(p&&p.stars)||0)*10+(Number(p&&p.xp)||0)}};
+const better=(cand,cur)=>{if(!cur)return true;
+ if(!!cand.self!==!!cur.self)return !!cand.self;
+ if(freshness(cand)!==freshness(cur))return freshness(cand)>freshness(cur);
+ return totalScore(cand)>totalScore(cur)};
+const add=p=>{if(!p||p.tester)return;const key=normName(p.name);
+ if(!key||key===normName(ADMIN_NAME)||key===normName("測試員"))return;
+ if(better(p,byName.get(key)))byName.set(key,p)};
+const a=me();if(a&&!isAdmin()&&!isTester()&&!a.tester)add({...a,self:true});
+Object.values(S.friends||{}).forEach(add);
+return [...byName.values()]}
 
 function artworkRankItems(){const items=[];const seen=new Set();
+ const claim=(key,ids)=>{const keys=ids.filter(Boolean).map(id=>key+"|"+id);
+  if(keys.some(k=>seen.has(k)))return false;keys.forEach(k=>seen.add(k));return true};
  allRankPeople().forEach(p=>{const key=normName(p.name);
   const publishedDraw=(p.published||[]).filter(w=>w.kind==="draw"&&!w.test&&typeof w.score==="number");
-  publishedDraw.forEach(w=>{const k=key+"|pub|"+w.id;if(seen.has(k))return;seen.add(k);
+  publishedDraw.forEach(w=>{if(!claim(key,["id:"+w.id,w.reviewId&&"rid:"+w.reviewId,w.img&&"img:"+w.img]))return;
    items.push({personKey:key,workId:w.id,fromPublished:true,title:w.title||"",author:p.name,grade:p.grade,score:w.score,img:safeImg(w.img),ts:w.ts||0})});
   (p.gallery||[]).forEach(g=>{if(!g||g.test||reviewStatus(g)!=="approved")return;
    const sc=typeof g.score==="number"?g.score:(g.review&&typeof g.review.score==="number"?g.review.score:null);
    if(sc==null)return;
    const rid=g.review&&g.review.rid;
    if(publishedDraw.some(w=>(rid&&w.reviewId===rid)||(g.img&&w.img&&w.img===g.img)))return;
-   const k=key+"|gal|"+g.id;if(seen.has(k))return;seen.add(k);
+   if(!claim(key,["id:"+g.id,rid&&"rid:"+rid,g.review&&g.review.hash&&"hash:"+g.review.hash,g.img&&"img:"+g.img]))return;
    items.push({personKey:key,workId:g.id,fromPublished:false,title:g.title||"",author:p.name,grade:p.grade,score:sc,img:safeImg(g.img)||safeImg(g.review&&g.review.thumb),ts:g.ts||0})})});
  return items.sort((a,b)=>b.score-a.score||b.ts-a.ts)}
 function artworkRankHTML(){const items=artworkRankItems();
