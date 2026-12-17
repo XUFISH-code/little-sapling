@@ -3441,16 +3441,40 @@ const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getConte
 x.fillStyle="#fff";x.fillRect(0,0,W,H);x.drawImage(srcCanvas,0,0,W,H);
 return metricsFromPixels(x.getImageData(0,0,W,H).data,W,H,srcCanvas.width/srcCanvas.height);
 }catch(e){return null}}
-async function decodeUploadBitmap(file){
-/* createImageBitmap 喺背景解碼（唔塞主線程、波浪點照跳），盡量解碼時已縮細 */
+function raceTimeout(promise,ms,onLate){
+/* 超時唔等；遲到嘅結果交俾 onLate 清理（例如 close bitmap），唔好漏資源 */
+return new Promise((res,rej)=>{let done=false;
+const timer=setTimeout(()=>{if(!done){done=true;rej(new Error("timeout"))}},ms);
+Promise.resolve(promise).then(v=>{if(done){if(onLate)try{onLate(v)}catch(e){}}
+else{done=true;clearTimeout(timer);res(v)}},
+e=>{if(!done){done=true;clearTimeout(timer);rej(e)}})})}
+async function decodeUploadBitmap(file,onMethod){
+/* 解碼逐種方法試，每種有時限，唔可以無限卡喺「縮細張相」：
+   方法1 createImageBitmap 縮細解碼 3秒 → 方法2 createImageBitmap 原尺寸 3秒
+   → 方法3 Image+objectURL 5秒。最差約11秒有結果。 */
+const closeLate=b=>{if(b&&b.close)try{b.close()}catch(e){}};
 if(window.createImageBitmap){
-try{return await createImageBitmap(file,{resizeWidth:1600})}catch(e){}
-try{return await createImageBitmap(file)}catch(e){}
-}
-return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
+const variants=[
+{label:L("縮細張相（方法1）","Resizing photo (method 1)"),ms:3000,
+ opts:[{resizeWidth:1600,imageOrientation:"from-image"},{resizeWidth:1600}]},
+{label:L("縮細張相（方法2）","Resizing photo (method 2)"),ms:3000,
+ opts:[{imageOrientation:"from-image"},null]}];
+for(const v of variants){
+if(onMethod)await onMethod(v.label);
+const deadline=Date.now()+v.ms;
+for(const opts of v.opts){
+const left=deadline-Date.now();if(left<=0)break;
+try{return await raceTimeout(
+opts?createImageBitmap(file,opts):createImageBitmap(file),left,closeLate)}
+catch(e){/* 唔支援選項/超時/解碼失敗：試下一個選項或下一個方法 */}}}}
+if(onMethod)await onMethod(L("縮細張相（方法3）","Resizing photo (method 3)"));
+return raceTimeout(new Promise((res,rej)=>{
+const url=URL.createObjectURL(file);const img=new Image();
+img.decoding="async";
 img.onload=()=>{URL.revokeObjectURL(url);res(img)};
 img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("decode"))};
-img.src=url})}
+img.src=url}),5000)}
+
 async function openUpload(file){if(!requireMe())return;
 if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
 toast(L("只接受 JPEG／PNG／WebP 圖片。","Only JPEG/PNG/WebP images are accepted."));return}
@@ -3476,7 +3500,7 @@ pre.innerHTML='<p class="bold">🔍 '+esc(stageText)+uploadWaveDots()+' <span cl
 const overDeadline=()=>Date.now()-t0>UPLOAD_DEADLINE_MS;
 try{
 await setStage(L("縮細張相","Resizing photo"));
-const bmp=await decodeUploadBitmap(file);
+const bmp=await decodeUploadBitmap(file,setStage);
 await uploadYield();
 const work=imgToCanvas(bmp,1600);
 const origW=bmp.width,origH=bmp.height;
@@ -3531,7 +3555,7 @@ uploadState.suspects=uploadState.reject?[]:uploadSuspects(uploadState,uploadStat
 }
 uploadState.precheckDone=true;updateUploadPrecheck();
 }catch(err){uploadState=null;closeModal();
-toast(L("圖片處理失敗，請換一張細啲嘅 JPEG／PNG 再試。","Could not process that image. Please try a smaller JPEG/PNG."))
+toast(L("張相讀唔到／處理太耐已停止。請將幅畫截圖或者縮細張相（例如傳去 WhatsApp 再儲存）之後再上傳。","That photo could not be read in time. Please screenshot the artwork or shrink the photo (e.g. send it via WhatsApp and save it) and upload again."))
 }finally{clearInterval(tick)}}
 function renderUploadCanvas(){const st=uploadState;if(!st)return null;
 const src=document.createElement("canvas");
