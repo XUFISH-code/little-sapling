@@ -25908,9 +25908,38 @@ armStoragePersistence();
         return true;
       }
       if (res.__status === 409 && res.conflict) {
-        conflict = { snapshot: res.snapshot, version: res.version, updatedAt: res.updatedAt };
-        setStatus("⚠️ 另一部裝置已經更新咗雲端進度。為免覆蓋任何一邊，請喺下面揀用邊一份。");
-        refreshPanel();
+        // 自動處理衝突，唔再煩用戶揀：邊邊自己試卷多就保留邊邊
+        var localCount = -1, cloudCount = -1;
+        try {
+          var meLocal = null;
+          S.users.forEach(function (u) {
+            if (!meLocal && userNameKey(u.name) === userNameKey(cloud.name)) meLocal = u;
+          });
+          if (meLocal) localCount = S.attempts.filter(function (a) {
+            return a.userId === meLocal.id; }).length;
+          var snap = JSON.parse(res.snapshot);
+          var incoming = decodeSaveV2Bytes(b64ToBytes(snap.state));
+          var meCloud = null;
+          incoming.users.forEach(function (u) {
+            if (!meCloud && userNameKey(u.name) === userNameKey(cloud.name)) meCloud = u;
+          });
+          if (meCloud) cloudCount = incoming.attempts.filter(function (a) {
+            return a.userId === meCloud.id; }).length;
+        } catch (e) {}
+        cloud.version = res.version; saveCloud();
+        if (localCount > cloudCount) {
+          lastSyncedHash = "";
+          setStatus("☁️ 偵測到另一部裝置更新，已自動保留呢部裝置較新嘅進度並同步。");
+          scheduleUpload();
+        } else if (applyCloudSnapshot(res.snapshot, "", cloud.name)) {
+          setStatus("☁️ 已自動下載最新雲端進度，唔使手動處理。");
+          refreshPanel();
+          setTimeout(autoCommunity, 500);
+        } else {
+          conflict = { snapshot: res.snapshot, version: res.version, updatedAt: res.updatedAt };
+          setStatus("⚠️ 另一部裝置已經更新咗雲端進度。為免覆蓋任何一邊，請喺下面揀用邊一份。");
+          refreshPanel();
+        }
         return false;
       }
       handleApiError(res, "同步失敗，稍後會再試。");
@@ -25994,6 +26023,8 @@ armStoragePersistence();
       S.currentUserId = S.users[0].id;
     render();
     try { deviceAutoSave(true); } catch (e) {}
+    // 排名合併唔係自己進度，唔好因此上載觸發版本衝突
+    lastSyncedHash = snapshotHash(strippedSnapshotObject());
     return merged;
   }
 
@@ -26040,7 +26071,7 @@ armStoragePersistence();
     var me = null;
     try { me = currentUser(); } catch (e) {}
     var defaultName = cloud ? cloud.name : (me ? me.name : "");
-    var html = "<h3>☁️ 雲端帳戶同步</h3>" +
+    var html = "<button type=\"button\" id=\"sapling-cloud-close\" style=\"float:right;width:40px;height:40px;padding:0;border-radius:50%;background:#eceff1;color:#37474f;font-size:18px\">✕</button><h3>☁️ 雲端帳戶同步</h3>" +
       "<p id=\"sapling-cloud-status\">" + cesc(statusText) + "</p>" +
       "<p>登入後進度會自動存去雲端，換裝置登入就接續到，日常唔使再用存檔碼。" +
       "HK3. 存檔碼保留作第一次匯入同緊急備份。</p>";
@@ -26069,6 +26100,7 @@ armStoragePersistence();
         "<div id=\"sapling-cloud-stats\"></div>";
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-logout\">登出雲端帳戶</button>";
     panel.innerHTML = html;
+    document.getElementById("sapling-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
     var nameInput = document.getElementById("sapling-cloud-name");
     function toggleAdmin() {
