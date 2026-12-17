@@ -1,4 +1,5 @@
-// 小樹苗學堂大冒險 — Cloudflare Pages Function 雲端帳戶同步後端
+// 小樹苗學堂大冒險 + 小小創客魔法島 — Cloudflare Pages Function 雲端帳戶同步後端
+// app 欄位：sapling（預設，兼容已上線小樹苗 client）/ magic；兩邊帳戶、session、排名完全分開。
 // 需要 D1 binding：DB；管理員（衰魚）首次註冊需要環境變數 ADMIN_CLAIM_CODE。
 // 只接受同源請求（不輸出 CORS 標頭）。切勿記錄密碼或 session token。
 
@@ -7,6 +8,14 @@ const MAX_BODY_BYTES = MAX_SNAPSHOT_BYTES + 64 * 1024;
 const PBKDF2_ITERATIONS = 100000;
 const SESSION_MS = 180 * 24 * 60 * 60 * 1000;
 const ADMIN_NAME_KEY = "衰魚";
+// app 白名單 -> 帳戶表（表名只可來自呢個常數表，唔可以用用戶輸入拼 SQL）
+const APP_TABLES = { sapling: "accounts", magic: "accounts_magic" };
+function appOf(body, url) {
+  const raw = body && body.app != null ? body.app
+    : (url ? url.searchParams.get("app") : null);
+  if (raw == null || raw === "") return "sapling";
+  return Object.prototype.hasOwnProperty.call(APP_TABLES, raw) ? raw : null;
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -89,12 +98,34 @@ function timingSafeEqualText(a, b) {
 }
 
 // 驗證並清理 snapshot：移除裝置密碼、提示與舊存檔碼副本，永遠不存入雲端
-export function cleanSnapshot(snapshot) {
+const PLAINTEXT_PW_KEYS = new Set([
+  "pw", "password", "pass", "plaintextpassword", "plainpassword",
+  "hint", "lastsave", "adminrecords", "tester", "pretester",
+]);
+function stripSensitive(value) {
+  if (Array.isArray(value)) { value.forEach(stripSensitive); return; }
+  if (!value || typeof value !== "object") return;
+  for (const k of Object.keys(value)) {
+    if (PLAINTEXT_PW_KEYS.has(k.toLowerCase())) delete value[k];
+    else stripSensitive(value[k]);
+  }
+}
+export function cleanSnapshot(snapshot, app = "sapling") {
   if (typeof snapshot !== "string") return null;
   if (new TextEncoder().encode(snapshot).length > MAX_SNAPSHOT_BYTES) return null;
   let data;
   try { data = JSON.parse(snapshot); } catch { return null; }
-  if (!data || data.v !== 1 || typeof data.state !== "string" || !data.state) return null;
+  if (!data || data.v !== 1) return null;
+  if (app === "magic") {
+    // 魔法島 snapshot：{v:1, app:"magic", at, account: profilePayload}
+    // account 只含 salt+hash（同 MAKER1. 碼一樣），唔含明文密碼；
+    // 遞迴清走任何明文密碼／管理員記錄／測試員欄位先存入雲端。
+    if (data.app !== "magic" || !data.account || typeof data.account !== "object" ||
+        typeof data.account.n !== "string" || !data.account.n.trim()) return null;
+    stripSensitive(data);
+    return JSON.stringify(data);
+  }
+  if (typeof data.state !== "string" || !data.state) return null;
   delete data.pw;
   delete data.hint;
   delete data.lastSave;
@@ -102,14 +133,22 @@ export function cleanSnapshot(snapshot) {
 }
 
 async function ensureTables(db) {
-  await db.prepare(
-    "CREATE TABLE IF NOT EXISTS accounts (" +
-    "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, pass_salt TEXT NOT NULL, " +
-    "pass_hash TEXT NOT NULL, snapshot TEXT NOT NULL, version INTEGER NOT NULL, " +
-    "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+  for (const table of Object.values(APP_TABLES)) {
+    await db.prepare(
+      "CREATE TABLE IF NOT EXISTS " + table + " (" +
+      "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, pass_salt TEXT NOT NULL, " +
+      "pass_hash TEXT NOT NULL, snapshot TEXT NOT NULL, version INTEGER NOT NULL, " +
+      "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+  }
   await db.prepare(
     "CREATE TABLE IF NOT EXISTS sessions (" +
-    "token_hash TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires_at INTEGER NOT NULL)").run();
+    "token_hash TEXT PRIMARY KEY, name_key TEXT NOT NULL, expires_at INTEGER NOT NULL, " +
+    "app TEXT NOT NULL DEFAULT 'sapling')").run();
+  // 舊版 sessions 表未有 app 欄：補欄，舊 session 預設 sapling，唔影響已登入小樹苗用戶
+  try {
+    await db.prepare(
+      "ALTER TABLE sessions ADD COLUMN app TEXT NOT NULL DEFAULT 'sapling'").run();
+  } catch (e) { /* 欄位已存在 */ }
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_sessions_name_key ON sessions(name_key)").run();
 }
@@ -120,30 +159,33 @@ async function readJsonBody(request) {
   try { return JSON.parse(text || "{}"); } catch { return null; }
 }
 
-async function createSession(db, key) {
+async function createSession(db, key, app) {
   const token = bytesToB64Url(randomBytes(32));
   const tokenHash = await sha256Hex(token);
-  await db.prepare("INSERT INTO sessions (token_hash, name_key, expires_at) VALUES (?, ?, ?)")
-    .bind(tokenHash, key, Date.now() + SESSION_MS).run();
+  await db.prepare("INSERT INTO sessions (token_hash, name_key, expires_at, app) VALUES (?, ?, ?, ?)")
+    .bind(tokenHash, key, Date.now() + SESSION_MS, app).run();
   return token;
 }
 
-async function authenticate(request, db) {
+async function authenticate(request, db, app) {
   const header = request.headers.get("authorization") || "";
   const m = header.match(/^Bearer\s+(.+)$/i);
   if (!m) return null;
   const tokenHash = await sha256Hex(m[1].trim());
   const session = await db.prepare(
-    "SELECT token_hash, name_key, expires_at FROM sessions WHERE token_hash = ?")
+    "SELECT token_hash, name_key, expires_at, app FROM sessions WHERE token_hash = ?")
     .bind(tokenHash).first();
-  if (!session || session.expires_at <= Date.now()) {
+  // token 只屬於發出嗰個 app，唔可以跨 app 使用（舊 session app 預設 sapling）
+  if (!session || (session.app || "sapling") !== app) return null;
+  if (session.expires_at <= Date.now()) {
     if (session) {
       await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
     }
     return null;
   }
   const account = await db.prepare(
-    "SELECT name_key, name, snapshot, version, updated_at FROM accounts WHERE name_key = ?")
+    "SELECT name_key, name, snapshot, version, updated_at FROM " + APP_TABLES[app] +
+    " WHERE name_key = ?")
     .bind(session.name_key).first();
   return account || null;
 }
@@ -151,6 +193,9 @@ async function authenticate(request, db) {
 async function handleRegister(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
+  const app = appOf(body);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const table = APP_TABLES[app];
   const name = displayName(body.name);
   const key = nameKey(body.name);
   const password = normalizePassword(body.password);
@@ -163,11 +208,11 @@ async function handleRegister(request, env) {
       return err("呢個係管理員帳戶，註冊需要正確嘅管理員認領碼。", 403);
     }
   }
-  const snapshot = cleanSnapshot(body.snapshot);
+  const snapshot = cleanSnapshot(body.snapshot, app);
   if (!snapshot) return err("進度資料唔正確或者太大，註冊唔到。", 400);
 
   const existing = await env.DB.prepare(
-    "SELECT name_key FROM accounts WHERE name_key = ?").bind(key).first();
+    "SELECT name_key FROM " + table + " WHERE name_key = ?").bind(key).first();
   if (existing) return err("呢個角色名已經啟用咗雲端帳戶，請直接登入。", 409);
 
   const salt = randomBytes(16);
@@ -175,7 +220,7 @@ async function handleRegister(request, env) {
   const now = Date.now();
   try {
     await env.DB.prepare(
-      "INSERT INTO accounts (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
+      "INSERT INTO " + table + " (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
       "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
       .bind(key, name, bytesToB64(salt), bytesToB64(hash), snapshot, now, now).run();
   } catch (e) {
@@ -185,18 +230,21 @@ async function handleRegister(request, env) {
     }
     throw e;
   }
-  const token = await createSession(env.DB, key);
-  return json({ ok: true, token, name, version: 1, updatedAt: now });
+  const token = await createSession(env.DB, key, app);
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now });
 }
 
 async function handleLogin(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
+  const app = appOf(body);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const table = APP_TABLES[app];
   const key = nameKey(body.name);
   const password = normalizePassword(body.password);
   const account = key ? await env.DB.prepare(
     "SELECT name_key, name, pass_salt, pass_hash, snapshot, version, updated_at " +
-    "FROM accounts WHERE name_key = ?").bind(key).first() : null;
+    "FROM " + table + " WHERE name_key = ?").bind(key).first() : null;
   // 帳戶不存在時也做一次同等成本的雜湊，回覆不洩露帳戶是否存在
   const salt = account ? b64ToBytes(account.pass_salt) : new Uint8Array(16);
   const candidate = await hashPassword(password || " ", salt);
@@ -205,19 +253,22 @@ async function handleLogin(request, env) {
   if (!ok) return err("角色名或密碼唔正確，或者呢個角色未啟用雲端帳戶。", 401);
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?")
     .bind(Date.now()).run();
-  const token = await createSession(env.DB, account.name_key);
+  const token = await createSession(env.DB, account.name_key, app);
   return json({
-    ok: true, token, name: account.name, snapshot: account.snapshot,
+    ok: true, app, token, name: account.name, snapshot: account.snapshot,
     version: account.version, updatedAt: account.updated_at,
   });
 }
 
 async function handleSave(request, env) {
-  const account = await authenticate(request, env.DB);
-  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
-  const snapshot = cleanSnapshot(body.snapshot);
+  const app = appOf(body);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const table = APP_TABLES[app];
+  const account = await authenticate(request, env.DB, app);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const snapshot = cleanSnapshot(body.snapshot, app);
   if (!snapshot) return err("進度資料唔正確或者太大，未能同步。", 400);
   const baseVersion = Math.floor(Number(body.baseVersion));
   if (!Number.isFinite(baseVersion) || baseVersion < 1) {
@@ -225,13 +276,13 @@ async function handleSave(request, env) {
   }
   const now = Date.now();
   const result = await env.DB.prepare(
-    "UPDATE accounts SET snapshot = ?, version = version + 1, updated_at = ? " +
+    "UPDATE " + table + " SET snapshot = ?, version = version + 1, updated_at = ? " +
     "WHERE name_key = ? AND version = ?")
     .bind(snapshot, now, account.name_key, baseVersion).run();
   const changes = result && result.meta ? Number(result.meta.changes || 0) : 0;
   if (!changes) {
     const current = await env.DB.prepare(
-      "SELECT name, snapshot, version, updated_at FROM accounts WHERE name_key = ?")
+      "SELECT name, snapshot, version, updated_at FROM " + table + " WHERE name_key = ?")
       .bind(account.name_key).first();
     return err("另一部裝置已經更新咗雲端進度，為免覆蓋，請揀用邊一份。", 409, {
       conflict: true,
@@ -242,11 +293,13 @@ async function handleSave(request, env) {
   return json({ ok: true, version: baseVersion + 1, updatedAt: now });
 }
 
-async function handleCommunity(request, env) {
-  const account = await authenticate(request, env.DB);
+async function handleCommunity(request, env, url) {
+  const app = appOf(null, url);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const account = await authenticate(request, env.DB, app);
   if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
   const rows = await env.DB.prepare(
-    "SELECT name, snapshot, version, updated_at FROM accounts " +
+    "SELECT name, snapshot, version, updated_at FROM " + APP_TABLES[app] + " " +
     "WHERE name_key != ? ORDER BY updated_at DESC LIMIT 200")
     .bind(account.name_key).all();
   const users = (rows && rows.results ? rows.results : []).map((r) => ({
@@ -276,7 +329,7 @@ export async function onRequest(context) {
     if (path === "/api/register" && request.method === "POST") return handleRegister(request, env);
     if (path === "/api/login" && request.method === "POST") return handleLogin(request, env);
     if (path === "/api/save" && request.method === "POST") return handleSave(request, env);
-    if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env);
+    if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
