@@ -4955,8 +4955,8 @@ function expHTML(e){if(curPage!=="sci")return"";const a=me();if(!e)return"";
  ${pred!==undefined?`<p class="bold">${pred===e.predAns?"🎯 預測正確，好有科學家眼光！":"🤔 預測唔啱唔緊要，做完實驗就會知點解！"}</p>`:""}
  <h3 style="margin-top:14px">👣 第二步：跟住做</h3>
  <ol class="steps">${e.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>
- <label class="fl">✏️ 第三步：觀察記錄（寫低你見到咩）</label>
- <textarea id="obs-${e.id}" placeholder="例如：顏色散開變成花一樣……">${esc((a.sciObs||{})[e.id]||"")}</textarea>
+ <label class="fl">✏️ 第三步：觀察記錄（寫低你見到咩，最少10個字，寫夠先可以提交拎獎勵）</label>
+ <textarea id="obs-${e.id}" placeholder="最少10個字，例如：顏色散開變成花一樣，慢慢擴散開去……">${esc((a.sciObs||{})[e.id]||"")}</textarea>
  <h3 style="margin-top:14px">💡 原理小教室</h3><p class="bold">${esc(e.why)}</p>
  <h3>🧠 小測驗</h3>
  ${e.quiz.map((q,qi)=>`<p class="bold" style="margin:10px 0 2px">${qi+1}. ${esc(q.q)}</p>
@@ -4967,9 +4967,14 @@ function expHTML(e){if(curPage!=="sci")return"";const a=me();if(!e)return"";
  <button class="btn ghost" onclick="publishScience('${e.id}')">📮 發佈觀察記錄</button></div></div>`}
 function pickPred(id,i){sciState.pred[id]=i;openExp(id)}
 function pickQuiz(id,qi,oi){sciState.quiz[id]=sciState.quiz[id]||{};sciState.quiz[id][qi]=oi;openExp(id)}
+function obsCharCount(t){return [...String(t||"").replace(/\s/g,"")].length}
+function requireObs(text,elId){if(obsCharCount(text)>=10)return true;
+ toast(L("先寫低你嘅觀察（最少10個字）先可以提交拎獎勵","Write your observation first (at least 10 characters) to submit and earn rewards"));
+ const el=document.getElementById(elId);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>el.focus(),250)}return false}
 function finishExp(id){const a=me(),e=EXPERIMENTS.find(x=>x.id===id);
  const obs=($("#obs-"+id)||{}).value||"";
  a.sciObs=a.sciObs||{};a.sciObs[id]=obs;
+ if(!requireObs(obs,"obs-"+id))return;
  if(sciState.pred[id]===undefined){toast("先做預測選擇啦，科學家做實驗前會先估下！");return}
  const quiz=sciState.quiz[id]||{};
  if(e.quiz.some((q,qi)=>quiz[qi]===undefined)){toast("答埋小測驗先完成啦！");return}
@@ -5022,15 +5027,18 @@ function virtDetailHTML(kind){if(curPage!=="sci")return "";const v=VIRTUAL_EXPS.
  <p id="virtPredMsg" class="bold">${pred===undefined?"":pred===v.predAns?"🎯 預測正確，好有科學家眼光！而家玩下面嘅模擬驗證下！":"🤔 預測唔啱唔緊要，玩下面嘅模擬就會知點解！"}</p>
  <h3 style="margin-top:10px">🧪 第二步：動手玩模擬</h3>
  ${virtSimHTML(kind)}
- <label class="fl">✏️ 第三步：觀察記錄 — ${esc(v.obs)}</label>
- <textarea id="vobs-${kind}" placeholder="寫低你觀察到咩…" onchange="saveVirtObs('${kind}',this.value)">${esc((a.sciObs||{})["v_"+kind]||"")}</textarea>
+ <label class="fl">✏️ 第三步：觀察記錄（最少10個字，寫夠先有獎勵）— ${esc(v.obs)}</label>
+ <textarea id="vobs-${kind}" placeholder="最少10個字，寫低你觀察到咩…" oninput="saveVirtObs('${kind}',this.value)" onchange="saveVirtObs('${kind}',this.value)">${esc((a.sciObs||{})["v_"+kind]||"")}</textarea><p id="vobsHint" class="small bold" style="color:#b26a00"></p>
  <h3 style="margin-top:12px">💡 原理小結</h3><p class="bold">${esc(v.why)}</p></div>`}
 function pickVirtPred(id,i){sciState.vpred=sciState.vpred||{};sciState.vpred[id]=i;
  const v=VIRTUAL_EXPS.find(x=>x.id===id);
  $$(".vpredbtn").forEach((b,bi)=>b.classList.toggle("on",bi===i));
  const pm=$("#virtPredMsg");if(pm)pm.textContent=i===v.predAns?"🎯 預測正確，好有科學家眼光！而家玩下面嘅模擬驗證下！":"🤔 預測唔啱唔緊要，玩下面嘅模擬就會知點解！";
  if(sciState.vtried&&sciState.vtried[id])virtualDone(id,true)}
-function saveVirtObs(id,val){const a=me();a.sciObs=a.sciObs||{};a.sciObs["v_"+id]=val;touch()}
+function saveVirtObs(id,val){const a=me();a.sciObs=a.sciObs||{};a.sciObs["v_"+id]=val;touch();
+ const hint=$("#vobsHint");const n=obsCharCount(val);
+ if(hint)hint.textContent=n>=10?"✅ 觀察夠字啦！":"✏️ 觀察仲差 "+(10-n)+" 個字（最少10個字先有獎勵）";
+ if(n>=10&&sciState.vtried&&sciState.vtried[id])virtualDone(id,true)}
 function virtSeen(kind,key,need){simState.seen=simState.seen||{};simState.seen[kind]=simState.seen[kind]||{};
  simState.seen[kind][key]=true;const n=Object.keys(simState.seen[kind]).length;
  if(n>=need)virtualDone(kind,true);return n}
@@ -5386,6 +5394,12 @@ function mixReset(){mixState={r:0,y:0,b:0};const cup=$("#mixCup");
 function virtualDone(kind,silent){const a=me();a.virtualDone=a.virtualDone||{};
  sciState.vtried=sciState.vtried||{};sciState.vtried[kind]=true;
  if(a.virtualDone[kind]===todayStr()){if(!silent)toast("今日已經玩過呢個虛擬實驗啦，聽日再嚟攞獎勵！");return}
+ const vobsEl=document.getElementById("vobs-"+kind);
+ const vobs=vobsEl?vobsEl.value:((a.sciObs||{})["v_"+kind]||"");
+ if(obsCharCount(vobs)<10){
+  const hint=$("#vobsHint");if(hint)hint.textContent="✏️ 先寫低你嘅觀察（最少10個字）先可以提交拎獎勵，而家 "+obsCharCount(vobs)+" 個字";
+  if(!silent)requireObs(vobs,"vobs-"+kind);
+  return}
  if(!sciState.vpred||sciState.vpred[kind]===undefined){
   const pm=$("#virtPredMsg");if(pm)pm.textContent="🔮 你已經觀察到結果啦！揀返上面嘅預測，就可以完成實驗攞獎勵。";
   if(!silent)toast("先揀預測，先可以完成實驗！");return}
@@ -6292,7 +6306,11 @@ let publishPick=null;
 function publishFromGallery(id){const g=me().gallery.find(x=>x.id===id);
  if(g&&reviewStatus(g)!=="approved"){toast("⏳ "+L("這幅上傳作品未通過審核／需管理員覆核，通過前不可發佈。","This upload is not approved yet / needs admin review and cannot be published."));return}
  publishPick={kind:"draw",id};go("publish")}
-function publishScience(id){publishPick={kind:"sci",id};go("publish")}
+function publishScience(id){const a=me();const el=document.getElementById("obs-"+id);
+ const text=el?el.value:((a.sciObs||{})[id]||"");
+ if(el){a.sciObs=a.sciObs||{};a.sciObs[id]=text}
+ if(!requireObs(text,"obs-"+id))return;
+ publishPick={kind:"sci",id};go("publish")}
 function scoreWork(kind,contentLen,grade){let base=62+Math.min(24,Math.floor(contentLen/6))+(grade>=5?4:0);
  const jitter=[...String(contentLen)+kind].reduce((s,c)=>s+c.charCodeAt(0),0)%9;
  return clamp(base+jitter,1,100)}
@@ -6344,6 +6362,7 @@ async function doPublish(){const a=me();if(!publishPick){toast("先揀一件作�
  else if(publishPick.kind==="code"){const f=a.freePrograms.find(x=>x.id===publishPick.id);if(!f)return;
   work.program=f.program;work.text="編程創作，共 "+f.program.length+" 個指令"}
  else{const e=EXPERIMENTS.find(x=>x.id===publishPick.id);
+  if(!requireObs((a.sciObs||{})[publishPick.id]||"","obs-"+publishPick.id))return;
   work.text=((a.sciObs||{})[publishPick.id]||"")+"\n實驗："+(e?e.t:publishPick.id)}
  if(work.score===undefined&&!work.uploaded){const len=(work.text||"").length+(work.program?work.program.length*8:30);
  work.score=scoreWork(work.kind,len,a.grade);
