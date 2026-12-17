@@ -26050,7 +26050,10 @@ armStoragePersistence();
         "<button type=\"button\" id=\"sapling-cloud-use-server\">下載雲端版本，覆蓋呢部裝置</button>" +
         "<button type=\"button\" class=\"warn\" id=\"sapling-cloud-use-local\">保留呢部裝置版本，覆蓋雲端</button>";
     }
-    html +=
+    if (cloud) html += "<p><b>✅ 已登入雲端：「" + cesc(cloud.name) +
+      "」</b><br>呢部裝置會記住登入，重開唔使再入密碼，直接玩就得，進度自動同步。</p>" +
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-community\">更新雲端排名</button>";
+    else html +=
       "<label for=\"sapling-cloud-name\">角色名</label>" +
       "<input id=\"sapling-cloud-name\" autocomplete=\"username\" value=\"" + cesc(defaultName) + "\">" +
       "<label for=\"sapling-cloud-password\">密碼（同角色密碼一樣）</label>" +
@@ -26073,11 +26076,10 @@ armStoragePersistence();
       if (wrap) wrap.style.display =
         userNameKey(nameInput.value) === userNameKey("衰魚") ? "block" : "none";
     }
-    nameInput.addEventListener("input", toggleAdmin);
-    toggleAdmin();
+    if (nameInput) { nameInput.addEventListener("input", toggleAdmin); toggleAdmin(); }
 
-    document.getElementById("sapling-cloud-login").addEventListener("click", doLogin);
-    document.getElementById("sapling-cloud-register").addEventListener("click", doRegister);
+    var _b_doLogin = document.getElementById("sapling-cloud-login"); if (_b_doLogin) _b_doLogin.addEventListener("click", doLogin);
+    var _b_doRegister = document.getElementById("sapling-cloud-register"); if (_b_doRegister) _b_doRegister.addEventListener("click", doRegister);
     document.getElementById("sapling-cloud-community").addEventListener("click", doCommunity);
     var statsBtn = document.getElementById("sapling-cloud-stats-btn");
     if (statsBtn) statsBtn.addEventListener("click", function () {
