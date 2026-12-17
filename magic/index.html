@@ -3365,7 +3365,7 @@ ${pend?`<span class="tag warn">⏳ ${pend} ${L("幅需管理員覆核","need adm
 <p class="bold" style="margin:4px 0">${L("拖放圖片到這裡，或按下面按鈕；電腦可 Ctrl+V 貼上（JPEG／PNG／WebP）","Drag & drop an image here, use the buttons below, or press Ctrl+V (JPEG/PNG/WebP)")}</p>
 <div class="row" style="justify-content:center;margin-top:8px">
 <label class="btn sm" style="cursor:pointer">🖼️ ${L("揀相簿圖片","Choose from album")}<input type="file" id="uploadFile" accept="image/jpeg,image/png,image/webp" hidden></label>
-<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")} <span class="small muted">v7</span><input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
+<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")} <span class="small muted">v8</span><input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
 <button class="btn sm ghost" onclick="showUploadRules()">${L("審核規則","Review rules")}</button>
 </div></div></div>`}
 function showUploadRules(){openModal(`<h2>🛡️ ${L("上傳審核規則","Upload review rules")}</h2>${uploadRulesHTML()}
@@ -3547,90 +3547,17 @@ return tryLoad("C",(img,ok,bad)=>{
 const url=URL.createObjectURL(file);img._objUrl=url;img.src=url;
 if(img.decode)img.decode().then(ok,bad);else{img.onload=ok;img.onerror=bad}})}
 
-async function openUpload(file){if(!requireMe())return;
-if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
-toast(L("只接受 JPEG／PNG／WebP 圖片。","Only JPEG/PNG/WebP images are accepted."));return}
-if(file.size>15*1024*1024){toast(L("圖片太大（超過 15MB），請揀細一點的圖片。","Image too large (over 15MB)."));return}
-const t0=Date.now();
-let stageText=L("讀緊你幅畫","Loading your artwork");
-const stageHtml=()=>'<style>@keyframes magic-load-wave{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-.45em);opacity:1}}.magic-load-dots i{display:inline-block;font-style:normal;animation:magic-load-wave 1.1s ease-in-out infinite}.magic-load-dots i:nth-child(2){animation-delay:.15s}.magic-load-dots i:nth-child(3){animation-delay:.3s}.magic-load-dots i:nth-child(4){animation-delay:.45s}.magic-load-dots i:nth-child(5){animation-delay:.6s}.magic-load-dots i:nth-child(6){animation-delay:.75s}</style>'
-+'<div style="padding:18px 8px 56px;text-align:center">'
-+'<p class="bold" style="font-size:1.15rem;margin:0">📤 <span id="upLoadStage">'+esc(stageText)+'</span>'+uploadWaveDots()+' <span class="small muted"><span id="upLoadSecs">0</span>'+L("秒","s")+'</span></p>'
-+'<p class="small muted" style="margin:8px 0 0">'+L("處理緊大相，唔係死機","Processing your photo — not frozen")+'</p></div>';
-openModal(stageHtml());
-const setStage=async txt=>{stageText=txt;
-const el=document.getElementById("upLoadStage");if(el)el.textContent=txt;
-const pre=document.getElementById("upPrecheck");
-if(pre&&uploadState&&!uploadState.precheckDone)
-pre.innerHTML='<p class="bold">🔍 '+esc(txt)+uploadWaveDots()+' <span class="small muted">'+Math.floor((Date.now()-t0)/1000)+L("秒","s")+'</span></p>';
-await uploadYield()};
-const tick=setInterval(()=>{const el=document.getElementById("upLoadSecs");
-if(el)el.textContent=Math.floor((Date.now()-t0)/1000);
-const pre=document.getElementById("upPrecheck");
-if(pre&&uploadState&&!uploadState.precheckDone&&pre.querySelector(".magic-load-dots"))
-pre.innerHTML='<p class="bold">🔍 '+esc(stageText)+uploadWaveDots()+' <span class="small muted">'+Math.floor((Date.now()-t0)/1000)+L("秒","s")+'</span></p>';
-},500);
-const overDeadline=()=>Date.now()-t0>UPLOAD_DEADLINE_MS;
-try{
-await setStage(L("縮細張相","Resizing photo"));
-const bmp=await decodeUploadBitmap(file,setStage);
-await uploadYield();
-const work=imgToCanvas(bmp,1600);
-const origW=bmp._origW||bmp.naturalWidth||bmp.width,origH=bmp._origH||bmp.naturalHeight||bmp.height;
-if(bmp._objUrl)try{URL.revokeObjectURL(bmp._objUrl)}catch(e){}
-if(bmp.close)try{bmp.close()}catch(e){}
-uploadState={file,img:work,origW,origH,rot:0,zoom:100,ox:0,oy:0,hash:null,phash:null,reject:null,flags:[],precheckDone:false};
-renderUploadModal();
-await uploadYield();
-if(!uploadState)return;
-await setStage(L("檢查檔案痕跡","Checking file traces"));
-const meta=await scanFileMeta(file);
-if(!uploadState)return;
-uploadState.flags=[...meta.flags];uploadState.evidence=meta.evidence||[];uploadState.nearDup=null;
-if(screenshotFlag(origW,origH,file.type))
-uploadState.flags.push(L("尺寸似手機螢幕截圖，唔似影紙上畫作","Size looks like a phone screenshot, not a photo of paper artwork"));
-if(meta.hit)uploadState.reject=L("檔案資料顯示有 AI／生成工具痕跡（"+meta.hit+"），AI 圖不接受。","File metadata shows AI/generator traces ("+meta.hit+"). AI images are not accepted.");
-await setStage(L("計圖片指紋","Fingerprinting image"));
-/* hash 縮細後圖片，唔好 hash 原檔大 arrayBuffer */
-const hashBlob=await new Promise(r=>work.toBlob(r,"image/jpeg",.82));
-uploadState.hash=hashBlob?await sha256Hex(await hashBlob.arrayBuffer())
-:await sha256Hex(new TextEncoder().encode(work.toDataURL("image/jpeg",.82)).buffer);
-if(!uploadState)return;
-const a=me();
-if(!uploadState.reject&&(a.rejectedHashes||[]).includes(uploadState.hash))
-uploadState.reject=L("這幅圖之前已被拒絕，不可換題目重新提交。請重新親手畫一幅新作。","This image was rejected before and cannot be resubmitted. Please draw a new one yourself.");
-const cv=renderUploadCanvas();uploadState.phash=dHashOfCanvas(cv);
-await uploadYield();
-if(!uploadState.reject&&!overDeadline()){
-await setStage(L("檢查重複作品","Checking for duplicates"));
-/* 只用已存 phash 比對最近 20 幅，唔好逐幅解碼舊作圖片 */
-for(const g of a.gallery.slice(0,20)){
-if(!uploadState)return;
-if(g.review&&g.review.hash===uploadState.hash){uploadState.reject=L("這幅圖已經上傳過，不可重複提交。","This image was already uploaded.");break}
-if(g.phash){const d=hammingHex(g.phash,uploadState.phash);
-if(uploadState.nearDup==null||d<uploadState.nearDup)uploadState.nearDup=d;
-if(d<=5){uploadState.reject=L("這幅圖與你作品簿已有的作品重複或近乎重複，不可重複提交。","This image duplicates a work already in your portfolio.");break}}}
-await uploadYield();
-}
-if(!uploadState)return;
-if(!uploadState.reject&&!overDeadline()){const bd=Math.min(...builtinPhashes().map(p=>hammingHex(p,uploadState.phash)));
-if(uploadState.nearDup==null||bd<uploadState.nearDup)uploadState.nearDup=bd;
-if(bd<=3)uploadState.reject=L("這幅圖與 App 內置範例近乎一樣，範例圖不可當自己作品上傳。","This image is nearly identical to a built-in example.")}
-if(overDeadline()&&!uploadState.reject){
-/* 總時限：預審太耐就跳過非必要檢查，先俾用戶填，標示需管理員覆核 */
-uploadState.timedOut=true;uploadState.metrics=null;
-uploadState.suspects=[L("預審逾時跳過部分檢查，需管理員覆核","Pre-check timed out; some checks skipped, admin review needed")];
-}else{
-await setStage(L("分析畫面內容","Analysing artwork"));
-uploadState.metrics=analyzeCanvasDirect(cv);
-await uploadYield();
-if(!uploadState)return;
-uploadState.suspects=uploadState.reject?[]:uploadSuspects(uploadState,uploadState.metrics,null,null);
-}
-uploadState.precheckDone=true;updateUploadPrecheck();
-}catch(err){uploadState=null;closeModal();
-toast(L("張相讀唔到／處理太耐已停止。請將幅畫截圖或者縮細張相（例如傳去 WhatsApp 再儲存）之後再上傳。","That photo could not be read in time. Please screenshot the artwork or shrink the photo (e.g. send it via WhatsApp and save it) and upload again."))
-}finally{clearInterval(tick)}}
+function simpleUploadHash(str){let h1=0x811c9dc5,h2=0x01000193;for(let i=0;i<str.length;i++){const c=str.charCodeAt(i);h1=Math.imul(h1^c,0x01000193)>>>0;h2=Math.imul(h2+c,0x85ebca6b)>>>0}return (h1.toString(16).padStart(8,"0")+h2.toString(16).padStart(8,"0")).repeat(4)}
+function openUpload(file){if(!requireMe())return;
+if(!["image/jpeg","image/png","image/webp"].includes(file.type)){toast(L("只接受 JPEG／PNG／WebP 圖片。","Only JPEG/PNG/WebP images are accepted."));return}
+/* v8：完全唔解碼（Redmi 主線程一掂原相就塞死，秒數都唔跳）。
+   揀檔即入填表，預覽交瀏覽器自己顯示；提交先 FileReader 讀 dataURL。
+   dataURL 上限約2.5MB字元，檔案約1.85MB以上先提示縮細/截圖。 */
+if(file.size>1850000){toast(L("張相太大（超過約1.85MB）。請將幅畫截圖，或者傳去 WhatsApp 再儲存縮細之後再上傳。","Photo too large (over about 1.85MB). Please screenshot the artwork, or send it via WhatsApp and save the smaller copy, then upload again."));return}
+uploadState={file,url:URL.createObjectURL(file),rot:0,precheckDone:true,reject:null,flags:[],evidence:[],
+suspects:[L("v8 唔做即時預審，交管理員覆核","No instant pre-check in v8; admin review needed")],
+hash:simpleUploadHash(file.name+"|"+file.size+"|"+file.lastModified),submitting:false};
+renderUploadModal()}
 function renderUploadCanvas(){const st=uploadState;if(!st)return null;
 const src=document.createElement("canvas");
 const cap=Math.min(1,1600/Math.max(st.img.width,st.img.height));
@@ -3648,15 +3575,12 @@ ox.drawImage(src,cx,cy,cw,ch,0,0,out.width,out.height);return out}
 function drawUploadPreview(){const cv=$("#upPreview");if(!cv||!uploadState)return;
 const out=renderUploadCanvas();cv.width=out.width;cv.height=out.height;
 cv.getContext("2d").drawImage(out,0,0)}
-function renderUploadModal(){const a=me();
-openModal(`<h2>📤 ${L("上傳我的畫作","Upload my artwork")}</h2>
+function renderUploadModal(){
+openModal(`<h2>📤 ${L("上傳我的畫作","Upload my artwork")} <span class="small muted">v8</span></h2>
 ${uploadRulesHTML()}
-<canvas id="upPreview" style="width:100%;border:3px solid var(--line);border-radius:16px;background:#fff"></canvas>
+<img id="upPreview" src="${uploadState.url}" alt="" style="width:100%;max-height:320px;object-fit:contain;border:3px solid var(--line);border-radius:16px;background:#fff">
 <div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="rotateUpload()">🔄 ${L("旋轉 90°","Rotate 90°")}</button>
-<span class="small muted">${L("裁剪：拉下面的滑桿放大和移動畫面","Crop: use the sliders to zoom and move")}</span></div>
-<label class="fl">${L("放大裁剪","Zoom / crop")}</label><input type="range" id="upZoom" min="100" max="220" value="100">
-<label class="fl">${L("左右移動","Move left / right")}</label><input type="range" id="upOx" min="-40" max="40" value="0">
-<label class="fl">${L("上下移動","Move up / down")}</label><input type="range" id="upOy" min="-40" max="40" value="0">
+<span class="small muted">${L("唔使等讀相，填好下面就提交俾管理員覆核","No waiting — fill in below and submit for admin review")}</span></div>
 <label class="fl">${L("作品題目","Title")} *</label><input type="text" id="upTitle" maxlength="24" placeholder="${L("例如：我的夢想花園","e.g. My Dream Garden")}">
 <label class="fl">${L("創作說明（畫了甚麼？）","About your artwork (what did you draw?)")} *</label>
 <textarea id="upDesc" maxlength="200" placeholder="${L("例如：我畫了海邊的日落，有一隻小船和兩隻海鷗。","e.g. I drew a sunset by the sea with a boat and two seagulls.")}"></textarea>
@@ -3667,73 +3591,40 @@ ${[L("這是我自己親手畫的。","I drew this myself by hand."),
 L("不是 AI 生成，也不是 AI 修改。","It is not AI-generated or AI-edited."),
 L("不是抄襲或描摹別人的已有作品、名畫、卡通角色或網上圖片。","It is not copied or traced from existing works, famous paintings, cartoon characters or internet images."),
 L("圖片入面沒有別人的水印或簽名。","It contains no one else's watermark or signature.")]
-.map((s,i)=>`<label class="declrow"><input type="checkbox" class="upDecl" onchange="updateUploadSubmit()"><span>${s}</span></label>`).join("")}
-<div id="upPrecheck" style="margin-top:12px"><p class="bold">🔍 ${L("App 即時審核分析中……（查 AI 痕跡、重複、截圖痕跡同畫面內容）","In-app review analysing… (AI traces, duplicates, screenshot signs and image content)")}</p></div>
-<div class="row" style="margin-top:14px"><button class="btn coral" id="upSubmit" disabled onclick="submitUpload()">🔍 ${L("提交即時審核","Submit for instant review")}</button>
-<button class="btn ghost" onclick="closeModal()">${L("取消","Cancel")}</button></div>
-<p class="small muted">${L("提交後即刻出三級結果（✅ 通過／⏳ 需管理員覆核／❌ 不通過），三種都會自動保存入作品簿，結果畫面有綠色「一按傳俾管理員記錄」按鈕。","Submitting gives one of three results at once (✅ approved / ⏳ needs admin review / ❌ not approved); all are saved to your portfolio, and the result screen has the green Send to admin button.")}</p>`);
-drawUploadPreview();
-$("#upZoom").oninput=e=>{uploadState.zoom=+e.target.value;drawUploadPreview()};
-$("#upOx").oninput=e=>{uploadState.ox=+e.target.value;drawUploadPreview()};
-$("#upOy").oninput=e=>{uploadState.oy=+e.target.value;drawUploadPreview()}}
-function rotateUpload(){uploadState.rot=(uploadState.rot+90)%360;drawUploadPreview()}
-function updateUploadPrecheck(){const el=$("#upPrecheck");if(!el||!uploadState)return;
-const a=me();
-if(uploadState.reject)el.innerHTML=`<div class="card" style="background:#ffe3e3;margin:0"><b>❌ ${L("即時審核：不通過","Instant review: not approved")}</b>
-<p class="bold" style="margin:6px 0">${esc(uploadState.reject)}</p>
-<p style="margin:0">${L("撳下面按鈕會保存入作品簿並標明不通過，或者取消後重新親手畫一幅新作再上傳。","Tap below to save it in your portfolio marked not approved, or cancel and draw a new artwork yourself.")}</p></div>`;
-else{const suspects=uploadState.suspects||[];
-const adv=uploadState.metrics?adviceFromMetrics(uploadState.metrics,"","",a?a.grade:3,""):null;
-el.innerHTML=`<div class="card" style="background:${suspects.length?"#fff9e0":"#dcf6e8"};margin:0"><b>${suspects.length?"⏳ "+L("即時審核預覽：可能需管理員覆核","Instant review preview: may need admin review"):"✅ "+L("即時審核預覽：暫時冇可疑痕跡","Instant review preview: no doubtful signs so far")}</b>
-${uploadState.evidence&&uploadState.evidence.length?`<p class="bold" style="margin:6px 0">📷 ${uploadState.evidence.map(esc).join("；")}</p>`:""}
-${suspects.length?`<p class="bold" style="margin:6px 0">⏳ ${suspects.map(esc).join("；")}</p>
-<p style="margin:0" class="small">${L("提交後會保存入作品簿私人可見，撳綠色按鈕傳俾管理員覆核；App 唔係 100% 分辨到 AI，可疑一律交管理員，唔會誤放。","After submitting it is saved privately in your portfolio; send it to the admin with the green button. The app cannot identify AI with 100% certainty, so doubtful works always go to the admin.")}</p>`
-:`<p style="margin:6px 0" class="small">${L("勾齊自創聲明、填好題目說明材料後提交，App 會再按最終裁剪畫面審核一次，即刻出結果。","Tick the declaration and fill in title, description and materials, then submit — the app reviews the final cropped image once more and shows the result at once.")}</p>`}
-<p style="margin:6px 0 0" class="small">${adv?"🧑‍🏫 "+L("暫定小老師評分約","Provisional teacher score about")+" "+adv.overall+"/100・":""}${L("圖片雜湊短碼","Image hash")}: ${uploadState.hash.slice(0,10)}</p></div>`}
-updateUploadSubmit()}
+.map(t=>`<label class="declrow"><input type="checkbox" class="upDecl" onchange="updateUploadSubmit()"><span>${t}</span></label>`).join("")}
+<div id="upPrecheck" style="margin-top:12px"><div class="card" style="background:#fff9e0;margin:0"><b>⏳ ${L("提交後交管理員覆核","Admin review after submitting")}</b>
+<p style="margin:6px 0 0" class="small">${L("作品會保存入作品簿私人可見，管理員覆核通過先發佈、計分同排名。","Saved privately in your portfolio; publishing, scoring and ranking start after admin approval.")}</p></div></div>
+<div class="row" style="margin-top:14px"><button class="btn coral" id="upSubmit" disabled onclick="submitUpload()">📤 ${L("提交俾管理員覆核（先勾齊聲明）","Submit for admin review (tick all declarations first)")}</button>
+<button class="btn ghost" onclick="closeModal()">${L("取消","Cancel")}</button></div>`)}
+function rotateUpload(){if(!uploadState)return;uploadState.rot=(uploadState.rot+90)%360;const el=$("#upPreview");if(el)el.style.transform="rotate("+uploadState.rot+"deg)"}
+function updateUploadPrecheck(){updateUploadSubmit()}
 function updateUploadSubmit(){const btn=$("#upSubmit");if(!btn||!uploadState)return;
-if(uploadState.submitting){btn.disabled=true;btn.textContent="🔍 "+L("審核緊……","Reviewing…");return}
-if(!uploadState.precheckDone){btn.disabled=true;return}
-if(uploadState.reject){btn.disabled=false;btn.textContent="❌ "+L("保存入作品簿（不通過）","Save to portfolio (not approved)");return}
+if(uploadState.submitting){btn.disabled=true;btn.textContent="📤 "+L("提交緊……","Submitting…");return}
 const allDecl=$$(".upDecl").every(c=>c.checked);
-btn.disabled=!allDecl;btn.textContent="🔍 "+L("提交即時審核","Submit for instant review")+(allDecl?"":L("（先勾齊聲明）"," (tick all declarations first)"))}
-async function submitUpload(){const a=me(),st=uploadState;if(!a||!st||!st.precheckDone||st.submitting)return;
+btn.disabled=!allDecl;btn.textContent="📤 "+L("提交俾管理員覆核","Submit for admin review")+(allDecl?"":L("（先勾齊聲明）"," (tick all declarations first)"))}
+async function submitUpload(){const a=me(),st=uploadState;if(!a||!st||st.submitting)return;
 const title=($("#upTitle").value||"").trim(),desc=($("#upDesc").value||"").trim(),mat=($("#upMat").value||"").trim();
-if(!st.reject&&(!title||!desc||!mat)){toast(L("請填好題目、創作說明和工具／材料。","Please fill in title, description and materials."));return}
+if(!title||!desc||!mat){toast(L("請填好題目、創作說明和工具／材料。","Please fill in title, description and materials."));return}
 st.submitting=true;updateUploadSubmit();
 try{
-const cv=renderUploadCanvas();
-const img=cv.toDataURL("image/jpeg",.82);
-const thumbC=document.createElement("canvas");const ts=Math.min(1,220/Math.max(cv.width,cv.height));
-thumbC.width=Math.round(cv.width*ts);thumbC.height=Math.round(cv.height*ts);
-thumbC.getContext("2d").drawImage(cv,0,0,thumbC.width,thumbC.height);
-const phash=dHashOfCanvas(cv);
-let reject=st.reject||null;
-if(!reject){for(const g of a.gallery){
- if(g.review&&g.review.hash===st.hash){reject=L("這幅圖已經上傳過，不可重複提交。","This image was already uploaded.");break}
- if(g.phash&&hammingHex(g.phash,phash)<=5){reject=L("這幅圖與你作品簿已有的作品重複或近乎重複，不可重複提交。","This image duplicates a work already in your portfolio.");break}}}
-const metrics=analyzeCanvasDirect(cv);
-const adv=metrics?adviceFromMetrics(metrics,title||L("未命名上傳作品","Untitled upload"),desc,a.grade,""):null;
-const suspects=reject?[]:(st.timedOut?[L("預審逾時跳過部分檢查，需管理員覆核","Pre-check timed out; some checks skipped, admin review needed")]:uploadSuspects(st,metrics,desc,mat));
-const status=reject?"rejected":suspects.length?"pending":"approved";
+const img=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(new Error("read"));fr.readAsDataURL(st.file)});
+if(typeof img!=="string"||img.length>2500000){st.submitting=false;updateUploadSubmit();
+toast(L("張相太大，保存唔到。請將幅畫截圖，或者傳去 WhatsApp 再儲存縮細之後再上傳。","Photo too large to save. Please screenshot the artwork, or send it via WhatsApp and save the smaller copy, then upload again."));return}
+const hash=simpleUploadHash(img.length+"|"+img.slice(0,4096)+"|"+img.slice(img.length>>1,(img.length>>1)+4096)+"|"+img.slice(-4096));
+if(a.gallery.some(g=>g.review&&g.review.hash===hash)){st.submitting=false;updateUploadSubmit();
+toast(L("這幅圖已經上傳過，不可重複提交。","This image was already uploaded."));return}
 const rid="RV"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
-const item={id:uid(),title:title||L("未命名上傳作品","Untitled upload"),img,ts:Date.now(),source:"upload",test:isTester()||undefined,
-desc,materials:mat,phash,scoreVer:SCORE_VER,score:status==="rejected"?null:(adv?adv.overall:null),
-review:{status,rid,hash:st.hash,short:st.hash.slice(0,10),
-flags:st.flags,evidence:st.evidence||[],suspects,decisionBy:"app",
-score:status==="rejected"?null:(adv?adv.overall:null),
-metrics:metrics?{coverage:+metrics.coverage.toFixed(3),colors:metrics.colors,edgeDensity:+metrics.edgeDensity.toFixed(3),contrast:Math.round(metrics.contrast)}:null,
-reason:reject||suspects.join("；"),submittedAt:Date.now(),decidedAt:Date.now(),
-adminNote:"",evidenceImg:"",rewarded:false,thumb:thumbC.toDataURL("image/jpeg",.75)}};
+const suspects=[L("v8 唔做即時預審，交管理員覆核","No instant pre-check in v8; admin review needed")];
+const item={id:uid(),title,img,ts:Date.now(),source:"upload",test:isTester()||undefined,
+desc,materials:mat,phash:null,scoreVer:SCORE_VER,score:null,rot:st.rot||0,
+review:{status:"pending",rid,hash,short:hash.slice(0,10),flags:[],evidence:[],suspects,
+decisionBy:"",score:null,metrics:null,reason:suspects.join("；"),submittedAt:Date.now(),decidedAt:null,
+adminNote:"",evidenceImg:"",rewarded:false,thumb:"",noDecode:true}};
 a.gallery.unshift(item);if(a.gallery.length>24)a.gallery.length=24;
-if(status==="rejected"){a.rejectedHashes=a.rejectedHashes||[];if(!a.rejectedHashes.includes(st.hash))a.rejectedHashes.push(st.hash)}
-if(status==="approved"&&!item.review.rewarded){item.review.rewarded=true;
-a.counts.saves++;markDaily("draw");checkBadges();touch();
-addReward({xp:25,coins:15,stars:2,nutrients:7},"draw")}
-touch();uploadState=null;
-showUploadReviewResult(item,adv);
+touch();try{URL.revokeObjectURL(st.url)}catch(e){}uploadState=null;
+showUploadReviewResult(item,null);
 }catch(err){st.submitting=false;updateUploadSubmit();
-toast("🔍 "+L("審核出咗問題：","Review problem: ")+(err&&err.message||err)+L("，請再撳一次提交。"," — please tap submit again."))}}
+toast(L("提交出咗問題，請再撳一次提交。","Submit ran into a problem — please tap submit again."))}}
 /* --- App 即時審核三級判定 + 💚 一按傳俾管理員記錄（作品碼 MAKERA1.） ---
 作品碼格式：MAKERA1. + base64url（pako 壓縮 JSON），欄位：
 v=1, k="art", id=作品 id, t=題目, n=作者名, g=年級(1-6),
@@ -3779,7 +3670,7 @@ const sc=g&&typeof g.score==="number"?g.score:(g&&g.review&&typeof g.review.scor
 if(sc==null)return L("小老師評分計算中","Teacher score pending");
 if(sc===0)return L("小老師評分 0/100（未完成，未有分數）","Teacher score 0/100 (unfinished, no score yet)");
 return (reviewStatus(g)==="approved"?L("小老師評分（新標準）","Teacher score (new standard) "):L("暫定評分（新標準，覆核通過先計分）","Provisional score (new standard; counts after admin approval) "))+sc+"/100"}
-async function ensureArtworkScore(g){if(!g||reviewStatus(g)==="rejected")return null;
+async function ensureArtworkScore(g){if(!g||reviewStatus(g)==="rejected"||(g.review&&g.review.noDecode))return null;
 if(typeof g.score==="number"&&g.scoreVer===SCORE_VER)return g.score;
 if(g.imgMissing){const old=typeof g.score==="number"?g.score:(g.review&&typeof g.review.score==="number"?g.review.score:null);
  if(old!=null)g.score=old;return old}
