@@ -6534,6 +6534,8 @@ window.addEventListener("pageshow",()=>renderHeader());
     statusText = text;
     var el = document.getElementById("magic-cloud-status");
     if (el) el.textContent = text;
+    var panelEl = document.getElementById("magic-cloud-panel");
+    if (panelEl && panelEl.style.display === "block") panelEl.scrollTop = 0;
     var btn = document.getElementById("magic-cloud-btn");
     if (btn) btn.title = "雲端同步：" + text;
     var dot = document.getElementById("magic-cloud-dot");
