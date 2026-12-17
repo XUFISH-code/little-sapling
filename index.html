@@ -26395,6 +26395,13 @@ armStoragePersistence();
   inject();
 })();
 
+/* 雲端排名自動更新，收起排名頁右邊「交換／更新排名」側掣 */
+(function () {
+  var st = document.createElement("style");
+  st.textContent = "#rank-exchange-tab{display:none !important}";
+  document.head.appendChild(st);
+})();
+
 </script>
 </body>
 </html>
