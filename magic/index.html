@@ -6787,6 +6787,15 @@ window.addEventListener("pageshow",()=>renderHeader());
       "<button type=\"button\" id=\"magic-cloud-login\">登入並下載進度</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-register\">首次啟用雲端（用目前進度註冊）</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-community\">更新雲端排名</button>";
+    html +=
+      "<hr style=\"margin:16px 0;border:0;border-top:1px solid #d1c4e9\">" +
+      "<h3>📥 用舊備份碼載入進度</h3>" +
+      "<p>第一次搬去雲端網站：貼上舊嘅 MAKER1. 備份碼，輸入角色密碼載入，之後再首次啟用雲端。</p>" +
+      "<label for=\"magic-cloud-oldcode\">舊備份碼（MAKER1.…）</label>" +
+      "<textarea id=\"magic-cloud-oldcode\" rows=\"4\" style=\"width:100%;box-sizing:border-box;padding:10px;border:1px solid #b0bec5;border-radius:10px;font-size:14px\" placeholder=\"MAKER1.…\"></textarea>" +
+      "<label for=\"magic-cloud-oldpw\">角色密碼</label>" +
+      "<input id=\"magic-cloud-oldpw\" type=\"password\" autocomplete=\"current-password\">" +
+      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-import-old\">🔐 載入舊備份碼進度</button>";
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
     panel.innerHTML = html;
 
@@ -6802,6 +6811,7 @@ window.addEventListener("pageshow",()=>renderHeader());
     document.getElementById("magic-cloud-login").addEventListener("click", doLogin);
     document.getElementById("magic-cloud-register").addEventListener("click", doRegister);
     document.getElementById("magic-cloud-community").addEventListener("click", doCommunity);
+    document.getElementById("magic-cloud-import-old").addEventListener("click", doImportOld);
     var logout = document.getElementById("magic-cloud-logout");
     if (logout) logout.addEventListener("click", doLogout);
     var useServer = document.getElementById("magic-cloud-use-server");
@@ -6827,6 +6837,44 @@ window.addEventListener("pageshow",()=>renderHeader());
   function setBusy(value) {
     busy = value;
     panel.querySelectorAll("button").forEach(function (b) { b.disabled = value; });
+  }
+
+
+  function doImportOld() {
+    if (busy) return;
+    var raw = inputValue("magic-cloud-oldcode");
+    var pw = inputValue("magic-cloud-oldpw");
+    if (!raw.trim()) { setStatus("請先貼上舊嘅 MAKER1. 備份碼。"); return; }
+    if (!pw) { setStatus("載入自己進度需要輸入角色密碼。"); return; }
+    var payload;
+    try { payload = decodePayload(raw, "MAKER1."); }
+    catch (e) { setStatus("❌ " + (e && e.message ? e.message : "備份碼讀唔到，請檢查有冇貼齊。")); return; }
+    if (isTestPayload(payload)) { setStatus("🧪 測試碼唔可以載入成真實角色。"); return; }
+    if (hashPw(pw, payload.salt) !== payload.hash) {
+      setStatus("❌ 密碼唔正確，冇載入任何資料。"); return;
+    }
+    var key = normName(payload.n);
+    var existing = S.accounts[key];
+    if (existing && (existing.savedAt || 0) > (payload.savedAt || 0)) {
+      setStatus("❌ 呢個係較舊嘅備份碼，為免進度倒退，冇載入。請用最新嘅碼。"); return;
+    }
+    var prof = payloadToProfile(payload);
+    if (existing) {
+      if (!Array.isArray(payload.nav)) prof.navOrder = normalizeNav(existing.navOrder);
+      prof.gallery = existing.gallery || [];
+      prof.freePrograms = existing.freePrograms || [];
+      prof.sciObs = existing.sciObs || {};
+    }
+    S.accounts[key] = prof;
+    S.current = key;
+    window._admVerified = false;
+    save();
+    try { closeModal(); } catch (e) {}
+    try { go("home"); } catch (e) {}
+    setStatus("🎉 已載入「" + payload.n + "」嘅舊進度。而家輸入角色名、密碼" +
+      (normName(payload.n) === normName(ADMIN_NAME) ? "同管理員認領碼" : "") +
+      "，撳「首次啟用雲端」就完成搬家。");
+    refreshPanel();
   }
 
   function doRegister() {
