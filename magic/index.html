@@ -1622,7 +1622,7 @@ function pageTimeLock(){const a=me();
   <p class="bold" style="font-size:1.05rem;line-height:1.8">${L("去小樹苗完成一卷試卷賺 15 分鐘，返嚟再繼續玩啦！每日亦有免費 15 分鐘，聽日自動補返。","Finish one paper in Sapling School Adventure to earn 15 more minutes, then come back and play! You also get 15 free minutes every day.")}</p>
   ${typeof drawState!=="undefined"&&drawState.dirty?`<p class="bold" style="color:var(--good)">🎨 ${L("未儲存嘅畫布內容已經保留，加時後返繪畫頁會繼續到，唔會唔見。","Your unsaved canvas is kept safe — after adding time, go back to Drawing and carry on.")}</p>`:""}
   <div class="row" style="justify-content:center;margin-top:16px">
-   <a class="btn sapling-link-btn" href="${SAPLING_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🌱 ${L("去小樹苗","Go to Sapling")} ↗</a>
+   <a class="btn sapling-link-btn" href="${SAPLING_URL}" rel="noopener noreferrer" style="text-decoration:none">🌱 ${L("去小樹苗","Go to Sapling")} ↗</a>
    <button class="btn coral" data-go="time">⏰ ${L("完成試卷後，撳呢度兌換時數","Finished a paper? Redeem time here")}</button>
    <button class="btn ghost" data-go="home">🏝️ ${L("返主頁","Home")}</button>
   </div>
@@ -1725,7 +1725,7 @@ function pageTime(){if(!requireMe())return;const a=me();const pt=ensurePlayTime(
    ?L("你係不限時角色（管理員／測試員），唔使兌換，任玩！","You have unlimited time (admin / tester) — no need to redeem!") 
    :L("而家剩餘 ","Time left: ")+"<b>"+fmtRemain(bal)+"</b>"+L("（今日免費剩 "+fmtRemain(pt.free)+"・賺返嘅剩 "+fmtRemain(pt.earned)+"）"," (free today "+fmtRemain(pt.free)+" · earned "+fmtRemain(pt.earned)+")")}</p>
   <p class="muted bold" style="line-height:1.8">${L("每日免費 15 分鐘，跨日自動補返（唔累積）。去小樹苗完成一卷試卷加 15 分鐘：喺小樹苗撳「一鍵存檔」生成 HK3. 存檔碼，貼落下面或者上載 QR 圖就兌換到，唔使入密碼。同一份試卷記錄只計一次；第一次兌換歷史卷最多計最近 4 卷，之後新卷逐卷計。賺返嘅時數最多儲 120 分鐘。時數只喺遊玩頁面有操作時先扣，放置 60 秒、切走 App、鎖屏都唔扣。","15 free minutes every day (refilled daily, no stacking). Finish one Sapling paper for +15 minutes: tap One-Tap Save in Sapling to make an HK3. code, paste it below or upload the QR image — no password needed. Each paper counts once; on your first redeem, at most the 4 most recent past papers count, then new papers count one by one. Earned time is capped at 120 minutes. Time only counts down on play pages while you are active — 60 seconds idle, switching app or locking the screen pauses it.")}</p>
-  <div class="row" style="margin:10px 0"><a class="btn sapling-link-btn" href="${SAPLING_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🌱 ${L("去小樹苗做試卷","Go do a Sapling paper")} ↗</a></div>
+  <div class="row" style="margin:10px 0"><a class="btn sapling-link-btn" href="${SAPLING_URL}" rel="noopener noreferrer" style="text-decoration:none">🌱 ${L("去小樹苗做試卷","Go do a Sapling paper")} ↗</a></div>
   <label class="fl">${L("貼上小樹苗 HK3. 存檔碼（要用同一個角色名「"+esc(a.name)+"」嘅碼）","Paste your Sapling HK3. code (same character name: "+esc(a.name)+")")}</label>
   <textarea id="hk3Code" placeholder="HK3.…"></textarea>
   <div class="row" style="margin-top:10px">
@@ -5685,7 +5685,7 @@ const SAPLING_URL="https://little-sapling-hk.pages.dev/";
 function saplingLinkHTML(){
  return `<div class="sapling-banner"><div class="row"><b style="font-size:1.08rem">🌱 ${L("小樹苗學堂大冒險","Sapling School Adventure")}</b>
 <span class="small bold">${L("中文、英文、數學、常識模擬考試，種出你嘅小樹苗森林！撳下面會喺新分頁開啟，唔影響魔法島進度。","Chinese, English, Maths and General Studies mock exams — grow your own sapling forest! Opens in a new tab, so your Magic Island progress is untouched.")}</span>
-<a class="btn sapling-link-btn" href="${SAPLING_URL}" target="_blank" rel="noopener noreferrer">🌱 ${L("去小樹苗學堂大冒險","Go to Sapling School Adventure")} ↗</a></div></div>`}
+<a class="btn sapling-link-btn" href="${SAPLING_URL}" rel="noopener noreferrer">🌱 ${L("去小樹苗學堂大冒險","Go to Sapling School Adventure")} ↗</a></div></div>`}
 /* 共用測試者入口橫額：主頁（已登入普通角色／測試員）同「更多」都用同一大按鈕，
    一按免密碼進入；已喺測試模式就顯示退出／面板，唔會搵唔到入口 */
 function testerEntryHTML(){
