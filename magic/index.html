@@ -2621,7 +2621,7 @@ function pageFallback(page,err){console.error("page render failed:",page,err);
    <button class="btn ghost" onclick="location.reload()">🔄 重新整理</button>
   </div></section>`;
  try{renderHeader()}catch(e){}}
-function go(page){curPage=page;try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
+function go(page){curPage=page;if(page!=="sci"){document.querySelectorAll("#expDetail,#virtDetail,[id^=\"obs-\"],[id^=\"vobs-\"]").forEach(el=>el.remove());const mb=$("#modalBack");if(mb&&mb.classList.contains("on")&&/科學觀察|觀察記錄/.test(mb.textContent||""))closeModal();if(page!=="publish"&&typeof publishPick!=="undefined"&&publishPick&&publishPick.kind==="sci")publishPick=null}try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
  try{
   if(isTimeLockedPage(page)){pageTimeLock();renderHeader();return}
   const pages={home:pageHome,draw:pageDraw,code:pageCode,sci:pageSci,sky:pageSky,rank:pageRank,reward:pageReward,more:pageMore,
@@ -4939,9 +4939,9 @@ function expListHTML(a){const gf=sciState.gradeFilter??a.grade;const q=(sciState
   ${a.sciDone[e.id]?'<span class="tag warn">已完成</span>':""}
   <div class="small muted" style="margin-top:6px">材料：${e.mat.slice(0,2).join("、")}…</div></button>`).join("")}</div>`}
 function sciSearch(v){sciState.search=v;const el=$("#expList");if(el)el.innerHTML=expListHTML(me())}
-function openExp(id){sciState.open=id;const el=$("#expDetail");
+function openExp(id){if(curPage!=="sci")return;sciState.open=id;const el=$("#expDetail");
  if(el){el.innerHTML=expHTML(EXPERIMENTS.find(e=>e.id===id));el.scrollIntoView({behavior:"smooth"})}}
-function expHTML(e){const a=me();if(!e)return"";
+function expHTML(e){if(curPage!=="sci")return"";const a=me();if(!e)return"";
  const pred=sciState.pred[e.id],quiz=sciState.quiz[e.id]||{};
  return `<div class="card" style="background:#f7fbff" id="exp-${e.id}">${expDanger(e)?dangerWarnHTML(false):""}
  <div class="row"><span style="font-size:2.4rem">${e.emo}</span><div><h2>${e.t}</h2>
@@ -5008,10 +5008,10 @@ function virtGridHTML(a){const q=(sciState.vsearch||"").trim();
   <span class="emo">${v.emo}</span><h3>${v.t} ${a.virtualDone[v.id]===todayStr()?"✅":""}</h3>
   <span class="tag ${v.g===a.grade?"green":""}">${GRADES[v.g-1]}</span>
   <span class="tag">${v.topic}</span>${v.danger?'<span class="tag danger">⚠️ 危險</span>':""}${a.virtualDone[v.id]===todayStr()?'<span class="tag warn">今日已完成</span>':""}</button>`).join("")}
-function openVirtual(id,btn){sciState.vopen=id;clearInterval(window._engTimer);simState={leverL:0,leverR:0,water:false,sun:false,seen:{},eng:{}};
+function openVirtual(id,btn){if(curPage!=="sci")return;sciState.vopen=id;clearInterval(window._engTimer);simState={leverL:0,leverR:0,water:false,sun:false,seen:{},eng:{}};
  $$("#virtGrid .expcard").forEach(c=>c.classList.remove("on"));if(btn)btn.classList.add("on");
  const el=$("#virtDetail");if(el){el.innerHTML=virtDetailHTML(id);initVirtual();el.scrollIntoView({behavior:"smooth"})}}
-function virtDetailHTML(kind){const v=VIRTUAL_EXPS.find(x=>x.id===kind);if(!v)return "";
+function virtDetailHTML(kind){if(curPage!=="sci")return "";const v=VIRTUAL_EXPS.find(x=>x.id===kind);if(!v)return "";
  const a=me();const pred=(sciState.vpred||{})[kind];
  return `<div class="card" style="margin:0">${v.danger?dangerWarnHTML(true):""}
  <div class="row"><span style="font-size:2.2rem">${v.emo}</span><div><h3 style="margin:0">${v.t}</h3>
@@ -6300,8 +6300,11 @@ function pagePublish(){if(!requireMe())return;const a=me();
  const sources=[];
  a.gallery.filter(g=>reviewStatus(g)==="approved"&&!g.imgMissing).forEach(g=>sources.push({kind:"draw",id:g.id,label:"🎨 "+g.title+(g.source==="upload"?"（✅ 已審核自創）":""),img:g.img}));
  a.freePrograms.forEach(f=>sources.push({kind:"code",id:f.id,label:"🤖 "+f.title,program:f.program}));
- Object.entries(a.sciObs||{}).forEach(([id,text])=>{const e=EXPERIMENTS.find(x=>x.id===id);
-  if(text)sources.push({kind:"sci",id,label:"🔬 "+(e?e.t:id)+" 觀察記錄",text})});
+ /* 科學觀察只喺科學頁出現：發佈清單唔撈埋科學觀察，
+    只有喺科學頁撳「發佈觀察記錄」明確揀咗嗰一項先顯示 */
+ if(publishPick&&publishPick.kind==="sci"){const text=(a.sciObs||{})[publishPick.id];
+  const e=EXPERIMENTS.find(x=>x.id===publishPick.id);
+  if(text)sources.push({kind:"sci",id:publishPick.id,label:"🔬 "+(e?e.t:publishPick.id)+" 觀察記錄",text})}
  if(!publishPick&&sources.length)publishPick={kind:sources[0].kind,id:sources[0].id};
   $("#app").innerHTML=`<section class="card"><h2>📮 作品發佈${isTester()?' <span class="tag warn">🧪 測試模式</span>':""}</h2>
 ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;padding:10px 13px">🧪 ${L("測試員發佈只作測試流程：作品標明「測試」，唔入排名／作品牆公開排名，唔計分影響其他用戶，亦唔可以生成分享 QR 冒充真實作品。","Tester publishing is for flow testing only: works are marked as tests, never enter rankings or the public work wall, and cannot be shared by QR as real works.")}</p>`:""}
@@ -6312,7 +6315,7 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;paddi
  <label class="fl">自訂題目</label><input type="text" id="pubTitle" maxlength="24" placeholder="例如：我的夢想花園">
  <div class="row" style="margin-top:14px"><button class="btn coral" onclick="doPublish()">📮 發佈作品</button>
  <button class="btn ghost" data-go="draw">🎨 去畫新作品</button></div>`
- :`<p class="bold">未有可以發佈嘅作品。去畫畫、編程自由創作，或者做實驗寫觀察記錄啦！</p>
+ :`<p class="bold">未有可以發佈嘅作品。去畫畫或者編程自由創作啦！</p>
  <div class="row"><button class="btn" data-go="draw">🎨 繪畫</button><button class="btn grape" data-go="code">🤖 編程</button>
  <button class="btn" data-go="sci">🔬 科學</button></div>`}
  <h3 style="margin-top:20px">我的已發佈作品（${a.published.length}）</h3>
@@ -7141,7 +7144,7 @@ window.addEventListener("pageshow",()=>renderHeader());
   style.textContent =
     "#magic-cloud-btn{position:fixed;left:14px;bottom:88px;z-index:9998;width:48px;height:48px;" +
     "border-radius:50%;border:2px solid rgba(0,0,0,.15);background:#fff;font-size:22px;" +
-    "box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;padding:0}" +
+    "box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:grab;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
     "#magic-cloud-dot{position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;" +
     "background:#bdbdbd;border:2px solid #fff}" +
     "#magic-cloud-panel{position:fixed;left:14px;bottom:146px;z-index:9999;width:min(340px,calc(100vw - 28px));" +
@@ -7501,9 +7504,90 @@ window.addEventListener("pageshow",()=>renderHeader());
     refreshPanel();
   }
 
+
+  /* ---------- ☁️ 雲掣可拖動：拖去邊都得，位置記住，輕撳照開面板 ---------- */
+  var BTN_POS_KEY = "magic-cloud-btn-pos";
+  function clampBtnPos(x, y) {
+    var w = btn.offsetWidth || 48, h = btn.offsetHeight || 48;
+    return {
+      x: Math.max(6, Math.min(x, window.innerWidth - w - 6)),
+      y: Math.max(6, Math.min(y, window.innerHeight - h - 6))
+    };
+  }
+  function applyBtnPos(x, y) {
+    var p = clampBtnPos(x, y);
+    btn.style.left = p.x + "px"; btn.style.top = p.y + "px";
+    btn.style.right = "auto"; btn.style.bottom = "auto";
+    return p;
+  }
+  function positionPanel() {
+    if (panel.style.display !== "block") return;
+    var r = btn.getBoundingClientRect();
+    var pw = Math.min(340, window.innerWidth - 28);
+    var left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+    panel.style.left = left + "px"; panel.style.right = "auto";
+    if (r.top > window.innerHeight / 2) {
+      /* 雲掣喺下半版：面板開喺雲掣上面 */
+      panel.style.top = "auto";
+      panel.style.bottom = (window.innerHeight - r.top + 8) + "px";
+      panel.style.maxHeight = Math.max(180, r.top - 16) + "px";
+    } else {
+      /* 雲掣喺上半版：面板開喺雲掣下面 */
+      panel.style.bottom = "auto";
+      panel.style.top = (r.bottom + 8) + "px";
+      panel.style.maxHeight = Math.max(180, window.innerHeight - r.bottom - 16) + "px";
+    }
+  }
+  (function initBtnDrag() {
+    try {
+      var savedPos = JSON.parse(localStorage.getItem(BTN_POS_KEY) || "null");
+      if (savedPos && typeof savedPos.x === "number" && typeof savedPos.y === "number")
+        applyBtnPos(savedPos.x, savedPos.y);
+    } catch (e) {}
+    var drag = null, suppressClick = false;
+    btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    btn.addEventListener("pointerdown", function (e) {
+      var r = btn.getBoundingClientRect();
+      drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY,
+               origX: r.left, origY: r.top, moved: false };
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    btn.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 8) return; /* 細移動當輕撳 */
+      drag.moved = true;
+      e.preventDefault();
+      applyBtnPos(drag.origX + dx, drag.origY + dy);
+      positionPanel();
+    });
+    function endDrag(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) {
+        suppressClick = true;
+        var r = btn.getBoundingClientRect();
+        try { localStorage.setItem(BTN_POS_KEY, JSON.stringify({ x: r.left, y: r.top })); } catch (err) {}
+        positionPanel();
+      }
+      drag = null;
+    }
+    btn.addEventListener("pointerup", endDrag);
+    btn.addEventListener("pointercancel", endDrag);
+    /* 拖完嗰下 click 唔好開/閂面板 */
+    btn.addEventListener("click", function (e) {
+      if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    window.addEventListener("resize", function () {
+      var r = btn.getBoundingClientRect();
+      applyBtnPos(r.left, r.top);
+      positionPanel();
+    });
+  })();
+
   btn.addEventListener("click", function () {
     var open = panel.style.display === "block";
     panel.style.display = open ? "none" : "block";
+    if (!open) positionPanel();
     if (!open) { refreshPanel(); checkHealth(); }
   });
   refreshPanel();
