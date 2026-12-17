@@ -6313,7 +6313,7 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-rad
   <br><span class="small muted">${GRADES[p.grade-1]}・Lv.${levelOf(p)}・⭐${p.stars}・🌌 已完成星座 ${zodiacProgress(p).done}/12・✨星塵 ${p.nutrients||0}</span></span>
   <b>${rankScore(p,rankTab)} 分</b></button>`}).join("")}
  <p class="small" style="color:#cfe4ff">最近記錄：${people.slice(0,3).map(p=>esc(p.name)+"（"+fmtTime(p.savedAt||Date.now())+"）").join("、")}</p>`
- :`<p class="bold" style="color:#ffe9a8">排名榜仲係空嘅，創建角色或者合併朋友備份碼就會出現！</p>`}
+ :`<p class="bold" style="color:#ffe9a8;line-height:1.6">${rankTab==="draw"?"🎨 ":rankTab==="code"?"🤖 ":rankTab==="sci"?"🔬 ":"🏆 "}${rankEmptyMsg(rankTab)} ${L("創建角色或者合併朋友備份碼，排名就會出現！","Create a character or merge a friend's backup code and the ranking will appear!")}</p>`}
  <div class="row" style="margin-top:12px"><button class="btn" data-go="save">📷 上載朋友 QR 合併排名</button>
  <button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button></div></section>`}
 function findPerson(key){const a=me();
@@ -6325,6 +6325,15 @@ function publishedForRankTab(published,tab){
  if(tab==="code")return list.filter(w=>w&&w.kind==="code");
  if(tab==="sci")return list.filter(w=>w&&w.kind==="sci");
  return list}
+function rankEmptyMsg(tab){
+ const msgs={
+  total:L("未有已發佈作品：畫畫、編程或者做實驗，儲存並發佈後就會出現喺度！","No published works yet: draw, code or do an experiment, save and publish, and it will appear here!"),
+  draw:L("未有繪畫作品：畫完儲存並發佈後就會出現喺度！","No drawing works yet: finish a drawing, save and publish it, and it will appear here!"),
+  art:L("未有畫作：畫完儲存、等小老師評分，或者上傳作品通過覆核後就會出現喺度！","No artworks yet: save a drawing and get it scored, or get an upload approved, and it will appear here!"),
+  artwork:L("未有畫作：畫完儲存、等小老師評分，或者上傳作品通過覆核後就會出現喺度！","No artworks yet: save a drawing and get it scored, or get an upload approved, and it will appear here!"),
+  code:L("未有編程作品：完成編程關卡或者自由創作，儲存並發佈後就會出現喺度！","No coding works yet: finish a coding level or free-create, save and publish, and it will appear here!"),
+  sci:L("未有科學作品：做完實驗、寫低觀察記錄並發佈後就會出現喺度！","No science works yet: finish an experiment, write your observation and publish, and it will appear here!")};
+ return msgs[tab]||msgs.total}
 function viewPerson(key){const p=findPerson(key);if(!p)return;
  const cats={total:["🏆",L("全部","All")],draw:["🎨",L("繪畫","Drawing")],
   art:["🖼️",L("畫作","Artwork")],artwork:["🖼️",L("畫作","Artwork")],
@@ -6337,7 +6346,7 @@ function viewPerson(key){const p=findPerson(key);if(!p)return;
   <span style="font-size:1.5rem">${w.kind==="draw"?"🎨":w.kind==="code"?"🤖":"🔬"}</span>
   <span style="flex:1"><b>${esc(w.title)}</b><br><span class="small muted">${fmtTime(w.ts)}</span></span>
   <span class="tag warn">${w.score+" 分"}</span></button>`).join("")
- :`<p class="muted bold">${L("未有","No ")}${cat[1]}${L("作品"," works yet")}。</p>`}
+ :`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-radius:14px;padding:12px 14px;line-height:1.6">${cat[0]} ${rankEmptyMsg(rankTab)}</p>`}
  <button class="btn ghost" style="margin-top:14px" onclick="closeModal()">${L("關閉","Close")}</button>`)}
 function viewWork(personKey,workId){const p=findPerson(personKey);const w=(p.published||[]).find(x=>x.id===workId);if(!w)return;if(w.kind==="sci"&&!["sci","publish","rank"].includes(curPage))return;
  openModal(`<span class="tag grape">${w.kind==="draw"?"🎨 繪畫作品":w.kind==="code"?"🤖 編程創作":"🔬 科學觀察"}</span>
