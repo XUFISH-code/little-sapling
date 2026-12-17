@@ -6777,7 +6777,10 @@ window.addEventListener("pageshow",()=>renderHeader());
         "<button type=\"button\" id=\"magic-cloud-use-server\">下載雲端版本，覆蓋呢部裝置</button>" +
         "<button type=\"button\" class=\"warn\" id=\"magic-cloud-use-local\">保留呢部裝置版本，覆蓋雲端</button>";
     }
-    html +=
+    if (cloud) html += "<p><b>✅ 已登入雲端：「" + cesc(cloud.name) +
+      "」</b><br>呢部裝置會記住登入，重開唔使再入密碼，直接玩就得，進度自動同步。</p>" +
+      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-community\">更新雲端排名</button>";
+    else html +=
       "<label for=\"magic-cloud-name\">角色名</label>" +
       "<input id=\"magic-cloud-name\" autocomplete=\"username\" value=\"" + cesc(defaultName) + "\">" +
       "<label for=\"magic-cloud-password\">密碼（同魔法島角色密碼一樣）</label>" +
@@ -6788,7 +6791,7 @@ window.addEventListener("pageshow",()=>renderHeader());
       "<button type=\"button\" id=\"magic-cloud-login\">登入並下載進度</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-register\">首次啟用雲端（用目前進度註冊）</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-community\">更新雲端排名</button>";
-    html +=
+    if (!cloud) html +=
       "<hr style=\"margin:16px 0;border:0;border-top:1px solid #d1c4e9\">" +
       "<h3>📥 用舊備份碼載入進度</h3>" +
       "<p>第一次搬去雲端網站：貼上舊嘅 MAKER1. 備份碼，輸入角色密碼載入，之後再首次啟用雲端。</p>" +
@@ -6807,14 +6810,13 @@ window.addEventListener("pageshow",()=>renderHeader());
       if (wrap) wrap.style.display =
         normName(nameInput.value) === normName(ADMIN_NAME) ? "block" : "none";
     }
-    nameInput.addEventListener("input", toggleAdmin);
-    toggleAdmin();
+    if (nameInput) { nameInput.addEventListener("input", toggleAdmin); toggleAdmin(); }
 
-    document.getElementById("magic-cloud-login").addEventListener("click", doLogin);
-    document.getElementById("magic-cloud-register").addEventListener("click", doRegister);
+    var _b_doLogin = document.getElementById("magic-cloud-login"); if (_b_doLogin) _b_doLogin.addEventListener("click", doLogin);
+    var _b_doRegister = document.getElementById("magic-cloud-register"); if (_b_doRegister) _b_doRegister.addEventListener("click", doRegister);
     document.getElementById("magic-cloud-community").addEventListener("click", doCommunity);
-    document.getElementById("magic-cloud-import-old").addEventListener("click", doImportOld);
-    document.getElementById("magic-cloud-paste-old").addEventListener("click", function () {
+    var _b_imp = document.getElementById("magic-cloud-import-old"); if (_b_imp) _b_imp.addEventListener("click", doImportOld);
+    var _b_paste = document.getElementById("magic-cloud-paste-old"); if (_b_paste) _b_paste.addEventListener("click", function () {
       var ta = document.getElementById("magic-cloud-oldcode");
       function fallback() {
         if (ta) { ta.focus(); ta.select(); }
