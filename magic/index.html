@@ -3365,7 +3365,7 @@ ${pend?`<span class="tag warn">⏳ ${pend} ${L("幅需管理員覆核","need adm
 <p class="bold" style="margin:4px 0">${L("拖放圖片到這裡，或按下面按鈕；電腦可 Ctrl+V 貼上（JPEG／PNG／WebP）","Drag & drop an image here, use the buttons below, or press Ctrl+V (JPEG/PNG/WebP)")}</p>
 <div class="row" style="justify-content:center;margin-top:8px">
 <label class="btn sm" style="cursor:pointer">🖼️ ${L("揀相簿圖片","Choose from album")}<input type="file" id="uploadFile" accept="image/jpeg,image/png,image/webp" hidden></label>
-<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")}<input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
+<label class="btn sm coral" style="cursor:pointer">📷 ${L("影相上傳","Take a photo")} <span class="small muted">v4</span><input type="file" id="uploadCam" accept="image/jpeg,image/png,image/webp" capture="environment" hidden></label>
 <button class="btn sm ghost" onclick="showUploadRules()">${L("審核規則","Review rules")}</button>
 </div></div></div>`}
 function showUploadRules(){openModal(`<h2>🛡️ ${L("上傳審核規則","Upload review rules")}</h2>${uploadRulesHTML()}
