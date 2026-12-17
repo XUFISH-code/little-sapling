@@ -6992,6 +6992,22 @@ window.addEventListener("pageshow",()=>renderHeader());
   }
 })();
 
+/* 雲端版唔再需要「一按傳俾管理員記錄」：隱藏相關按鈕同說明 */
+(function () {
+  function hideAdminSend() {
+    document.querySelectorAll("button, a").forEach(function (el) {
+      if ((el.textContent || "").includes("一按傳俾管理員記錄")) el.style.display = "none";
+    });
+    document.querySelectorAll("p, div, span").forEach(function (el) {
+      if (el.children.length === 0 && (el.textContent || "").includes("一按傳俾管理員記錄")) {
+        el.textContent = el.textContent.replace(/「?💚?\s*一按傳俾管理員記錄」?[^。]*。?/g, "");
+      }
+    });
+  }
+  hideAdminSend();
+  new MutationObserver(hideAdminSend).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
 </script>
 </body>
 </html>
