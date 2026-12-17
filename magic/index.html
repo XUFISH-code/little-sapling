@@ -6799,6 +6799,7 @@ window.addEventListener("pageshow",()=>renderHeader());
       "<textarea id=\"magic-cloud-oldcode\" rows=\"4\" style=\"width:100%;box-sizing:border-box;padding:10px;border:1px solid #b0bec5;border-radius:10px;font-size:14px\" placeholder=\"MAKER1.…\"></textarea>" +
       "<label for=\"magic-cloud-oldpw\">角色密碼</label>" +
       "<input id=\"magic-cloud-oldpw\" type=\"password\" autocomplete=\"current-password\">" +
+      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-paste-old\">📋 從剪貼簿貼上備份碼</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-import-old\">🔐 載入舊備份碼進度</button>";
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
     panel.innerHTML = html;
@@ -6816,6 +6817,19 @@ window.addEventListener("pageshow",()=>renderHeader());
     document.getElementById("magic-cloud-register").addEventListener("click", doRegister);
     document.getElementById("magic-cloud-community").addEventListener("click", doCommunity);
     document.getElementById("magic-cloud-import-old").addEventListener("click", doImportOld);
+    document.getElementById("magic-cloud-paste-old").addEventListener("click", function () {
+      var ta = document.getElementById("magic-cloud-oldcode");
+      function fallback() {
+        if (ta) { ta.focus(); ta.select(); }
+        setStatus("請撳鍵盤 Ctrl+V（手機長按輸入框揀「貼上」）貼上備份碼。");
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function (text) {
+          if (text && ta) { ta.value = text; setStatus("📋 已貼上備份碼，輸入角色密碼再撳「載入舊備份碼進度」。"); }
+          else fallback();
+        }).catch(fallback);
+      } else fallback();
+    });
     var logout = document.getElementById("magic-cloud-logout");
     if (logout) logout.addEventListener("click", doLogout);
     var useServer = document.getElementById("magic-cloud-use-server");
