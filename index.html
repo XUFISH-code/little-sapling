@@ -11911,10 +11911,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
-  {id:"2026-12-17-cloud-activation-reminder",date:"2026年12月17日",
-   title:"☁️ 常駐提醒：首次啟用雲端之後，唔使再用存檔碼",
-   items:["每位用家只需要做一次：舊用家用舊存檔碼載入一次，再撳左下 ☁️「首次啟用雲端」；新用家創建角色後，撳 ☁️「首次啟用雲端」。",
-     "之後進度自動上雲，換裝置用角色名＋密碼登入就接續到；排名撳 ☁️ 入面「更新雲端排名」就得。存檔碼只保留作緊急備份，日常唔使再傳嚟傳去。"]},
+  {id:"2026-12-18-unified-account-highlight",date:"2026年12月18日",
+   title:"⭐⭐【高亮】合併帳戶＋上傳舊存檔碼教學：一個密碼登入小樹苗同魔法島",
+   items:["⭐ 合併帳戶：同一個角色名＋密碼，而家登入小樹苗同魔法島都得，兩邊進度分開存、唔會刪、唔會混亂。喺一邊登入，另一邊開頁會自動接續同一登入。",
+     "⭐ 上傳舊存檔碼教學：第 1 步撳 ☁️，喺金色高亮區貼上舊 HK3. 存檔碼；第 2 步輸入角色密碼撳「預覽」，核對角色名、年級、保存時間；第 3 步撳「確認載入並同步雲端」。新碼覆蓋舊碼，舊碼唔會令進度倒退。",
+     "魔法島舊 MAKER1. 備份碼同樣喺魔法島 ☁️ 金色高亮區上傳，仲可以上載 QR 圖。之後日常自動同步，唔使再傳存檔碼。"]},
   {id:"2026-12-17-xmas-music-richer-chords-2",date:"2026年12月17日",
    title:"🎹🎸 聖誕背景音樂和弦再豐富：半小節轉和弦＋行進低音＋旋律和聲",
    items:["🎄 七首聖誕歌嘅伴奏再升級：唔再成小節同一個和弦——每小節中段會轉去一個過渡和弦（例如 C→Am9、F→G13、Dm9→G13→C），和弦行進郁動多好多，聽落似真人鋼琴／木結他伴奏咁有起伏。延伸和弦亦再豐富：Cmaj13、Fmaj13、G13、Am11、Dm11、Em11 輪流用唔同轉位鋪底，唔會成日同一組音。",
@@ -34044,6 +34045,15 @@ armStoragePersistence();
   try {
     var saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
     if (saved && saved.name && saved.token && saved.version) cloud = saved;
+    if (!cloud) {
+      // 合併帳戶：喺魔法島登入過，呢邊自動接續同一登入（同源 localStorage 共用）
+      var uni = JSON.parse(localStorage.getItem("unified-cloud-v1") ||
+        localStorage.getItem("magic-cloud-v1") || "null");
+      if (uni && uni.name && uni.token)
+        cloud = { name: uni.name, token: uni.token,
+                  version: uni.saplingVersion || 0,
+                  updatedAt: uni.saplingUpdatedAt || 0, adopted: true };
+    }
   } catch (e) { cloud = null; }
   if (cloud) statusText = "已登入「" + cloud.name + "」，進度會自動同步";
 
@@ -34054,8 +34064,18 @@ armStoragePersistence();
   }
   function saveCloud() {
     try {
-      if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
-      else localStorage.removeItem(CLOUD_KEY);
+      if (cloud) {
+        localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud));
+        var uni = {};
+        try { uni = JSON.parse(localStorage.getItem("unified-cloud-v1") || "{}") || {}; } catch (e) {}
+        uni.name = cloud.name; uni.token = cloud.token;
+        uni.saplingVersion = cloud.version; uni.saplingUpdatedAt = cloud.updatedAt || uni.saplingUpdatedAt || 0;
+        localStorage.setItem("unified-cloud-v1", JSON.stringify(uni));
+      } else {
+        localStorage.removeItem(CLOUD_KEY);
+        localStorage.removeItem("unified-cloud-v1");
+        localStorage.removeItem("magic-cloud-v1");
+      }
     } catch (e) {}
   }
   function setStatus(text) {
@@ -34166,6 +34186,11 @@ armStoragePersistence();
   /* ---------- 自動上載 ---------- */
   function uploadNow(keepalive) {
     if (!cloud || uploading || conflict) return Promise.resolve(false);
+    try {
+      var meNow = currentUser();
+      if (!meNow || userNameKey(meNow.name) !== userNameKey(cloud.name))
+        return Promise.resolve(false);
+    } catch (e) { return Promise.resolve(false); }
     var data = strippedSnapshotObject();
     if (!data) return Promise.resolve(false);
     var hash = snapshotHash(data);
@@ -34178,7 +34203,7 @@ armStoragePersistence();
     }).then(function (res) {
       uploading = false;
       if (res.ok) {
-        cloud.version = res.version; saveCloud();
+        cloud.version = res.version; cloud.updatedAt = res.updatedAt; saveCloud();
         lastSyncedHash = hash;
         setStatus("☁️ 已同步「" + cloud.name + "」嘅進度（" +
           new Date(res.updatedAt || Date.now()).toLocaleTimeString() + "）");
@@ -34344,14 +34369,107 @@ armStoragePersistence();
     var el = document.getElementById(id);
     return el ? el.value : "";
   }
+
+  /* ---------- ⭐ 舊存檔碼上雲端（高亮教學） ---------- */
+  var pendingImport = null;
+  function importBoxHtml() {
+    var h = "<div style=\"background:linear-gradient(135deg,#fff8e1,#ffecb3);border:3px solid #f9a825;" +
+      "border-radius:14px;padding:12px;margin:12px 0\">" +
+      "<h3 style=\"margin:0 0 6px\">⭐📥 上傳舊存檔碼去雲端（必睇教學）</h3>" +
+      "<p><b>第 1 步</b>：貼上舊嘅 <b>HK3.</b> 存檔碼（成段訊息貼入嚟都得）。<br>" +
+      "<b>第 2 步</b>：輸入角色密碼，撳「預覽」核對角色名、年級、保存時間。<br>" +
+      "<b>第 3 步</b>：撳「確認載入並同步雲端」。新碼覆蓋舊碼，舊碼唔會令進度倒退。<br>" +
+      "之後用同一帳戶密碼登入魔法島都得，唔使再傳碼。</p>" +
+      "<label for=\"sapling-cloud-oldcode\">舊存檔碼（HK3.…）</label>" +
+      "<textarea id=\"sapling-cloud-oldcode\" rows=\"4\" style=\"width:100%;box-sizing:border-box;padding:10px;" +
+      "border:2px solid #f9a825;border-radius:10px;font-size:14px\" placeholder=\"HK3.…\"></textarea>" +
+      "<label for=\"sapling-cloud-oldpw\">角色密碼</label>" +
+      "<input id=\"sapling-cloud-oldpw\" type=\"password\" autocomplete=\"current-password\">" +
+      "<div id=\"sapling-cloud-oldadmin-wrap\" style=\"display:none\">" +
+      "<label for=\"sapling-cloud-oldadmin\">管理員認領碼（只限衰魚首次啟用）</label>" +
+      "<input id=\"sapling-cloud-oldadmin\" type=\"password\" autocomplete=\"off\"></div>" +
+      "<button type=\"button\" id=\"sapling-cloud-import-preview\">🔍 預覽存檔碼</button>" +
+      "<div id=\"sapling-cloud-import-preview-box\"></div></div>";
+    return h;
+  }
+  function doImportPreview() {
+    var raw = inputValue("sapling-cloud-oldcode");
+    var pw = normalizePassword(inputValue("sapling-cloud-oldpw"));
+    var box = document.getElementById("sapling-cloud-import-preview-box");
+    if (!raw.trim()) { setStatus("請先貼上舊嘅 HK3. 存檔碼。"); return; }
+    if (!pw) { setStatus("載入自己進度需要輸入角色密碼。"); return; }
+    var decoded;
+    try { decoded = decodeSave(raw, pw); }
+    catch (e) { setStatus("❌ " + (e && e.message ? e.message : "存檔碼讀唔到，請檢查有冇貼齊。")); return; }
+    var owner = null;
+    decoded.users.forEach(function (u) { if (u.id === decoded.currentUserId) owner = u; });
+    if (!owner) owner = decoded.users[0];
+    pendingImport = { decoded: decoded, owner: owner, password: pw,
+      savedAt: decoded.savedAt || 0, kind: saveCodeInfo(raw).kind };
+    var wrap = document.getElementById("sapling-cloud-oldadmin-wrap");
+    if (wrap) wrap.style.display =
+      userNameKey(owner.name) === userNameKey("衰魚") ? "block" : "none";
+    if (box) box.innerHTML =
+      "<p style=\"background:#fff;border:2px solid #f9a825;border-radius:10px;padding:10px\">" +
+      "✅ <b>角色名：</b>" + cesc(owner.name) + "<br><b>年級：</b>" + cesc(gradeName(owner.grade)) +
+      "<br><b>保存時間：</b>" + (pendingImport.savedAt ?
+        cesc(new Date(pendingImport.savedAt).toLocaleString()) : "舊碼未有記錄") +
+      "<br><b>試卷記錄：</b>" + decoded.attempts.length + " 份</p>" +
+      "<button type=\"button\" id=\"sapling-cloud-import-confirm\">⭐ 確認載入並同步雲端</button>";
+    var btn = document.getElementById("sapling-cloud-import-confirm");
+    if (btn) btn.addEventListener("click", doImportConfirm);
+    setStatus("已讀到「" + owner.name + "」嘅存檔碼，請核對上面資料再確認。");
+  }
+  function doImportConfirm() {
+    if (busy || !pendingImport) return;
+    if (typeof testerMode !== "undefined" && testerMode) {
+      setStatus("測試員唔可以載入真實存檔碼上雲端。"); return;
+    }
+    var imp = pendingImport;
+    if (cloud && userNameKey(cloud.name) !== userNameKey(imp.owner.name)) {
+      setStatus("❌ 而家登入緊「" + cloud.name + "」，同存檔碼角色「" + imp.owner.name +
+        "」唔同。請先登出，再用存檔碼角色上傳。"); return;
+    }
+    var savedAt = imp.savedAt || Date.now();
+    var oldS = S, snapshot;
+    try {
+      S = imp.decoded;
+      snapshot = { v: 1, at: savedAt, state: bytesToB64(encodeSaveBytes(savedAt)) };
+    } catch (e) { S = oldS; setStatus("❌ 存檔碼進度處理唔到，冇改動任何資料。"); return; }
+    S = oldS;
+    setBusy(true); setStatus("正在將「" + imp.owner.name + "」舊存檔碼同步去雲端…");
+    api("/api/import", { method: "POST", auth: false, body: {
+      name: imp.owner.name, password: imp.password,
+      snapshot: JSON.stringify(snapshot), savedAt: savedAt,
+      adminCode: inputValue("sapling-cloud-oldadmin") } })
+    .then(function (res) {
+      setBusy(false);
+      if (!res.ok) { setStatus("❌ " + (res.error || "上傳失敗，進度冇被改動。")); return; }
+      S = imp.decoded;
+      adoptLoadedSavePassword(imp.kind, imp.password, "");
+      ui.lastSave = null; ui.lockedPick = false; ui.session = null; ui.finished = null;
+      var u = currentUser(); ui.homeGrade = u ? u.grade : null; ui.tab = "exam";
+      cloud = { name: res.name, token: res.token, version: res.version, updatedAt: res.updatedAt };
+      saveCloud(); conflict = null; pendingImport = null;
+      render();
+      try { deviceAutoSave(true); } catch (e) {}
+      lastSyncedHash = snapshotHash(strippedSnapshotObject());
+      setStatus("🎉 已將「" + res.name + "」舊存檔碼載入並同步雲端！" +
+        "同一帳戶密碼而家登入魔法島都得，之後唔使再傳存檔碼。");
+      refreshPanel();
+    }).catch(function () {
+      setBusy(false); setStatus(cloudUnavailableText());
+    });
+  }
+
   function refreshPanel() {
     var me = null;
     try { me = currentUser(); } catch (e) {}
     var defaultName = cloud ? cloud.name : (me ? me.name : "");
     var html = "<button type=\"button\" id=\"sapling-cloud-close\" style=\"float:right;width:40px;height:40px;padding:0;border-radius:50%;background:#eceff1;color:#37474f;font-size:18px\">✕</button><h3>☁️ 雲端帳戶同步</h3>" +
       "<p id=\"sapling-cloud-status\">" + cesc(statusText) + "</p>" +
-      "<p>登入後進度會自動存去雲端，換裝置登入就接續到，日常唔使再用存檔碼。" +
-      "HK3. 存檔碼保留作第一次匯入同緊急備份。</p>";
+      "<p>⭐ <b>合併帳戶：一個角色名＋密碼登入小樹苗同魔法島</b>，兩邊進度分開存、唔會刪。" +
+      "登入後自動同步，日常唔使再用存檔碼。</p>" + importBoxHtml();
     if (conflict) {
       html += "<p><b>雲端版本更新時間：</b>" +
         cesc(new Date(conflict.updatedAt || Date.now()).toLocaleString()) + "</p>" +
@@ -34387,6 +34505,8 @@ armStoragePersistence();
     }
     if (nameInput) { nameInput.addEventListener("input", toggleAdmin); toggleAdmin(); }
 
+    var _b_impPrev = document.getElementById("sapling-cloud-import-preview");
+    if (_b_impPrev) _b_impPrev.addEventListener("click", doImportPreview);
     var _b_doLogin = document.getElementById("sapling-cloud-login"); if (_b_doLogin) _b_doLogin.addEventListener("click", doLogin);
     var _b_doRegister = document.getElementById("sapling-cloud-register"); if (_b_doRegister) _b_doRegister.addEventListener("click", doRegister);
     document.getElementById("sapling-cloud-community").addEventListener("click", doCommunity);
@@ -34469,10 +34589,10 @@ armStoragePersistence();
     }).then(function (res) {
       setBusy(false);
       if (!res.ok) { handleApiError(res, "註冊失敗，請稍後再試。"); return; }
-      cloud = { name: res.name, token: res.token, version: res.version };
+      cloud = { name: res.name, token: res.token, version: res.version, updatedAt: res.updatedAt };
       saveCloud(); conflict = null;
       lastSyncedHash = snapshotHash(data);
-      setStatus("☁️ 已啟用雲端帳戶「" + res.name + "」，之後進度會自動同步。");
+      setStatus("☁️ 已啟用合併帳戶「" + res.name + "」，同一密碼登入魔法島都得，進度自動同步。");
       refreshPanel();
     }).catch(function () {
       setBusy(false); setStatus(cloudUnavailableText());
@@ -34495,9 +34615,13 @@ armStoragePersistence();
     }).then(function (res) {
       setBusy(false);
       if (!res.ok) { handleApiError(res, "登入失敗，請檢查角色名同密碼。"); return; }
-      cloud = { name: res.name, token: res.token, version: res.version };
+      cloud = { name: res.name, token: res.token, version: res.version, updatedAt: res.updatedAt };
       saveCloud(); conflict = null;
-      if (applyCloudSnapshot(res.snapshot, password, res.name)) {
+      if (res.needsSnapshot) {
+        setStatus("☁️ 已用合併帳戶登入「" + res.name + "」。小樹苗呢邊未有雲端進度：" +
+          "用上面⭐舊存檔碼上傳，或者用目前角色玩一陣就會自動同步建立。");
+        scheduleUpload();
+      } else if (applyCloudSnapshot(res.snapshot, password, res.name)) {
         setStatus("☁️ 已登入「" + res.name + "」並下載最新進度，之後會自動同步。");
       } else {
         setStatus("已登入，但雲端進度讀唔到；呢部裝置嘅進度冇被改動。");
@@ -34526,7 +34650,7 @@ armStoragePersistence();
   function doLogout() {
     cloud = null; conflict = null; lastSyncedHash = "";
     saveCloud();
-    setStatus("已登出雲端帳戶。進度仍然存喺呢部裝置，亦可以用 HK3. 存檔碼備份。");
+    setStatus("已登出合併帳戶（小樹苗同魔法島一齊登出）。進度仍然存喺呢部裝置。");
     refreshPanel();
   }
 
@@ -34758,6 +34882,53 @@ armStoragePersistence();
   var st = document.createElement("style");
   st.textContent = "#rank-exchange-tab{display:none !important}";
   document.head.appendChild(st);
+})();
+
+/* ⭐ 高亮：合併帳戶通知 + 上傳舊存檔碼教學（通告頁／教學頁自動金框標示） */
+(function () {
+  var KEYS = ["合併帳戶", "上傳舊存檔碼", "上傳舊備份碼", "舊存檔碼上雲端", "舊備份碼上雲端"];
+  function hit(text) {
+    if (!text || text.length > 2500) return false;
+    return KEYS.some(function (k) { return text.indexOf(k) >= 0; });
+  }
+  function scan() {
+    document.querySelectorAll("div,section,article,li").forEach(function (el) {
+      if (el.dataset && el.dataset.unifiedHighlight) return;
+      if (el.closest && el.closest("#sapling-cloud-panel,#magic-cloud-panel")) return;
+      var t = el.textContent || "";
+      if (!hit(t)) return;
+      // 只標最細嗰層容器，避免成版都金色
+      var childHit = false;
+      el.querySelectorAll("div,section,article,li").forEach(function (c) {
+        if (hit(c.textContent || "")) childHit = true;
+      });
+      if (childHit) return;
+      el.dataset.unifiedHighlight = "1";
+      el.style.outline = "3px solid #f9a825";
+      el.style.background = "linear-gradient(135deg,#fff8e1,#ffecb3)";
+      el.style.borderRadius = "14px";
+      el.style.boxShadow = "0 0 0 4px rgba(249,168,37,.25)";
+    });
+    // 教學頁：存檔碼／雲端相關標題加 ⭐ 標籤同金框
+    document.querySelectorAll("h2,h3,h4,summary").forEach(function (h) {
+      if (h.dataset && h.dataset.unifiedHighlight) return;
+      var t = h.textContent || "";
+      if (!/(存檔碼|備份碼|雲端帳戶|合併帳戶)/.test(t)) return;
+      if (h.closest && h.closest("#sapling-cloud-panel,#magic-cloud-panel")) return;
+      h.dataset.unifiedHighlight = "1";
+      h.style.background = "#ffecb3";
+      h.style.borderLeft = "6px solid #f9a825";
+      h.style.padding = "6px 10px";
+      h.style.borderRadius = "8px";
+      if (t.indexOf("⭐") < 0) h.textContent = "⭐ " + t;
+    });
+  }
+  scan();
+  setInterval(scan, 1500);
+  try {
+    new MutationObserver(function () { setTimeout(scan, 300); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
 })();
 
 </script>

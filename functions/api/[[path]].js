@@ -1,5 +1,7 @@
 // 小樹苗學堂大冒險 + 小小創客魔法島 — Cloudflare Pages Function 雲端帳戶同步後端
-// app 欄位：sapling（預設，兼容已上線小樹苗 client）/ magic；兩邊帳戶、session、排名完全分開。
+// app 欄位：sapling（預設，兼容已上線小樹苗 client）/ magic；2026-12-18 起帳戶合併：
+// 同名同密碼一個帳戶登入兩個 App（進度 snapshot 仍然分表分開存，唔刪唔混），
+// session token 跨 App 通用；排名/community 仍然只回該 App 嘅進度。
 // 需要 D1 binding：DB；管理員（衰魚）首次註冊需要環境變數 ADMIN_CLAIM_CODE。
 // 只接受同源請求（不輸出 CORS 標頭）。切勿記錄密碼或 session token。
 
@@ -189,19 +191,59 @@ async function authenticate(request, db, app) {
   const session = await db.prepare(
     "SELECT token_hash, name_key, expires_at, app FROM sessions WHERE token_hash = ?")
     .bind(tokenHash).first();
-  // token 只屬於發出嗰個 app，唔可以跨 app 使用（舊 session app 預設 sapling）
-  if (!session || (session.app || "sapling") !== app) return null;
+  if (!session) return null;
   if (session.expires_at <= Date.now()) {
-    if (session) {
-      await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
-    }
+    await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
     return null;
   }
+  // 合併帳戶：token 跨 App 通用（身份以 name_key 為準）。
+  // 呢個 App 未有進度行、但另一邊有：回 pseudo account（version 0），
+  // 之後第一次 save/import 會建立呢邊嘅進度行，唔會掂另一邊進度。
   const account = await db.prepare(
     "SELECT name_key, name, snapshot, version, updated_at FROM " + APP_TABLES[app] +
     " WHERE name_key = ?")
     .bind(session.name_key).first();
-  return account || null;
+  if (account) return account;
+  const otherApp = app === "magic" ? "sapling" : "magic";
+  const other = await db.prepare(
+    "SELECT name_key, name, version, updated_at FROM " + APP_TABLES[otherApp] +
+    " WHERE name_key = ?")
+    .bind(session.name_key).first();
+  if (!other) return null;
+  return { name_key: other.name_key, name: other.name, snapshot: null,
+           version: 0, updated_at: 0, needsSnapshot: true };
+}
+
+
+/* ---------- 合併帳戶 helpers ---------- */
+function otherAppOf(app) { return app === "magic" ? "sapling" : "magic"; }
+async function getAccountRow(db, app, key) {
+  return db.prepare(
+    "SELECT name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at " +
+    "FROM " + APP_TABLES[app] + " WHERE name_key = ?").bind(key).first();
+}
+async function passwordMatches(row, password) {
+  if (!row || password.length < 4) return false;
+  const candidate = await hashPassword(password, b64ToBytes(row.pass_salt));
+  return timingSafeEqual(candidate, b64ToBytes(row.pass_hash));
+}
+// 將 entered password 設為兩邊統一密碼（只改有行嗰邊嘅 salt/hash，進度唔郁）
+async function unifyPassword(db, key, password) {
+  const salt = randomBytes(16);
+  const hash = await hashPassword(password, salt);
+  for (const table of Object.values(APP_TABLES)) {
+    await db.prepare(
+      "UPDATE " + table + " SET pass_salt = ?, pass_hash = ? WHERE name_key = ?")
+      .bind(bytesToB64(salt), bytesToB64(hash), key).run();
+  }
+  return { saltB64: bytesToB64(salt), hashB64: bytesToB64(hash) };
+}
+function snapshotSavedAt(snapshotText) {
+  try {
+    const d = JSON.parse(snapshotText);
+    const at = Number(d.at) || Number(d.account && d.account.savedAt) || 0;
+    return at > 0 ? at : 0;
+  } catch (e) { return 0; }
 }
 
 async function handleRegister(request, env) {
@@ -216,21 +258,26 @@ async function handleRegister(request, env) {
   if (!key || !name) return err("請輸入角色名。", 400);
   if (password.length < 4) return err("密碼至少要 4 個字。", 400);
   if (password.length > 128) return err("密碼太長。", 400);
-  if (key === ADMIN_NAME_KEY) {
+  const snapshot = cleanSnapshot(body.snapshot, app);
+  if (!snapshot) return err("進度資料唔正確或者太大，註冊唔到。", 400);
+  const existing = await getAccountRow(env.DB, app, key);
+  if (existing) return err("呢個角色名已經啟用咗雲端帳戶，請直接登入。", 409);
+  // 合併：另一邊已有同名帳戶 -> 用返同一密碼即可喺呢邊啟用，唔使認領碼、唔刪另一邊進度
+  const otherRow = await getAccountRow(env.DB, otherAppOf(app), key);
+  if (otherRow) {
+    if (!(await passwordMatches(otherRow, password))) {
+      return err("呢個角色名已經喺另一個 App 啟用咗合併帳戶，請輸入返同一個密碼。", 401);
+    }
+  } else if (key === ADMIN_NAME_KEY) {
     const expected = env.ADMIN_CLAIM_CODE;
     if (!expected || !timingSafeEqualText(body.adminCode, expected)) {
       return err("呢個係管理員帳戶，註冊需要正確嘅管理員認領碼。", 403);
     }
   }
-  const snapshot = cleanSnapshot(body.snapshot, app);
-  if (!snapshot) return err("進度資料唔正確或者太大，註冊唔到。", 400);
 
-  const existing = await env.DB.prepare(
-    "SELECT name_key FROM " + table + " WHERE name_key = ?").bind(key).first();
-  if (existing) return err("呢個角色名已經啟用咗雲端帳戶，請直接登入。", 409);
-
-  const salt = randomBytes(16);
-  const hash = await hashPassword(password, salt);
+  const salt = otherRow ? b64ToBytes(otherRow.pass_salt) : randomBytes(16);
+  const hash = otherRow ? b64ToBytes(otherRow.pass_hash)
+    : await hashPassword(password, salt);
   const now = Date.now();
   try {
     await env.DB.prepare(
@@ -245,7 +292,7 @@ async function handleRegister(request, env) {
     throw e;
   }
   const token = await createSession(env.DB, key, app);
-  return json({ ok: true, app, token, name, version: 1, updatedAt: now });
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now, merged: !!otherRow, unified: true });
 }
 
 async function handleLogin(request, env) {
@@ -253,24 +300,37 @@ async function handleLogin(request, env) {
   if (!body) return err("請求格式唔正確。", 400);
   const app = appOf(body);
   if (!app) return err("唔支援呢個 App。", 400);
-  const table = APP_TABLES[app];
   const key = nameKey(body.name);
   const password = normalizePassword(body.password);
-  const account = key ? await env.DB.prepare(
-    "SELECT name_key, name, pass_salt, pass_hash, snapshot, version, updated_at " +
-    "FROM " + table + " WHERE name_key = ?").bind(key).first() : null;
+  const account = key ? await getAccountRow(env.DB, app, key) : null;
+  const otherRow = key ? await getAccountRow(env.DB, otherAppOf(app), key) : null;
   // 帳戶不存在時也做一次同等成本的雜湊，回覆不洩露帳戶是否存在
-  const salt = account ? b64ToBytes(account.pass_salt) : new Uint8Array(16);
-  const candidate = await hashPassword(password || " ", salt);
-  const ok = !!account && password.length >= 4 &&
-    timingSafeEqual(candidate, b64ToBytes(account.pass_hash));
-  if (!ok) return err("角色名或密碼唔正確，或者呢個角色未啟用雲端帳戶。", 401);
+  if (!account && !otherRow) await hashPassword(password || " ", new Uint8Array(16));
+  const matchHere = await passwordMatches(account, password);
+  const matchOther = matchHere ? false : await passwordMatches(otherRow, password);
+  if (!matchHere && !matchOther) {
+    return err("角色名或密碼唔正確，或者呢個角色未啟用雲端帳戶。", 401);
+  }
+  // 合併：兩邊舊密碼唔同時，今次入啱嗰個密碼成為統一密碼（進度兩邊都唔郁）
+  let merged = false;
+  if (account && otherRow &&
+      (account.pass_salt !== otherRow.pass_salt || account.pass_hash !== otherRow.pass_hash)) {
+    await unifyPassword(env.DB, key, password);
+    merged = true;
+  }
   await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?")
     .bind(Date.now()).run();
-  const token = await createSession(env.DB, account.name_key, app);
+  const token = await createSession(env.DB, key, app);
+  const display = (account || otherRow).name;
+  if (!account) {
+    // 只喺另一邊有帳戶：登入成功，呢邊未有進度，client 用目前進度首次同步/import 建立
+    return json({ ok: true, app, token, name: display, snapshot: null,
+      version: 0, updatedAt: 0, needsSnapshot: true, merged: true, unified: true });
+  }
   return json({
-    ok: true, app, token, name: account.name, snapshot: account.snapshot,
+    ok: true, app, token, name: display, snapshot: account.snapshot,
     version: account.version, updatedAt: account.updated_at,
+    merged, unified: true,
   });
 }
 
@@ -285,10 +345,29 @@ async function handleSave(request, env) {
   const snapshot = cleanSnapshot(body.snapshot, app);
   if (!snapshot) return err("進度資料唔正確或者太大，未能同步。", 400);
   const baseVersion = Math.floor(Number(body.baseVersion));
-  if (!Number.isFinite(baseVersion) || baseVersion < 1) {
+  if (!Number.isFinite(baseVersion) || baseVersion < 0) {
     return err("同步版本唔正確，請重新登入下載最新進度。", 400);
   }
   const now = Date.now();
+  if (account.needsSnapshot || account.version === 0) {
+    // 合併帳戶喺呢邊第一次同步：用另一邊憑證建立呢邊進度行
+    const otherRow = await getAccountRow(env.DB, otherAppOf(app), account.name_key);
+    if (!otherRow) return err("登入已過期，請重新登入雲端帳戶。", 401);
+    try {
+      await env.DB.prepare(
+        "INSERT INTO " + table + " (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
+        "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
+        .bind(account.name_key, account.name, otherRow.pass_salt, otherRow.pass_hash,
+              snapshot, now, now).run();
+    } catch (e) {
+      if (!String(e && e.message || e).match(/unique|constraint/i)) throw e;
+      const current = await getAccountRow(env.DB, app, account.name_key);
+      return err("另一部裝置已經更新咗雲端進度，為免覆蓋，請揀用邊一份。", 409, {
+        conflict: true, name: current.name, snapshot: current.snapshot,
+        version: current.version, updatedAt: current.updated_at });
+    }
+    return json({ ok: true, version: 1, updatedAt: now, merged: true });
+  }
   const result = await env.DB.prepare(
     "UPDATE " + table + " SET snapshot = ?, version = version + 1, updated_at = ? " +
     "WHERE name_key = ? AND version = ?")
@@ -305,6 +384,87 @@ async function handleSave(request, env) {
     });
   }
   return json({ ok: true, version: baseVersion + 1, updatedAt: now });
+}
+
+
+async function handleMe(request, env, url) {
+  const app = appOf(null, url);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const account = await authenticate(request, env.DB, app);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const otherRow = await getAccountRow(env.DB, otherAppOf(app), account.name_key);
+  const wantSnapshot = url.searchParams.get("snapshot") === "1";
+  return json({ ok: true, app, name: account.name, version: account.version,
+    updatedAt: account.updated_at, needsSnapshot: !!account.needsSnapshot,
+    otherApp: otherAppOf(app), otherExists: !!otherRow,
+    otherVersion: otherRow ? otherRow.version : 0,
+    otherUpdatedAt: otherRow ? otherRow.updated_at : 0, unified: true,
+    ...(wantSnapshot && account.snapshot ? { snapshot: account.snapshot } : {}) });
+}
+
+/* 舊存檔碼上雲端：貼 HK3./MAKER1. 解碼後由 client 傳 snapshot+savedAt。
+   新碼覆蓋舊碼：savedAt 舊過雲端 updated_at 就拒絕，唔倒退進度。
+   未有帳戶就註冊（衰魚要認領碼）；已有合併帳戶就驗同一密碼後更新呢邊進度。 */
+async function handleImport(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const app = appOf(body);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const table = APP_TABLES[app];
+  const name = displayName(body.name);
+  const key = nameKey(body.name);
+  const password = normalizePassword(body.password);
+  if (!key || !name) return err("請輸入角色名。", 400);
+  if (password.length < 4) return err("密碼至少要 4 個字。", 400);
+  if (password.length > 128) return err("密碼太長。", 400);
+  const snapshot = cleanSnapshot(body.snapshot, app);
+  if (!snapshot) return err("進度資料唔正確或者太大，未能載入雲端。", 400);
+  const savedAt = Math.floor(Number(body.savedAt)) ||
+    snapshotSavedAt(snapshot) || 0;
+  const existing = await getAccountRow(env.DB, app, key);
+  const otherRow = await getAccountRow(env.DB, otherAppOf(app), key);
+  const now = Date.now();
+  if (existing || otherRow) {
+    const matchHere = await passwordMatches(existing, password);
+    const matchOther = matchHere ? false : await passwordMatches(otherRow, password);
+    if (!matchHere && !matchOther) {
+      return err("角色名或密碼唔正確，冇載入任何資料。", 401);
+    }
+    if (existing && savedAt && existing.updated_at > savedAt + 60000) {
+      return err("呢串係較舊嘅存檔碼，雲端已經有更新嘅進度，為免倒退，冇覆蓋。請用最新嘅碼。", 409, {
+        oldCode: true, updatedAt: existing.updated_at, savedAt });
+    }
+    const cred = await unifyPassword(env.DB, key, password);
+    if (existing) {
+      await env.DB.prepare(
+        "UPDATE " + table + " SET snapshot = ?, version = version + 1, updated_at = ? WHERE name_key = ?")
+        .bind(snapshot, now, key).run();
+      const token = await createSession(env.DB, key, app);
+      return json({ ok: true, app, token, name: existing.name,
+        version: existing.version + 1, updatedAt: now, merged: true, unified: true });
+    }
+    await env.DB.prepare(
+      "INSERT INTO " + table + " (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
+      .bind(key, otherRow.name, cred.saltB64, cred.hashB64, snapshot, now, now).run();
+    const token = await createSession(env.DB, key, app);
+    return json({ ok: true, app, token, name: otherRow.name, version: 1,
+      updatedAt: now, merged: true, unified: true });
+  }
+  if (key === ADMIN_NAME_KEY) {
+    const expected = env.ADMIN_CLAIM_CODE;
+    if (!expected || !timingSafeEqualText(body.adminCode, expected)) {
+      return err("呢個係管理員帳戶，首次啟用需要正確嘅管理員認領碼。", 403);
+    }
+  }
+  const salt = randomBytes(16);
+  const hash = await hashPassword(password, salt);
+  await env.DB.prepare(
+    "INSERT INTO " + table + " (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
+    "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
+    .bind(key, name, bytesToB64(salt), bytesToB64(hash), snapshot, now, now).run();
+  const token = await createSession(env.DB, key, app);
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now, unified: true });
 }
 
 async function handleCommunity(request, env, url) {
@@ -372,7 +532,7 @@ async function handleSaplingState(request, env) {
   const row = await env.DB.prepare(
     "SELECT snapshot, updated_at FROM accounts WHERE name_key = ?")
     .bind(account.name_key).first();
-  if (!row) return err("小樹苗嗰邊未啟用雲端帳戶，請先去小樹苗撳 ☁️ 首次啟用。", 404);
+  if (!row) return err("小樹苗嗰邊未有進度，請先去小樹苗登入合併帳戶同步一次。", 404);
   let state = "";
   try { state = JSON.parse(row.snapshot).state || ""; } catch (e) {}
   if (!state) return err("讀唔到小樹苗進度。", 500);
@@ -494,6 +654,8 @@ export async function onRequest(context) {
     if (path === "/api/register" && request.method === "POST") return handleRegister(request, env);
     if (path === "/api/login" && request.method === "POST") return handleLogin(request, env);
     if (path === "/api/save" && request.method === "POST") return handleSave(request, env);
+    if (path === "/api/import" && request.method === "POST") return handleImport(request, env);
+    if (path === "/api/me" && request.method === "GET") return handleMe(request, env, url);
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
     if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
