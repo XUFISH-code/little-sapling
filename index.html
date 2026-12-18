@@ -5306,7 +5306,7 @@ function stickerAvailable(u,sticker,owned){
 function freshState(){return {users:[],attempts:[],redemptions:[],currentUserId:null,nextUserId:1,nextAttemptId:1};}
 var S = freshState();
 var ui = {tab:"exam",session:null,finished:null,modal:null,
-  homeGrade:null,homeSubject:"zh",homeLang:"zh",bankLang:"zh",learnLang:"zh",
+  homeGrade:null,homeSubject:"zh",homeLang:"zh",homePaperLevel:null,bankLang:"zh",learnLang:"zh",
   rankGrade:null,rankSubject:null,rankSort:"avgScore",rankExchangeOpen:false,
   essayDrawerOpen:false,
   notice:"",error:"",importText:"",mergeText:"",importConfirm:false,deleteConfirm:0,
@@ -5430,6 +5430,41 @@ function examPlan(level){
     5:[18,8,"精英卷"],6:[20,10,"大師卷"],7:[20,12,"傳說卷"],8:[20,14,"終極卷"]};
   var t=table[Math.min(Math.max(level,1),8)];
   return {level:level,total:t[0],challenge:t[1],base:t[0]-t[1],label:t[2]};
+}
+/* 👑 卷型選擇解鎖（2026-12-18）：卷型本來跟等級鎖死（Lv.1 只得
+   10 題基礎卷），衰魚管理員同測試員可以自由揀任何卷型
+   （基礎／進階／挑戰／高手／精英／大師／傳說／終極），
+   唔使升到嗰個等級；其他用戶照舊跟等級，選擇器唔顯示。
+   揀咗嘅卷型記喺裝置（ui.homePaperLevel），重新整理保留；
+   考試成績、經驗、金幣照該卷題數同挑戰題數正常結算，
+   用戶等級本身唔會被改。 */
+function canChoosePaperType(u){
+  return !!u&&((typeof isAdminAccount==="function"&&isAdminAccount(u))||
+    isTesterAccount(u));
+}
+function effectivePaperLevel(u,level){
+  if(canChoosePaperType(u)&&ui.homePaperLevel>=1&&ui.homePaperLevel<=8)
+    return ui.homePaperLevel;
+  return level;
+}
+function paperTypePickerHtml(u,sum){
+  if(!canChoosePaperType(u))return "";
+  var cur=effectivePaperLevel(u,sum.level);
+  var btns="";
+  for(var lv=1;lv<=8;lv++){
+    var pl=examPlan(lv),sel=cur===lv;
+    btns+='<button type="button" class="pick" data-home-paper="'+lv+
+      '" aria-pressed="'+sel+'"'+
+      (sel?' style="border-color:var(--gold-text);background:rgba(255,193,7,.18)"':"")+'>'+
+      (sel?"👑 ":"")+pl.label+'<span class="dim tiny" style="display:block;font-weight:700">'+
+      pl.total+' 題'+(pl.challenge?" · ⭐挑戰 "+pl.challenge:"")+"</span></button>";
+  }
+  return '<section><h2>4. 揀卷型（👑 '+(isTesterAccount(u)?"測試員":"衰魚")+
+    '專用）</h2><div class="grid3" style="margin-top:.65rem" role="group" aria-label="選擇卷型">'+
+    btns+'</div><p class="dim small" style="margin:.55rem 0 0;line-height:1.7">'+
+    "👑 你已解鎖全部卷型，唔使跟等級（而家 Lv."+sum.level+
+    "）：基礎 10 題到終極 20 題（⭐挑戰 14 題）任揀，選擇會記住。"+
+    "其他用戶照舊跟等級升級先開到高階卷。</p></section>";
 }
 /* 同年級入面邊啲題算「較具挑戰性」：題庫冇難度欄位，用題幹長度、
    推理／比較／多步運算等關鍵字、數字同符號複雜度、選項同解釋長度
@@ -7144,7 +7179,7 @@ function enterTesterMode(opts){
   testerRealStash={S:S,savePassword:ui.savePassword,
     savePasswordHint:ui.savePasswordHint,lastSave:ui.lastSave,
     lockedPick:ui.lockedPick,tab:ui.tab,homeGrade:ui.homeGrade,
-    homeSubject:ui.homeSubject,homeLang:ui.homeLang,
+    homeSubject:ui.homeSubject,homeLang:ui.homeLang,homePaperLevel:ui.homePaperLevel,
     session:ui.session,finished:ui.finished,
     showGuide:ui.showGuide,showNotice:ui.showNotice,
     showContact:ui.showContact,essayTitle:ui.essayTitle,
@@ -7180,6 +7215,7 @@ function exitTesterMode(){
     ui.homeGrade=stash.homeGrade;
     ui.homeSubject=stash.homeSubject||"zh";
     ui.homeLang=stash.homeLang||"zh";
+    ui.homePaperLevel=stash.homePaperLevel||null;
     ui.session=ui.lockedPick?null:(stash.session||null);
     ui.finished=ui.lockedPick?null:(stash.finished||null);
     ui.showGuide=!!stash.showGuide&&!S.users.length;
@@ -9437,7 +9473,7 @@ function deviceAutoSave(force){
     var at=Date.now();
     var data={v:1,at:at,state:bytesToB64(encodeSaveBytes(at)),
       pw:ui.savePassword||"",hint:ui.savePasswordHint||"",
-      tab:ui.tab,homeGrade:ui.homeGrade,homeSubject:ui.homeSubject,homeLang:ui.homeLang,
+      tab:ui.tab,homeGrade:ui.homeGrade,homeSubject:ui.homeSubject,homeLang:ui.homeLang,homePaperLevel:ui.homePaperLevel,
       session:ui.session||null,finished:ui.finished||null,
       locked:ui.lockedPick?1:0,
       lastSave:ui.lastSave?{code:ui.lastSave.code,at:ui.lastSave.at,
@@ -9538,6 +9574,8 @@ function applyAutoSnapshot(raw){
     ui.homeSubject=ALL_SUBJECTS.indexOf(data.homeSubject)>=0
       ?data.homeSubject:"zh";
     ui.homeLang=data.homeLang==="en"?"en":"zh";
+    ui.homePaperLevel=(data.homePaperLevel>=1&&data.homePaperLevel<=8)
+      ?Math.round(data.homePaperLevel):null;
     ui.session=ui.lockedPick?null:validAutoSession(data.session);
     ui.finished=null;
     if(!ui.lockedPick&&!ui.session&&data.finished&&typeof data.finished==="object"&&
@@ -12971,6 +13009,11 @@ var I18N_PAIRS=[
 ["選擇科目","Choose subject"],["選擇難度","Choose difficulty"],
 ["揀年級","Choose grade"],["揀科目","Choose subject"],
 ["揀卷","Choose a paper"],["開始考試","Start Exam"],
+["揀卷型","Choose paper type"],["你已解鎖全部卷型，唔使跟等級","You have unlocked all paper types, regardless of level"],
+["基礎 10 題到終極 20 題","from Basic 10 questions to Ultimate 20 questions"],
+["任揀，選擇會記住","choose any; your choice is remembered"],
+["其他用戶照舊跟等級升級先開到高階卷","Other users still unlock higher papers by levelling up"],
+["已揀","Selected"],["揀進階卷或以上就有","Choose Advanced or above for"],
 ["考試主頁","Exam Home"],["返回考試","Back to Exam"],
 ["離開考試","Leave Exam"],["繼續作答","Keep Answering"],
 ["確定交卷","Confirm Submit"],["交卷","Submit"],
@@ -25472,8 +25515,9 @@ function homeHtml(u){
   var balance=subjectBalance(u);
   var selectedBlocked=!!balance.blocked[subject];
   var rewardStatus=balanceRewardStatus(u);
-  var plan=examPlan(sum.level);
-  var nextPlan=sum.level<8?examPlan(sum.level+1):null;
+  var planLevel=effectivePaperLevel(u,sum.level);
+  var plan=examPlan(planLevel);
+  var nextPlan=(!canChoosePaperType(u)&&sum.level<8)?examPlan(sum.level+1):null;
   var history=attemptsOf(u.id).slice().reverse();
   var h='<div class="stack">'+
   '<section class="paper" style="padding:1.25rem"><div class="flex items-c gap profile-head">'+
@@ -25567,17 +25611,19 @@ function homeHtml(u){
           ?"英文科固定英文試卷；上面嘅選擇會記住，轉去數學／常識／科學就會用。"
           :"中文科固定中文試卷；上面嘅選擇會記住，轉去數學／常識／科學就會用。")+
       "</p></section>"+
+  paperTypePickerHtml(u,sum)+
   balancePanelHtml(balance,subject,rewardStatus)+
   '<section class="card" style="padding:1rem 1.25rem"><div class="flex items-c gap-s" style="flex-wrap:wrap">'+
     '<span style="font-size:1.5rem" aria-hidden>⚔️</span>'+
-    '<div class="flex1"><b>Lv.'+sum.level+" "+plan.label+"：共 "+plan.total+" 題</b>"+
+    '<div class="flex1"><b>'+(canChoosePaperType(u)?"👑 ":"Lv."+sum.level+" ")+plan.label+"：共 "+plan.total+" 題</b>"+
     '<div class="dim small" style="line-height:1.7">'+
       (plan.challenge>0
         ?"所選年級基礎題 "+plan.base+" 題 + ⭐ 同年級挑戰題 "+plan.challenge+" 題（"+challengeSourceLabel(grade,plan)+"，排喺試卷後段；挑戰題答對每題額外 +"+CHALLENGE_XP+" 經驗值）"
-        :"全部係所選年級題目。Lv.2 起加挑戰題，唔超綱。")+
+        :(canChoosePaperType(u)?"全部係所選年級題目。揀進階卷或以上就有 ⭐ 挑戰題，唔超綱。"
+          :"全部係所選年級題目。Lv.2 起加挑戰題，唔超綱。"))+
       (nextPlan&&plan.challenge>0?"<br>升到 Lv."+(sum.level+1)+"："+nextPlan.label+"，共 "+nextPlan.total+
         " 題，挑戰題 "+nextPlan.challenge+" 題。":"")+
-      (!nextPlan?"<br>已經係最高難度組合，挑戰題答對有額外金幣同經驗值！":"")+
+      (planLevel>=8?"<br>已經係最高難度組合，挑戰題答對有額外金幣同經驗值！":"")+
       "<br>🎲 每次開卷都會由"+SUBJECT_META[subject].name.split(" ")[0]+"題庫（"+bankCount(subject)+
       " 題）輪流抽題，未做過優先，減少重覆。"+
       (xmasActive()?(function(){var m=null;XMAS_MATERIALS.forEach(function(x){if(x.subject===subject)m=x;});
@@ -25598,7 +25644,7 @@ function homeHtml(u){
           subjectShortName(subject)+"；轉做較少做嘅科仲有 🎁 金幣＋養分獎勵！"
         :gradeName(grade)+" · "+SUBJECT_META[subject].name+
           (EN_PAPER_SUBJECTS[subject]?" · "+langLabel(ui.homeLang):"")+
-          " · "+plan.total+
+          " · "+plan.label+" "+plan.total+
           " 題 · 輪流出題減少重覆 · 滿分 100 分 · 60 分合格")+"</p></div>";
   if(history.length){
     h+='<section><h3 style="margin-bottom:.65rem">最近成績</h3><ul class="plain">'+
@@ -25647,6 +25693,14 @@ function bindHome(u){
   document.getElementById("copy-save-quick").addEventListener("click",function(){
     var saveBtnEl=this;oneClickSave(function(){saveBtnEl.textContent="✅ 已生成並複製";});});
   bindSaveWhatsappButtons();
+  app.querySelectorAll("[data-home-paper]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(!canChoosePaperType(u))return;
+      ui.homePaperLevel=Number(b.getAttribute("data-home-paper"));
+      render();
+      toast("👑 已揀"+examPlan(ui.homePaperLevel).label+"（"+
+        examPlan(ui.homePaperLevel).total+" 題）");
+    });});
   app.querySelectorAll("[data-home-lang]").forEach(function(b){
     b.addEventListener("click",function(){
       ui.homeLang=b.getAttribute("data-home-lang");render();});});
@@ -25764,7 +25818,7 @@ function startExam(grade,subject,lang){
     return;
   }
   var level=u?summarize(u).level:1;
-  var plan=examPlan(level);
+  var plan=examPlan(effectivePaperLevel(u,level));
   var rotationStore=loadQuestionRotation();
   var myRotation=seedQuestionRotation(u,rotationStore);
   var usedTexts={},usedSignatures={};
