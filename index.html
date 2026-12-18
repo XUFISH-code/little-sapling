@@ -4231,7 +4231,7 @@ function isTesterAccount(u){
   return !!(testerMode&&u&&S.currentUserId===u.id&&isTesterName(u));
 }
 function canSelectS1Questions(u){
-  return !!u&&((testerMode&&isTesterName(u))||u.grade===6||u.grade>=8);
+  return !!u&&((testerMode&&isTesterName(u))||(typeof isAdminAccount==="function"&&isAdminAccount(u))||u.grade===6||u.grade>=8);
 }
 var S1_LOCKED_MSG="中一難度只限小六豁免同中學帳戶選擇。你而家係小一至小五帳戶，只能揀小學難度（小一至小六試卷）；升到小六就可以豁免揀中一難度，中學帳戶可以揀中學同小學難度。如果你已經讀中一，請去「聯絡」頁搵管理員「衰魚」幫你改年級。";
 /* ===== 英文版試卷（數學／常識／科學可選 English）=====
@@ -5824,7 +5824,7 @@ function subjectBalance(u){
   subjects.forEach(function(s){if(totalCounts[s]!=null)totalCounts[s]++;});
   var blocked={},needOthers={};
   list.forEach(function(s){
-    blocked[s]=atts.length>=BALANCE_MIN_TOTAL&&
+    blocked[s]=!(u&&((typeof isAdminAccount==="function"&&isAdminAccount(u))||isTesterAccount(u)))&&atts.length>=BALANCE_MIN_TOTAL&&
       base.recentCounts[s]>=capInfo.caps[s];
     needOthers[s]=0;
     if(blocked[s]){
@@ -12006,6 +12006,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-vertical-fixed-grid-fractions",date:"2026年12月18日",
+   title:"🧮 直式改好：固定格位唔走位＋分數輸入",
+   items:["直式草稿改用固定大格：每位數字一格、右邊對齊，唔會再對唔齊或者走位。撳一格再撳大數字鍵填入，填完自動向左移一格，啱晒直式由右計起；最頂有進位／借位小格，乘法有部分積行，除法有商同草稿行。",
+     "加咗分數輸入：第一個數／第二個數可以直接打 3/4，帶分數打 1 1/2，直式會上下疊分子分母顯示；橫式有「分數 □/□」掣一撳插入。草稿照舊唔會自動計算、唔會俾答案。"]},
   {id:"2026-12-18-math-word-problems-working",date:"2026年12月18日",
    title:"📝 數學新增文字題：可列橫式同直式作答",
    items:["小五、小六數學題庫各新增 36 題文字題（應用題），普通數學模擬卷同呈分試仿卷都會出，呈分試數學卷丙部以文字題為主。題目包括購物找續、分組、距離速率、折扣、平均數、比例、面積周界等生活情境，要先理解題意、列式，再計算。",
@@ -26149,72 +26153,130 @@ function startPastExam(id,lang){
    只幫學生將自己填嘅兩個數對齊列成直式＋格仔草稿紙，
    絕對唔自動計算、唔俾答案、唔代計。每題草稿分開存喺
    session 入面，交卷唔記錄。 */
+
 function verticalScratch(ses){
   if(!ses.scratch)ses.scratch={};
   if(!ses.scratch[ses.index])
-    ses.scratch[ses.index]={open:false,op:"+",a:"",b:"",work:"",h:""};
-  return ses.scratch[ses.index];
+    ses.scratch[ses.index]={open:false,op:"+",a:"",b:"",work:"",h:"",grid:{},sel:null};
+  var sc=ses.scratch[ses.index];
+  if(!sc.grid)sc.grid={};
+  return sc;
+}
+/* 將一個數拆成固定格 token：每位數字一格、小數點一格、
+   分數（3/4、帶分數 1 1/2 或 1又1/2）一格上下疊，格位固定唔走位 */
+function verticalTokens(v){
+  v=String(v||"").trim().replace(/又/g," ");
+  if(!v)return [];
+  var m=v.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if(m)return [{whole:m[1],frac:[m[2],m[3]]}];
+  m=v.match(/^(\d+)\/(\d+)$/);
+  if(m)return [{frac:[m[1],m[2]]}];
+  return v.split("").map(function(c){return {ch:c};});
+}
+function verticalCols(sc){
+  var n=Math.max(verticalTokens(sc.a).length,verticalTokens(sc.b).length);
+  return Math.max(5,Math.min(9,n+2)); /* +運算符號格 +進位格 */
+}
+function verticalCellStyle(extra){
+  return 'width:100%;height:52px;min-width:40px;display:flex;align-items:center;justify-content:center;'+
+    'font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;'+
+    'border:1px solid var(--border);border-radius:.45rem;background:var(--surface);color:var(--text);padding:0;'+(extra||"");
+}
+function verticalTokenHtml(t){
+  if(t.frac)return (t.whole?'<span style="margin-right:.15rem">'+esc(t.whole)+'</span>':'')+'<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.05;font-size:1.05rem">'+
+    '<span>'+esc(t.frac[0])+'</span><span style="border-top:3px solid currentColor;padding:0 .25rem">'+esc(t.frac[1])+'</span></span>';
+  return esc(t.ch);
+}
+function verticalDisplayRow(sc,tokens,opChar,cols){
+  var cells=['<div style="'+verticalCellStyle('background:transparent;border-color:transparent')+'">'+esc(opChar||"")+"</div>"];
+  var start=cols-1-tokens.length;
+  for(var c=0;c<cols-1;c++){
+    var t=tokens[c-start];
+    cells.push('<div style="'+verticalCellStyle(t?'':'background:transparent;border-color:transparent')+'">'+
+      (t?verticalTokenHtml(t):"")+"</div>");
+  }
+  return cells.join("");
+}
+function verticalEditRow(sc,rowKey,cols,height,label){
+  var cells="";
+  for(var c=0;c<cols;c++){
+    var sel=sc.sel&&sc.sel[0]===rowKey&&sc.sel[1]===c;
+    var v=sc.grid[rowKey+","+c]||"";
+    cells+='<button type="button" data-vcell="'+rowKey+","+c+'" aria-label="'+label+'第'+(c+1)+'格" style="'+
+      verticalCellStyle('cursor:pointer;height:'+height+'px;font-size:'+(height<40?'1.05rem':'1.7rem')+
+      (sel?';outline:4px solid var(--gold);outline-offset:-2px;background:color-mix(in srgb,var(--gold) 22%,var(--surface))':""))+
+      '">'+esc(v)+"</button>";
+  }
+  return cells;
 }
 function verticalPreviewHtml(sc){
-  var a=String(sc.a||"").trim()||"＿＿＿";
-  var b=String(sc.b||"").trim()||"＿＿＿";
-  var w=Math.max(a.length,b.length)+2;
-  function pad(x){while(x.length<w)x=" "+x;return x;}
-  var line="";for(var i=0;i<w;i++)line+="─";
-  var txt;
+  var cols=verticalCols(sc);
+  var rows="";
+  function row(html){return '<div style="display:grid;grid-template-columns:repeat('+cols+',minmax(40px,54px));gap:4px;justify-content:center">'+html+"</div>";}
   if(sc.op==="÷"){
-    txt="      ＿＿＿\n"+b+" ) "+a+"\n      ─────\n";
+    rows+=row(verticalEditRow(sc,"q",cols,52,"商"));
+    rows+=row(verticalDisplayRow(sc,verticalTokens(sc.a),
+      (String(sc.b||"").trim()||"？")+" )",cols));
+    ["w0","w1","w2","w3"].forEach(function(k,i){
+      rows+=row(verticalEditRow(sc,k,cols,52,"除法草稿第"+(i+1)+"行"));});
+    rows+=row(verticalEditRow(sc,"ans",cols,56,"餘數／答案"));
   }else{
-    txt=pad(a)+"\n"+sc.op+pad(b).slice(1)+"\n"+line+"\n";
+    rows+=row(verticalEditRow(sc,"carry",cols,30,"進位借位"));
+    rows+=row(verticalDisplayRow(sc,verticalTokens(sc.a),"",cols));
+    rows+=row(verticalDisplayRow(sc,verticalTokens(sc.b),sc.op,cols));
+    rows+='<div style="height:5px;background:var(--text);border-radius:99px;margin:2px auto;width:min(100%,'+(cols*58)+'px)"></div>';
+    if(sc.op==="×"){["w0","w1","w2"].forEach(function(k,i){
+      rows+=row(verticalEditRow(sc,k,cols,52,"部分積第"+(i+1)+"行"));});
+      rows+='<div style="height:5px;background:var(--text);border-radius:99px;margin:2px auto;width:min(100%,'+(cols*58)+'px)"></div>';}
+    rows+=row(verticalEditRow(sc,"ans",cols,56,"答案"));
   }
-  return '<pre data-no-i18n aria-label="直式預覽" style="margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;'+
-    'font-size:1.6rem;line-height:1.5;letter-spacing:.35em;text-align:left;white-space:pre">'+
-    esc(txt)+"</pre>";
+  return '<div data-no-i18n aria-label="直式固定格" style="display:flex;flex-direction:column;gap:4px;overflow-x:auto;padding:.4rem .1rem">'+rows+"</div>"+
+    '<p class="dim small" style="margin:.45rem 0 0;text-align:center">撳一格，再撳下面數字填入；填完自動向左移一格，啱晒直式由右計起。</p>';
 }
 function verticalScratchHtml(ses){
   if(ses.subject!=="math")return "";
   var sc=verticalScratch(ses);
   var h='<div style="margin-top:.9rem">'+
     '<button type="button" class="btn btn-ghost" id="vertical-toggle" aria-expanded="'+sc.open+
-    '" style="padding:.55rem 1.1rem">🧮 列式草稿（橫式＋直式）'+(sc.open?"（收起）":"")+"</button>";
+    '" style="padding:.7rem 1.2rem;font-size:1.05rem">🧮 列式草稿（橫式＋直式）'+(sc.open?"（收起）":"")+"</button>";
   if(sc.open){
+    var inputStyle='display:block;width:100%;margin-top:.3rem;padding:.8rem;border-radius:.8rem;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:1.6rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums';
     h+='<div class="card" style="margin-top:.7rem;padding:1rem;background:var(--surface2)">'+
-      '<p class="dim small" style="margin:0;line-height:1.7">自己填題目嘅兩個數，App 只幫你對齊列直式；'+
-      '<b>唔會自動計算、唔會俾答案</b>，逐位自己計啦。</p>'+
-      '<label style="display:block;margin-top:.8rem;font-weight:700">✏️ 橫式作答（自己列式，唔會自動計答案）'+
-      '<textarea data-no-i18n id="vertical-h" rows="3" placeholder="例：先寫算式，再自己計出答案……" '+
-      'style="display:block;width:100%;margin-top:.35rem;padding:.7rem;border-radius:.85rem;border:2px solid var(--border);'+
-      'background:repeating-linear-gradient(var(--surface) 0 31px,var(--border) 31px 32px);'+
-      'color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;line-height:32px;letter-spacing:.15em;resize:vertical">'+
+      '<p class="dim small" style="margin:0;line-height:1.7">填兩個數，App 用<b>固定格位</b>對齊列直式，數字唔會走位；'+
+      '<b>唔會自動計算、唔會俾答案</b>。分數照打 <b>3/4</b>，帶分數打 <b>1 1/2</b>。</p>'+
+      '<p style="margin:.9rem 0 0;font-weight:900;font-size:1.05rem">🧮 直式作答</p>'+
+      '<div class="flex gap-s" style="margin-top:.6rem" role="group" aria-label="揀運算符號">'+
+      ["+","−","×","÷"].map(function(op){
+        return '<button type="button" class="pick flex1" data-vertical-op="'+op+'" aria-pressed="'+
+          (sc.op===op)+'" style="min-height:56px;font-size:1.6rem;font-weight:900">'+op+"</button>";
+      }).join("")+"</div>"+
+      '<label style="display:block;margin-top:.8rem;font-weight:800">第一個數（可填分數 3/4、帶分數 1 1/2）'+
+      '<input data-no-i18n id="vertical-a" inputmode="decimal" autocomplete="off" value="'+esc(sc.a)+
+      '" placeholder="345 或 3/4" style="'+inputStyle+'"></label>'+
+      '<label style="display:block;margin-top:.6rem;font-weight:800">第二個數（可填分數 3/4、帶分數 1 1/2）'+
+      '<input data-no-i18n id="vertical-b" inputmode="decimal" autocomplete="off" value="'+esc(sc.b)+
+      '" placeholder="278 或 1 1/2" style="'+inputStyle+'"></label>'+
+      '<div class="flex gap-s" style="margin-top:.5rem;flex-wrap:wrap">'+
+      '<button type="button" class="pick" data-vfrac="a" style="min-height:48px;padding:0 1rem;font-weight:800">第一個數填分數 ／</button>'+
+      '<button type="button" class="pick" data-vfrac="b" style="min-height:48px;padding:0 1rem;font-weight:800">第二個數填分數 ／</button></div>'+
+      '<div id="vertical-preview" style="margin-top:.8rem;padding:.7rem .4rem;border-radius:.85rem;background:var(--surface)">'+
+        verticalPreviewHtml(sc)+"</div>"+
+      '<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:.45rem;margin-top:.7rem" role="group" aria-label="直式數字鍵盤">'+
+      ["7","8","9","4","5","6","1","2","3","0",".","⌫"].map(function(d){
+        return '<button type="button" class="pick" data-vdigit="'+d+'" style="min-height:56px;font-size:1.5rem;font-weight:900">'+d+"</button>";
+      }).join("")+"</div>"+
+      '<label style="display:block;margin-top:1rem;font-weight:800">✏️ 橫式作答（自己列式；分數撳「分數」掣）'+
+      '<textarea data-no-i18n id="vertical-h" rows="3" placeholder="例：（ 3 / 4 ）＋（ 1 / 2 ）＝" '+
+      'style="display:block;width:100%;margin-top:.35rem;padding:.8rem;border-radius:.85rem;border:2px solid var(--border);'+
+      'background:var(--surface);color:var(--text);font-size:1.4rem;line-height:1.7;resize:vertical">'+
       esc(sc.h||"")+"</textarea></label>"+
       '<div class="flex gap-s" style="margin-top:.5rem;flex-wrap:wrap" role="group" aria-label="插入運算符號">'+
       ["＋","−","×","÷","＝","（","）"].map(function(sym){
         return '<button type="button" class="pick" data-scratch-sym="'+sym+
-          '" style="min-width:2.8rem;font-size:1.15rem">'+sym+"</button>";
-      }).join("")+"</div>"+
-      '<p style="margin:.9rem 0 0;font-weight:700">🧮 直式作答</p>'+
-      '<div class="flex gap-s" style="margin-top:.7rem;flex-wrap:wrap" role="group" aria-label="揀運算符號">'+
-      ["+","−","×","÷"].map(function(op){
-        return '<button type="button" class="pick" data-vertical-op="'+op+'" aria-pressed="'+
-          (sc.op===op)+'" style="min-width:3.2rem;font-size:1.25rem">'+op+"</button>";
-      }).join("")+"</div>"+
-      '<div class="flex gap-s" style="margin-top:.7rem;flex-wrap:wrap">'+
-      '<label class="flex1" style="min-width:8rem;font-weight:700">第一個數'+
-      '<input data-no-i18n id="vertical-a" inputmode="decimal" autocomplete="off" value="'+esc(sc.a)+
-      '" placeholder="例如 345" style="display:block;width:100%;margin-top:.3rem;padding:.65rem;border-radius:.7rem;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:1.1rem"></label>'+
-      '<label class="flex1" style="min-width:8rem;font-weight:700">第二個數'+
-      '<input data-no-i18n id="vertical-b" inputmode="decimal" autocomplete="off" value="'+esc(sc.b)+
-      '" placeholder="例如 278" style="display:block;width:100%;margin-top:.3rem;padding:.65rem;border-radius:.7rem;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:1.1rem"></label>'+
-      "</div>"+
-      '<div id="vertical-preview" style="margin-top:.8rem;padding:.8rem 1rem;border-radius:.85rem;background:var(--surface);overflow-x:auto">'+
-        verticalPreviewHtml(sc)+"</div>"+
-      '<label style="display:block;margin-top:.8rem;font-weight:700">格仔草稿紙（自己逐位計，進位／借位寫低）'+
-      '<textarea data-no-i18n id="vertical-work" rows="6" placeholder="喺度自己列式計算……（App 唔會代計）" '+
-      'style="display:block;width:100%;margin-top:.35rem;padding:.7rem;border-radius:.85rem;border:2px solid var(--border);'+
-      'background:repeating-linear-gradient(var(--surface) 0 31px,var(--border) 31px 32px);'+
-      'color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;line-height:32px;letter-spacing:.3em;resize:vertical">'+
-      esc(sc.work)+"</textarea></label>"+
-      '<button type="button" class="btn btn-ghost" id="vertical-clear" style="margin-top:.6rem;padding:.5rem 1rem">清除呢題草稿</button>'+
+          '" style="min-width:52px;min-height:52px;font-size:1.3rem;font-weight:900">'+sym+"</button>";
+      }).join("")+
+      '<button type="button" class="pick" data-scratch-frac="1" style="min-height:52px;padding:0 1rem;font-size:1.1rem;font-weight:900">分數 □/□</button></div>'+
+      '<button type="button" class="btn btn-ghost" id="vertical-clear" style="margin-top:.8rem;padding:.6rem 1.1rem">清除呢題草稿</button>'+
       "</div>";
   }
   return h+"</div>";
@@ -26226,36 +26288,62 @@ function bindVerticalScratch(ses){
   toggle.addEventListener("click",function(){sc.open=!sc.open;render();});
   app.querySelectorAll("[data-vertical-op]").forEach(function(b){
     b.addEventListener("click",function(){
-      sc.op=b.getAttribute("data-vertical-op");render();});});
+      sc.op=b.getAttribute("data-vertical-op");sc.sel=null;render();});});
+  function refreshPreview(){
+    var pv=document.getElementById("vertical-preview");
+    if(pv){pv.innerHTML=verticalPreviewHtml(sc);bindCells();}
+  }
+  function bindCells(){
+    app.querySelectorAll("[data-vcell]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var p=b.getAttribute("data-vcell").split(",");
+        sc.sel=[p[0],Number(p[1])];refreshPreview();});});
+  }
+  bindCells();
+  app.querySelectorAll("[data-vdigit]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var cols=verticalCols(sc);
+      if(!sc.sel)sc.sel=["ans",cols-1];
+      var d=b.getAttribute("data-vdigit"),key=sc.sel[0]+","+sc.sel[1];
+      if(d==="⌫"){delete sc.grid[key];
+        if(sc.sel[1]<cols-1)sc.sel=[sc.sel[0],sc.sel[1]+1];}
+      else{sc.grid[key]=d;
+        if(sc.sel[1]>0)sc.sel=[sc.sel[0],sc.sel[1]-1];}
+      refreshPreview();});});
   function bindInput(id,key){
     var el=document.getElementById(id);
     if(!el)return;
     el.addEventListener("input",function(){
-      sc[key]=el.value.replace(/[^0-9.]/g,"").slice(0,12);
+      sc[key]=el.value.replace(/[^0-9./ ]/g,"").slice(0,14);
       if(el.value!==sc[key])el.value=sc[key];
-      var pv=document.getElementById("vertical-preview");
-      if(pv)pv.innerHTML=verticalPreviewHtml(sc);
+      refreshPreview();
     });
   }
   bindInput("vertical-a","a");
   bindInput("vertical-b","b");
+  app.querySelectorAll("[data-vfrac]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var key=b.getAttribute("data-vfrac");
+      var el=document.getElementById("vertical-"+key);
+      if(!el)return;
+      if(el.value.indexOf("/")<0)el.value=el.value+"/";
+      sc[key]=el.value;el.focus();refreshPreview();});});
   var hWork=document.getElementById("vertical-h");
   if(hWork)hWork.addEventListener("input",function(){sc.h=hWork.value.slice(0,2000);});
+  function insertH(text,back){
+    if(!hWork)return;
+    var start=hWork.selectionStart||hWork.value.length;
+    hWork.value=hWork.value.slice(0,start)+text+hWork.value.slice(hWork.selectionEnd||start);
+    sc.h=hWork.value.slice(0,2000);hWork.focus();
+    try{var pos=start+text.length-(back||0);hWork.setSelectionRange(pos,pos);}catch(e){}
+  }
   app.querySelectorAll("[data-scratch-sym]").forEach(function(b){
-    b.addEventListener("click",function(){
-      if(!hWork)return;
-      var sym=b.getAttribute("data-scratch-sym");
-      var start=hWork.selectionStart||hWork.value.length;
-      hWork.value=hWork.value.slice(0,start)+sym+hWork.value.slice(hWork.selectionEnd||start);
-      sc.h=hWork.value.slice(0,2000);
-      hWork.focus();
-      try{hWork.setSelectionRange(start+sym.length,start+sym.length);}catch(e){}
-    });});
-  var work=document.getElementById("vertical-work");
-  if(work)work.addEventListener("input",function(){sc.work=work.value.slice(0,2000);});
+    b.addEventListener("click",function(){insertH(b.getAttribute("data-scratch-sym"));});});
+  app.querySelectorAll("[data-scratch-frac]").forEach(function(b){
+    b.addEventListener("click",function(){insertH("（  /  ）",5);});});
   var clear=document.getElementById("vertical-clear");
   if(clear)clear.addEventListener("click",function(){
-    ses.scratch[ses.index]={open:true,op:"+",a:"",b:"",work:"",h:""};render();});
+    ses.scratch[ses.index]={open:true,op:"+",a:"",b:"",work:"",h:"",grid:{},sel:null};render();});
 }
 
 function examHtml(){
