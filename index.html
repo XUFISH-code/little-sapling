@@ -12102,6 +12102,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-new-player-welcome",date:"2026年12月18日",
+   title:"🎉 新玩家歡迎畫面：註冊成功即介紹小樹苗＋魔法島",
+   items:["新玩家第一次註冊合併帳戶成功，會彈出歡迎畫面，介紹一個帳戶點樣登入小樹苗同魔法島、金幣共用同聖誕活動，撳「開始玩」就入到。",
+     "管理員衰魚亦會喺 App 入面收到新玩家加入通知，知道邊位新朋友嚟咗。"]},
   {id:"2026-12-18-remove-tester-account",date:"2026年12月18日",
    title:"🧪 取消測試員帳號：請用自己帳戶登入",
    items:["測試員帳號同「🧪 測試者入口」已取消，小樹苗同魔法島都唔再有免密碼測試模式。",
@@ -36745,6 +36749,91 @@ armStoragePersistence();
   if(typeof enterTesterMode==="function")enterTesterMode=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
   if(typeof enterTester==="function")enterTester=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
 }catch(e){}})();
+</script>
+
+<script>
+/* 🎉 新玩家歡迎畫面 + 🔔 衰魚新玩家通知（2026-12-18） */
+(function(){
+  if (window.__newPlayerWelcome) return; window.__newPlayerWelcome = true;
+  var APP = "sapling";
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function modal(html){
+    var old=document.getElementById("new-player-modal"); if(old) old.remove();
+    var box=document.createElement("div"); box.id="new-player-modal";
+    box.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(20,30,20,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box";
+    box.innerHTML='<div style="width:min(440px,100%);max-height:92vh;overflow:auto;background:linear-gradient(160deg,#fff,#fff8e1);color:#263238;border:3px solid #f9a825;border-radius:22px;padding:24px;box-shadow:0 16px 50px rgba(0,0,0,.35);text-align:center;font-family:inherit">'+html+'</div>';
+    document.body.appendChild(box); return box;
+  }
+  function showWelcome(name){
+    try{
+      var k="unified-welcomed-v1", seen=JSON.parse(localStorage.getItem(k)||"{}");
+      if(seen[name]) return; seen[name]=Date.now(); localStorage.setItem(k,JSON.stringify(seen));
+    }catch(e){}
+    var box=modal(
+      '<div style="font-size:56px">🌱🏝️🎉</div>'+
+      '<h2 style="margin:8px 0;font-size:26px">歡迎加入，'+esc(name)+'！</h2>'+
+      '<p style="line-height:1.8;font-size:16px">你已經成功註冊<b>合併帳戶</b>：<br>一個角色名＋密碼，<b>小樹苗</b>同<b>魔法島</b>都登入到，兩邊進度自動同步雲端。</p>'+
+      '<div style="text-align:left;background:#f1f8e9;border-radius:14px;padding:14px;line-height:1.9;font-size:15px">'+
+      '🌱 <b>小樹苗學堂大冒險</b>：中、英、數、常識模擬考試，種小樹苗、集徽章稱號<br>'+
+      '🏝️ <b>小小創客魔法島</b>：繪畫、編程、科學小實驗，點亮星座星空<br>'+
+      '🪙 金幣兩邊共用，500 金幣可買 1 粒星塵<br>'+
+      '🎄 聖誕活動去到 12 月 26 日晚，記得兌換獎勵</div>'+
+      '<button type="button" id="new-player-start" style="width:100%;margin-top:16px;padding:15px;border:0;border-radius:14px;background:#2e7d32;color:#fff;font-size:18px;font-weight:800;cursor:pointer">🚀 開始玩 小樹苗學堂大冒險</button>'+
+      '<p style="margin:12px 0 0"><a href="https://little-sapling-hk.pages.dev/magic/" style="font-weight:700">🏝️🌱 去魔法島（同一帳戶登入）</a></p>');
+    document.getElementById("new-player-start").addEventListener("click",function(){box.remove();});
+  }
+  /* 註冊／舊碼首次上雲端成功而且係新玩家 -> 彈歡迎畫面 */
+  var origFetch = window.fetch;
+  window.fetch = function(input, init){
+    var url = typeof input==="string" ? input : (input && input.url) || "";
+    var p = origFetch.apply(this, arguments);
+    if(/\/api\/(register|import)(\?|$)/.test(url)){
+      p.then(function(res){ try{ res.clone().json().then(function(d){
+        if(d && d.ok && d.isNewPlayer && d.name && d.name!=="衰魚")
+          setTimeout(function(){ showWelcome(d.name); }, 900);
+      }).catch(function(){}); }catch(e){} }).catch(function(){});
+    }
+    return p;
+  };
+  /* 衰魚：有新玩家加入，App 內彈通知（開頁、每分鐘、返返嚟頁面時檢查） */
+  var checking=false;
+  function cloudInfo(){
+    var keys=["sapling-cloud-v1","unified-cloud-v1","magic-cloud-v1","unified-remember-v1"];
+    for(var i=0;i<keys.length;i++){ try{
+      var v=JSON.parse(localStorage.getItem(keys[i])||"null");
+      if(v && v.name && v.token) return v;
+    }catch(e){} }
+    return null;
+  }
+  function checkNewPlayers(){
+    if(checking || document.hidden) return;
+    var c=cloudInfo(); if(!c || c.name!=="衰魚") return;
+    if(document.getElementById("new-player-modal")) return;
+    checking=true;
+    origFetch("/api/admin/new-players",{headers:{authorization:"Bearer "+c.token}})
+      .then(function(r){return r.json();})
+      .then(function(d){
+        checking=false;
+        if(!d || !d.ok || !d.players || !d.players.length) return;
+        var list=d.players.map(function(pl){
+          return '<div style="background:#fff;border:2px solid #a5d6a7;border-radius:12px;padding:10px;margin:8px 0;text-align:left">🎉 <b>'+esc(pl.name)+'</b> 加入咗！<br><span style="color:#546e7a;font-size:14px">由'+(pl.app==="magic"?"🏝️ 魔法島":"🌱 小樹苗")+'註冊 · '+esc(new Date(pl.createdAt).toLocaleString())+'</span></div>';
+        }).join("");
+        var box=modal('<div style="font-size:52px">🔔🎉</div>'+
+          '<h2 style="margin:8px 0">有新玩家加入！</h2>'+
+          '<p style="line-height:1.7">衰魚，有 '+d.players.length+' 位新玩家註冊咗合併帳戶：</p>'+list+
+          '<button type="button" id="new-player-seen" style="width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;background:#2e7d32;color:#fff;font-size:17px;font-weight:800;cursor:pointer">👌 知道啦</button>');
+        document.getElementById("new-player-seen").addEventListener("click",function(){
+          box.remove();
+          origFetch("/api/admin/new-players/seen",{method:"POST",
+            headers:{"content-type":"application/json",authorization:"Bearer "+c.token},
+            body:JSON.stringify({ids:d.players.map(function(pl){return pl.id;})})}).catch(function(){});
+        });
+      }).catch(function(){ checking=false; });
+  }
+  setTimeout(checkNewPlayers, 2500);
+  setInterval(checkNewPlayers, 60000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(checkNewPlayers,500); });
+})();
 </script>
 </body>
 </html>

@@ -176,6 +176,10 @@ async function ensureTables(db) {
     "result_coins INTEGER NOT NULL, result_stardust INTEGER, " +
     "created_at INTEGER NOT NULL)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS new_players (" +
+    "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, app TEXT NOT NULL, " +
+    "created_at INTEGER NOT NULL, seen_at INTEGER)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -258,6 +262,17 @@ function snapshotSavedAt(snapshotText) {
   } catch (e) { return 0; }
 }
 
+async function recordNewPlayer(db, key, name, app, now) {
+  if (key === ADMIN_NAME_KEY) return false;
+  try {
+    await db.prepare(
+      "INSERT INTO new_players (name_key, name, app, created_at, seen_at) " +
+      "VALUES (?, ?, ?, ?, NULL) ON CONFLICT(name_key) DO NOTHING")
+      .bind(key, name, app, now).run();
+    return true;
+  } catch (e) { return false; }
+}
+
 async function handleRegister(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
@@ -303,8 +318,10 @@ async function handleRegister(request, env) {
     }
     throw e;
   }
+  const isNewPlayer = !otherRow && key !== ADMIN_NAME_KEY;
+  if (isNewPlayer) await recordNewPlayer(env.DB, key, name, app, now);
   const token = await createSession(env.DB, key, app);
-  return json({ ok: true, app, token, name, version: 1, updatedAt: now, merged: !!otherRow, unified: true });
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now, merged: !!otherRow, unified: true, isNewPlayer });
 }
 
 async function handleLogin(request, env) {
@@ -475,8 +492,10 @@ async function handleImport(request, env) {
     "INSERT INTO " + table + " (name_key, name, pass_salt, pass_hash, snapshot, version, created_at, updated_at) " +
     "VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
     .bind(key, name, bytesToB64(salt), bytesToB64(hash), snapshot, now, now).run();
+  const isNewPlayer = key !== ADMIN_NAME_KEY;
+  if (isNewPlayer) await recordNewPlayer(env.DB, key, name, app, now);
   const token = await createSession(env.DB, key, app);
-  return json({ ok: true, app, token, name, version: 1, updatedAt: now, unified: true });
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now, unified: true, isNewPlayer });
 }
 
 
@@ -757,6 +776,35 @@ async function handleWalletAdminSet(request, env) {
   return walletJson(await getWallet(env.DB, key), { delta, magicVersion });
 }
 
+async function handleAdminNewPlayers(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account || account.name_key !== ADMIN_NAME_KEY) {
+    return err("只有衰魚可以睇新玩家通知。", 403);
+  }
+  const rows = await env.DB.prepare(
+    "SELECT name_key, name, app, created_at FROM new_players " +
+    "WHERE seen_at IS NULL ORDER BY created_at ASC LIMIT 50").all();
+  const players = (rows && rows.results ? rows.results : []).map((r) => ({
+    id: r.name_key, name: r.name, app: r.app, createdAt: r.created_at,
+  }));
+  return json({ ok: true, players });
+}
+async function handleAdminNewPlayersSeen(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account || account.name_key !== ADMIN_NAME_KEY) {
+    return err("只有衰魚可以確認新玩家通知。", 403);
+  }
+  const body = await readJsonBody(request);
+  const ids = body && Array.isArray(body.ids) ? body.ids.slice(0, 50) : [];
+  const now = Date.now();
+  for (const id of ids) {
+    await env.DB.prepare(
+      "UPDATE new_players SET seen_at = ? WHERE name_key = ? AND seen_at IS NULL")
+      .bind(now, String(id)).run();
+  }
+  return json({ ok: true, seen: ids.length });
+}
+
 async function handleCommunity(request, env, url) {
   const app = appOf(null, url);
   if (!app) return err("唔支援呢個 App。", 400);
@@ -954,6 +1002,8 @@ export async function onRequest(context) {
     if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
     if (path === "/api/wallet/admin-set" && request.method === "POST") return handleWalletAdminSet(request, env);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
+    if (path === "/api/admin/new-players" && request.method === "GET") return handleAdminNewPlayers(request, env);
+    if (path === "/api/admin/new-players/seen" && request.method === "POST") return handleAdminNewPlayersSeen(request, env);
     if (path === "/api/artworks" && request.method === "POST") return handleArtworkSubmit(request, env);
     if (path === "/api/artworks/mine" && request.method === "GET") return handleArtworksMine(request, env);
     if (path === "/api/admin/artworks" && request.method === "GET") return handleAdminArtworks(request, env);
