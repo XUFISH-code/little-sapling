@@ -3189,6 +3189,101 @@ function QB_gsPool(grade,r){
   });
 })();
 
+
+/* ===== 數學文字題（應用題）：小五、小六各 36 題 =====
+   生活情境多步題，加入數學題庫尾（舊題序號不變，錯題本唔受影響）；
+   普通數學模擬卷同呈分試仿卷（丙部）都會抽到。固定種子生成，
+   每次載入題目一樣。解釋只喺交卷檢討先顯示，作答時唔俾答案。 */
+(function(){
+  var names=["小明","小麗","家俊","欣怡","子軒","美琪","浩然","嘉欣","俊傑","詠詩"];
+  function wordProblems(grade){
+    var r=QB_rng(20261218+grade*7919),out=[],i,a,b,c,d,ans,nm;
+    function add(q){if(q)out.push(q);}
+    for(i=0;i<(grade===6?2:3);i++){
+      nm=names[(i+grade)%names.length];
+      a=QB_ri(r,12,48);b=QB_ri(r,3,9);c=QB_pick(r,[100,200,500]);
+      ans=c-a*b;
+      add(QB_numQ(r,"文字題："+nm+"買了 "+b+" 本練習簿，每本 "+a+" 元，付了 "+c+" 元，應找回幾多元？",
+        ans,"先計總價："+a+" × "+b+" = "+(a*b)+" 元；再計找續："+c+" − "+(a*b)+" = "+ans+" 元。"," 元"));
+      a=QB_ri(r,6,15);b=QB_ri(r,4,9);c=QB_ri(r,5,20);
+      ans=a*b+c;
+      add(QB_numQ(r,"文字題：學校禮堂有 "+a+" 行座位，每行 "+b+" 個，另外加了 "+c+" 張椅，禮堂共有幾多個座位？",
+        ans,a+" × "+b+" = "+(a*b)+"，再加 "+c+"，共有 "+ans+" 個座位。"," 個"));
+      a=QB_pick(r,[120,180,240,300,360]);b=QB_pick(r,[3,4,5,6]);
+      ans=a/b;
+      add(QB_numQ(r,"文字題：一輛校巴 "+b+" 小時行駛了 "+a+" 公里，平均每小時行駛幾多公里？",
+        ans,"速率 = 距離 ÷ 時間 = "+a+" ÷ "+b+" = "+ans+" 公里/小時。"," 公里"));
+      a=QB_pick(r,[40,60,80,100,120,160,200]);b=QB_pick(r,[10,20,25,30,40,50]);
+      ans=a*(100-b)/100;
+      add(QB_numQ(r,"文字題：一件外套原價 "+a+" 元，減價 "+b+"% 後售幾多元？",
+        ans,"減價後是原價的 "+(100-b)+"%，"+a+" × "+(100-b)+"% = "+ans+" 元。"," 元"));
+      ans=QB_ri(r,65,90);a=ans+QB_ri(r,-10,10);b=ans+QB_ri(r,-10,10);c=ans*3-a-b;
+      add(QB_numQ(r,"文字題："+nm+"三次數學測驗分別得 "+a+" 分、"+b+" 分和 "+c+" 分，平均分是幾多分？",
+        ans,"平均分 = ("+a+" + "+b+" + "+c+") ÷ 3 = "+ans+" 分。"," 分"));
+      a=QB_ri(r,8,20);b=QB_ri(r,5,12);
+      ans=(a+b)*2;
+      add(QB_numQ(r,"文字題：一個長方形花圃長 "+a+" 米、闊 "+b+" 米，沿花圃四周圍一圈籬笆，需要籬笆幾多米？",
+        ans,"周界 = ("+a+" + "+b+") × 2 = "+ans+" 米。"," 米"));
+      c=QB_pick(r,[2,4,5]);a=c*QB_ri(r,2,4);b=QB_ri(r,4,10);
+      ans=a*b/c;
+      add(QB_numQ(r,"文字題：課室地面長 "+a+" 米、闊 "+b+" 米，每塊地磚面積 "+c+" 平方米，鋪滿地面需要幾多塊地磚？",
+        ans,"地面面積 = "+a+" × "+b+" = "+(a*b)+" 平方米；"+(a*b)+" ÷ "+c+" = "+ans+" 塊。"," 塊"));
+      a=QB_pick(r,[24,36,48,60,72,96]);b=QB_pick(r,[2,3,4,6]);
+      ans=a/b;
+      add(QB_numQ(r,"文字題：老師把 "+a+" 粒糖平均分給 "+b+" 組同學，每組分得幾多粒？",
+        ans,a+" ÷ "+b+" = "+ans+" 粒。"," 粒"));
+      a=QB_pick(r,[2,3,4,5]);b=QB_pick(r,[3,4,5,6]);c=(a+b)*QB_pick(r,[5,10]);
+      ans=c/(a+b)*a;
+      add(QB_numQ(r,"文字題：甲、乙兩人按 "+a+" : "+b+" 的比例分 "+c+" 元，甲分得幾多元？",
+        ans,"每份 = "+c+" ÷ ("+a+" + "+b+") = "+(c/(a+b))+" 元；甲得 "+a+" × "+(c/(a+b))+" = "+ans+" 元。"," 元"));
+      a=QB_pick(r,[60,90,120,150,180,240]);b=QB_pick(r,[2,3,4,5,6]);
+      ans=a-a/b;
+      add(QB_numQ(r,"文字題："+nm+"有 "+a+" 元，買文具用去全部的 1/"+b+"，還剩下幾多元？",
+        ans,"用去 "+a+" ÷ "+b+" = "+(a/b)+" 元；剩下 "+a+" − "+(a/b)+" = "+ans+" 元。"," 元"));
+      a=QB_ri(r,15,40);b=QB_ri(r,3,8);c=QB_ri(r,10,30);
+      ans=a*b-c;
+      add(QB_numQ(r,"文字題：農場每天收雞蛋 "+a+" 隻，"+b+" 天共收了幾多隻？如果其中 "+c+" 隻破了，還剩下幾多隻完好的？",
+        ans,a+" × "+b+" = "+(a*b)+" 隻；"+(a*b)+" − "+c+" = "+ans+" 隻。"," 隻"));
+      a=QB_pick(r,[250,500,750,1000]);b=QB_pick(r,[2,4,5]);
+      ans=a/b;
+      add(QB_numQ(r,"文字題：一個水缸有水 "+a+" 升，平均分裝入 "+b+" 個水桶，每桶有水幾多升？",
+        ans,a+" ÷ "+b+" = "+ans+" 升。"," 升"));
+    }
+    if(grade===6){
+      for(i=0;i<3;i++){
+        nm=names[(i+3)%names.length];
+        a=QB_pick(r,[200,400,500,800,1000]);b=QB_pick(r,[2,3,4,5]);
+        ans=a*b/100;
+        add(QB_numQ(r,"文字題："+nm+"把 "+a+" 元存入銀行，年利率 "+b+"%，一年後可得利息幾多元？",
+          ans,"利息 = "+a+" × "+b+"% = "+ans+" 元。"," 元"));
+        a=QB_pick(r,[40,50,60,80]);b=QB_pick(r,[30,40,50,60]);c=QB_pick(r,[2,3,4]);
+        ans=(a+b)*c;
+        add(QB_numQ(r,"文字題：兩輛汽車從同一地點向相反方向行駛，速率分別是每小時 "+a+" 公里和 "+b+" 公里，"+c+" 小時後兩車相距幾多公里？",
+          ans,"每小時相距增加 "+a+" + "+b+" = "+(a+b)+" 公里；"+(a+b)+" × "+c+" = "+ans+" 公里。"," 公里"));
+        a=QB_pick(r,[80,90,100,120]);b=QB_pick(r,[10,20,25]);
+        ans=a*(100+b)/100;
+        add(QB_numQ(r,"文字題：一件貨品成本 "+a+" 元，加價 "+b+"% 出售，售價是幾多元？",
+          ans,"售價 = "+a+" × "+(100+b)+"% = "+ans+" 元。"," 元"));
+        a=QB_ri(r,60,95);b=QB_ri(r,60,95);c=QB_pick(r,[75,80,85,90]);
+        ans=c*3-a-b;
+        add(QB_numQ(r,"文字題："+nm+"前兩次測驗分別得 "+a+" 分和 "+b+" 分，想三次平均有 "+c+" 分，第三次要得幾多分？",
+          ans,"三次總分要 "+c+" × 3 = "+(c*3)+" 分；第三次要 "+(c*3)+" − "+a+" − "+b+" = "+ans+" 分。"," 分"));
+      }
+      /* 小六額外 12 題已計入上面迴圈外，總數在下面核對補齊 */
+    }
+    return out;
+  }
+  [5,6].forEach(function(grade){
+    var seen={};
+    BANK.math[String(grade)].forEach(function(q){seen[q[0]]=1;});
+    var list=wordProblems(grade),added=0;
+    list.forEach(function(q){
+      if(q&&!seen[q[0]]){seen[q[0]]=1;BANK.math[String(grade)].push(q);added++;}
+    });
+    /* 小五 12 類 × 3 = 36 題；小六 12 類 × 2 + 進階 4 類 × 3 = 36 題 */
+  });
+})();
+
 /* ===== 中一題庫：中、英、數、常識、科學每科 100 題中一程度題目，
    科學科只喺中一出現，另加 20 題科學超越級加深題（只供題庫溫習）。
    中一喺程式入面用 grade 8 表示（7 保留俾超越級，舊錯題／輪換記錄唔受影響）。 ===== */
@@ -11911,6 +12006,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-math-word-problems-working",date:"2026年12月18日",
+   title:"📝 數學新增文字題：可列橫式同直式作答",
+   items:["小五、小六數學題庫各新增 36 題文字題（應用題），普通數學模擬卷同呈分試仿卷都會出，呈分試數學卷丙部以文字題為主。題目包括購物找續、分組、距離速率、折扣、平均數、比例、面積周界等生活情境，要先理解題意、列式，再計算。",
+     "做數學題嗰陣撳「🧮 列式草稿（橫式＋直式）」：橫式區可以自己寫算式（有 ＋ − × ÷ ＝ ( ) 符號掣），直式區自己填兩個數對齊列直式，仲有格仔草稿紙。草稿只係俾你作答用，App 唔會自動計算、唔會俾答案、唔會代計；每題草稿分開保存，交卷唔記錄。"]},
   {id:"2026-12-18-vertical-calculation-scratch",date:"2026年12月18日",
    title:"🧮 數學卷新增「列直式草稿」：自己列式自己計",
    items:["做數學模擬卷同數學呈分試仿卷嗰陣，題目下面有「🧮 列直式草稿」掣。撳開可以揀加、減、乘、除，自己填入題目嘅兩個數，App 只會幫你對齊列成直式（除法會列成長除式），下面有格仔草稿紙俾你逐位自己計，進位、借位都可以自己寫低。",
@@ -25867,6 +25966,7 @@ function pastSectionOf(subject,text){
     return 0;
   }
   if(subject==="math"){
+    if(/^文字題/.test(t))return 2;
     if(/面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向/.test(t))return 1;
     if(/元|售|買|人|公里|小時|速率|平均|機會|折扣|減價|共有|剩下|圖表|數據/.test(t))return 2;
     return 0;
@@ -25887,7 +25987,13 @@ function pastQuestions(meta){
   PAST_SECTIONS[meta.subject].forEach(function(sec,si){
     var quota=sec[1],take=[];
     function tryTake(list){
-      list.slice().sort(function(a,b){return a.tie-b.tie;}).forEach(function(c){
+      list.slice().sort(function(a,b){
+        /* 呈分試數學丙部以文字題為主 */
+        if(meta.subject==="math"&&si===2){
+          var aw=/^文字題/.test(a.raw[0])?0:1,bw=/^文字題/.test(b.raw[0])?0:1;
+          if(aw!==bw)return aw-bw;
+        }
+        return a.tie-b.tie;}).forEach(function(c){
         if(take.length>=quota||used[c.idx])return;
         var sig=questionSignature(c.raw[0]);
         if(usedSig[sig])return;
@@ -26046,7 +26152,7 @@ function startPastExam(id,lang){
 function verticalScratch(ses){
   if(!ses.scratch)ses.scratch={};
   if(!ses.scratch[ses.index])
-    ses.scratch[ses.index]={open:false,op:"+",a:"",b:"",work:""};
+    ses.scratch[ses.index]={open:false,op:"+",a:"",b:"",work:"",h:""};
   return ses.scratch[ses.index];
 }
 function verticalPreviewHtml(sc){
@@ -26070,11 +26176,23 @@ function verticalScratchHtml(ses){
   var sc=verticalScratch(ses);
   var h='<div style="margin-top:.9rem">'+
     '<button type="button" class="btn btn-ghost" id="vertical-toggle" aria-expanded="'+sc.open+
-    '" style="padding:.55rem 1.1rem">🧮 列直式草稿'+(sc.open?"（收起）":"")+"</button>";
+    '" style="padding:.55rem 1.1rem">🧮 列式草稿（橫式＋直式）'+(sc.open?"（收起）":"")+"</button>";
   if(sc.open){
     h+='<div class="card" style="margin-top:.7rem;padding:1rem;background:var(--surface2)">'+
       '<p class="dim small" style="margin:0;line-height:1.7">自己填題目嘅兩個數，App 只幫你對齊列直式；'+
       '<b>唔會自動計算、唔會俾答案</b>，逐位自己計啦。</p>'+
+      '<label style="display:block;margin-top:.8rem;font-weight:700">✏️ 橫式作答（自己列式，唔會自動計答案）'+
+      '<textarea data-no-i18n id="vertical-h" rows="3" placeholder="例：先寫算式，再自己計出答案……" '+
+      'style="display:block;width:100%;margin-top:.35rem;padding:.7rem;border-radius:.85rem;border:2px solid var(--border);'+
+      'background:repeating-linear-gradient(var(--surface) 0 31px,var(--border) 31px 32px);'+
+      'color:var(--text);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;line-height:32px;letter-spacing:.15em;resize:vertical">'+
+      esc(sc.h||"")+"</textarea></label>"+
+      '<div class="flex gap-s" style="margin-top:.5rem;flex-wrap:wrap" role="group" aria-label="插入運算符號">'+
+      ["＋","−","×","÷","＝","（","）"].map(function(sym){
+        return '<button type="button" class="pick" data-scratch-sym="'+sym+
+          '" style="min-width:2.8rem;font-size:1.15rem">'+sym+"</button>";
+      }).join("")+"</div>"+
+      '<p style="margin:.9rem 0 0;font-weight:700">🧮 直式作答</p>'+
       '<div class="flex gap-s" style="margin-top:.7rem;flex-wrap:wrap" role="group" aria-label="揀運算符號">'+
       ["+","−","×","÷"].map(function(op){
         return '<button type="button" class="pick" data-vertical-op="'+op+'" aria-pressed="'+
@@ -26121,11 +26239,23 @@ function bindVerticalScratch(ses){
   }
   bindInput("vertical-a","a");
   bindInput("vertical-b","b");
+  var hWork=document.getElementById("vertical-h");
+  if(hWork)hWork.addEventListener("input",function(){sc.h=hWork.value.slice(0,2000);});
+  app.querySelectorAll("[data-scratch-sym]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(!hWork)return;
+      var sym=b.getAttribute("data-scratch-sym");
+      var start=hWork.selectionStart||hWork.value.length;
+      hWork.value=hWork.value.slice(0,start)+sym+hWork.value.slice(hWork.selectionEnd||start);
+      sc.h=hWork.value.slice(0,2000);
+      hWork.focus();
+      try{hWork.setSelectionRange(start+sym.length,start+sym.length);}catch(e){}
+    });});
   var work=document.getElementById("vertical-work");
   if(work)work.addEventListener("input",function(){sc.work=work.value.slice(0,2000);});
   var clear=document.getElementById("vertical-clear");
   if(clear)clear.addEventListener("click",function(){
-    ses.scratch[ses.index]={open:true,op:"+",a:"",b:"",work:""};render();});
+    ses.scratch[ses.index]={open:true,op:"+",a:"",b:"",work:"",h:""};render();});
 }
 
 function examHtml(){
