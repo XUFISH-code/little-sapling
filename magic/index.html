@@ -855,6 +855,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a41-remove-tester-account", "date": "2026-12-18", "title": "🧪 取消測試員帳號：請用自己帳戶登入", "body": "測試員帳號同「🧪 測試者入口」已取消，魔法島同小樹苗都唔再有免密碼測試模式。請用自己嘅合併帳戶（角色名＋密碼）登入，兩邊進度照常保留同自動同步，唔受影響。", "bodyEn": "The tester account and tester entry have been removed from both Magic Island and Sapling. Please log in with your own unified account (character name and password); your progress in both apps is kept and syncs as usual.", "titleEn": "🧪 Tester account removed: log in with your own account"},
 {id:"a40-shared-wallet-stardust",date:"2026-12-18",title:"🪙✨ 金幣共用錢包＋500 金幣買 1 粒星塵",body:"魔法島同小樹苗嘅金幣而家共用同一個錢包：喺邊邊賺金幣、喺邊邊使金幣，都係同一個餘額。第一次開小樹苗登入合併帳戶，兩邊原有金幣會自動合埋一齊，唔會唔見。\n仲可以用金幣買星塵：500 金幣 = 1 粒星塵。撳 ☁️ 雲端掣，或者去星空頁，揀數量再確認就會即刻入星塵（買返嚟嘅星塵唔計每日賺星塵上限）。兩邊記得用同一個合併帳戶登入。",bodyEn:"Magic Island and Sapling now share one coin wallet: coins earned or spent in either app use the same balance. Open Sapling once while logged in to merge both balances. You can also buy stardust: 500 coins = 1 stardust, via the cloud button or the Sky page. Bought stardust does not count towards the daily earning cap."},
 {"id":"a39-remember-login-highlight","date":"2026-12-18","title":"⭐【高亮】記住帳戶：曾經登入過，一撳登入就直接入","body":"登入主頁會記住帳戶（只記登入狀態，唔存明文密碼）：登出或者重開之後，撳「⭐ 一撳登入」就直接入，唔使再入密碼。重新整理、跳去小樹苗都唔使重新登入。唔想記住：取消勾選「記住帳戶」，或者撳「取消記住呢個帳戶」／雲端面板「取消記住帳戶」。","bodyEn":"Remember account: after logging in once, tap one-tap login to enter directly without typing your password. Refreshing or switching apps keeps you logged in. You can cancel remembering anytime.","titleEn":"⭐ Highlight: remember account, one-tap login"},
 {"id":"a38-login-gate-highlight","date":"2026-12-18","title":"⭐⭐【高亮】登入主頁：一入網先登入合併帳戶，登入後先可以使用","body":"未登入會先顯示登入／註冊主頁，唔可以用 App 功能；用合併帳戶角色名＋密碼登入後，先入到魔法島。未有帳戶喺登入主頁直接註冊；有舊 MAKER1. 備份碼／QR 就撳金色「上傳舊備份碼」按教學上雲端。登入一次，小樹苗同一帳戶都入到。","bodyEn":"You must log in first: the login/register home page appears before the app can be used. One unified account works for Magic Island and Little Sapling. New users register on the login page; existing users can upload an old MAKER1. code or QR from the gold highlighted button.","titleEn":"⭐⭐ Highlight: login home page first"},
@@ -1553,7 +1554,7 @@ function normalizeAccount(a,fallbackName){
  return a}
 Object.values(S.accounts||{}).forEach(a=>{try{normalizeAccount(a)}catch(e){console.error("normalizeAccount",e)}});
 if(S.tester){try{normalizeAccount(S.tester,"測試員")}catch(e){console.error("normalizeTester",e)}S.tester.tester=true;S.tester.name="測試員"}
-if(S.current===TESTER_KEY&&!S.tester)S.current=null;
+if(S.current===TESTER_KEY)S.current=null;/*測試員帳號已取消*/
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("裝置空間不足，作品可能未儲存到，請刪除舊作品。")}}
 /* ============ ⏰ 使用時數：每日免費15分鐘，完成小樹苗一卷加15分鐘 ============
    規則：每角色每日（本地日期）免費 900 秒，跨日重置唔累積；
@@ -2619,8 +2620,7 @@ function pageFallback(page,err){console.error("page render failed:",page,err);
   <p class="bold" style="line-height:1.8">${a?"唔使擔心，你嘅進度仲喺度。撳下面返主頁，或者重新整理再試。":"創建你嘅創客角色，開始繪畫、編程同科學小實驗，點亮魔幻星空啦！"}</p>
   <div class="row" style="justify-content:center;margin-top:14px">
    ${a?`<button class="btn coral" data-go="home">🏝️ 返主頁</button>`
-      :`<button class="btn coral" onclick="showCreate()">✨ 創建我嘅角色，開始冒險</button>
-        <button class="btn grape" data-tester-enter>🧪 測試者入口（免密碼）</button>`}
+      :`<button class="btn coral" onclick="showCreate()">✨ 創建我嘅角色，開始冒險</button>`}
    <button class="btn ghost" onclick="location.reload()">🔄 重新整理</button>
   </div></section>`;
  try{renderHeader()}catch(e){}}
@@ -2703,8 +2703,7 @@ function pageHome(){const a=me();
      <span class="chip">✨ ${L("星塵","Stardust")} ${safeNum(a.nutrients)}</span>
      <span class="small bold" style="color:#ffe9a8;align-self:center">${L("經驗","XP")} ${lv.cur} / ${lv.need}</span></div>
    <div style="max-width:420px;margin-top:7px;position:relative;z-index:2"><div class="bar" style="height:10px"><i style="width:${lv.pct}%"></i></div></div>`
-  :`<div class="hero-stats"><button class="btn coral" onclick="showCreate()">✨ 創建我嘅角色，開始冒險</button>
-<button class="btn grape" data-tester-enter>🧪 測試者入口（免密碼）</button></div>`}
+  :`<div class="hero-stats"><button class="btn coral" onclick="showCreate()">✨ 創建我嘅角色，開始冒險</button></div>`}
 </section>
 ${a?xmasBannerHTML(a):""}
 ${a?testerEntryHTML():""}
@@ -2731,7 +2730,7 @@ ${saplingLinkHTML()}
   <button class="btn ghost" data-go="tutorial">📖 新手教學</button></div>`
  :`<section class="card"><h2>點樣玩？</h2><p class="bold">1️⃣ 創建角色同設定密碼　2️⃣ 揀繪畫、編程或者科學　3️⃣ 完成任務儲星星，點亮魔幻星空！</p>
 <p class="muted">無需登入任何帳戶，進度只保存在你自己部裝置。記得生成備份碼自己保存，換裝置都恢復到；密碼唔好傳俾任何人，備份碼只可自己保存或傳俾管理員記錄。</p>
-<div class="row" style="margin-top:10px"><button class="btn grape tester-entry-btn" data-tester-enter>🧪 測試者入口（免密碼，一按進入）</button>
+<div class="row" style="margin-top:10px">
 <span class="small muted bold">測試人員專用：免密碼以「測試員」進入，可免費解鎖全部功能測試，不作排名，不影響其他用戶。</span></div></section>`}`;
  if(!a)setTimeout(()=>{if(!me()&&!$("#modalBack").classList.contains("on"))showCreate()},350);
  else if(!isTester()){const fresh=ANNOUNCEMENTS.find(x=>!S.annShown[x.id]);
@@ -2793,10 +2792,7 @@ function showCreate(){
  const existing=Object.values(S.accounts);
  openModal(`<div style="text-align:center"><div style="font-size:3rem">🏝️</div><h2>創建你嘅創客角色</h2>
  <p class="muted bold">設定名稱、年級同本機保護密碼；密碼同進度只保存在呢部裝置，不會傳送到任何地方。</p></div>
-<div style="background:#f3efff;border:2px solid var(--grape);border-radius:16px;padding:13px;margin-top:12px;text-align:center">
-<button class="btn grape tester-entry-btn" data-tester-enter>🧪 測試者入口（免密碼，一按進入）</button>
-<p class="small bold" style="margin:8px 0 0">測試人員一按即以「測試員」進入，唔使創角、唔使密碼；可免費解鎖全部功能測試，不作排名，唔影響真實角色同其他用戶。</p></div>
- <label class="fl">角色名稱</label><input type="text" id="crName" maxlength="12" placeholder="例如：小星星">
+<label class="fl">角色名稱</label><input type="text" id="crName" maxlength="12" placeholder="例如：小星星">
  <label class="fl">年級（創角後鎖定）</label>
  <div class="seg" id="crGrade">${GRADES.map((g,i)=>`<button data-g="${i+1}" class="${i===2?"on":""}">${g}</button>`).join("")}</div>
  <label class="fl">角色</label>
@@ -2813,7 +2809,7 @@ function showCreate(){
  $("#crGo").onclick=()=>{const name=$("#crName").value.trim(),pw=$("#crPw").value,pw2=$("#crPw2").value;
   const err=m=>{$("#crErr").textContent=m};
    if(!name)return err("請輸入角色名稱。");
-if(normName(name)===normName("測試員"))return err("「測試員」係測試帳戶，唔使創角，撳下面「🧪 測試者入口」免密碼進入啦。");
+if(normName(name)===normName("測試員"))return err("「測試員」係已取消嘅測試帳戶名，請改用其他角色名。");
 if(S.accounts[normName(name)])return err("呢個名稱已經有人用，請改另一個名。");
   if(pw.length<4)return err("密碼最少 4 個字。");
   if(pw!==pw2)return err("兩次密碼唔一樣，請再檢查。");
@@ -2847,7 +2843,7 @@ function pageAccount(){if(!requireMe())return;const a=me();
   <h3 style="margin-top:20px">切換角色（真實角色要入對方密碼）</h3>
 ${isTester()?`<p class="bold">🧪 你而家係測試員。切換去真實角色仍然要入該角色密碼，測試模式唔可以繞過任何角色密碼。</p>
 <button class="rankrow" style="border-color:var(--sun);background:#fff9e0"><span class="avatar">🧪</span><span style="flex:1"><b>測試員</b> <span class="tag warn">測試模式・目前角色</span><br><span class="small muted">免密碼・不作排名・進度同真實角色分開保存</span></span><span class="btn sm coral" data-tester-exit>退出測試</span></button>`
-:`<button class="rankrow tester-entry-row" style="border-color:var(--grape);background:#f3efff" data-tester-enter><span class="avatar">🧪</span><span style="flex:1 1 170px;min-width:0"><b>🧪 測試者入口</b><br><span class="small muted">測試人員專用：免密碼以「測試員」進入，可解鎖全部功能測試，不作排名</span></span><span>免密碼進入 →</span></button>`}
+:""}
 ${Object.values(S.accounts).map(x=>`<button class="rankrow" onclick="switchAccount('${esc(normName(x.name))}')">${avatarHTML(x)}<span style="flex:1"><b>${esc(x.name)}</b><br><span class="small muted">${GRADES[x.grade-1]}・Lv.${levelOf(x)}${normName(x.name)===S.current?"・目前角色":""}</span></span>🔐</button>`).join("")}
 ${isTester()?`<div class="row" style="margin-top:16px"><button class="btn coral" data-tester-exit>🚪 退出測試模式，返回角色選擇</button>
 <button class="btn ghost" onclick="resetTester()">♻️ 重置測試進度</button></div>
@@ -2955,7 +2951,7 @@ function openAnn(id){const x=ANNOUNCEMENTS.find(v=>v.id===id);S.annRead[id]=true
 function pageTutorial(){
  $("#app").innerHTML=`<section class="card"><h2>📖 新手教學</h2>
  ${[["✨ 創角同密碼","第一次玩要創建角色：改名、揀年級同男/女角色，再設定自訂密碼（要入兩次確認）。密碼只保存在你部裝置，記喺心入面，唔好話俾任何人知，亦唔好傳俾任何人。年級創角後會鎖定，年級創角後鎖定。進度會自動保存在你部裝置，重新整理都唔會唔見。"],
-  [L("🧪 測試者入口","🧪 Tester entry"),L("測試人員喺歡迎頁／創角彈窗頂部、已登入後嘅主頁、「更多」或者帳戶切換角色撳「🧪 測試者入口」大按鈕，一按即以「測試員」進入，唔使創角、唔使密碼。測試模式全程有「🧪 測試模式」標示，頂部隨時可以退出，退出後返回角色選擇；切換真實角色仍然要入該角色密碼。測試員可以喺測試員面板一鍵／逐項免費解鎖頭像、名片背景、貼紙、稱號、徽章（包括隱藏成就）同 12 星座，自由升降星座階段、查看未揭示星座、改年級、切換男／女角色、補滿星塵金幣同重置測試進度，進入全部編程關卡、科學實驗、繪畫挑戰同技巧課程。測試員唔入任何排名，成績、星塵、徽章同作品唔影響其他用戶，進度同真實角色完全分開；測試碼以 MAKERT1. 開頭，唔可以合併入排名，亦唔可以分享備份碼、入本機記錄簿或者審核畫作。測試員唔係管理員，無管理員權限。","Testers tap the big 🧪 Tester entry button on the welcome screen / top of the character-creation popup, on Home after logging in, in More, or in the account switcher to enter as the Tester instantly — no character creation, no password. Test mode is labelled throughout; exit any time from the top bar to return to character selection, and switching to a real character still needs that character's password. In the tester panel you can unlock avatars, card backgrounds, stickers, titles, badges (including hidden ones) and all 12 constellations for free, jump constellation stages, view unrevealed constellations, change grade, switch boy/girl, refill stardust/coins, reset tester progress, and enter every coding level, science experiment, drawing challenge and art lesson. The tester is never ranked; scores, stardust, badges and works do not affect other users, and tester progress is stored separately from real characters. Test codes start with MAKERT1. and cannot be merged into rankings; the tester cannot share backup codes as a real user, open the local record book or review artwork. The tester is not the admin and has no admin rights.")],
+  [L("🧪 測試員帳號已取消","🧪 Tester account removed"),L("測試員帳號同測試者入口已取消，唔再有免密碼測試模式。請用自己嘅合併帳戶（角色名＋密碼）登入，進度照常保留同自動同步。","The tester account and entry have been removed. Log in with your own unified account; progress is kept and syncs as usual.")],
   ["🪪 名片角色點改樣貌？","去「更多 → 我的名片」就可以改晒成個造型：男女、面形、膚色、髮型、髮色、眼形、眉形、嘴形、腮紅雀斑、表情、魔法星空穿著（星空斗篷、魔法袍、星雲連身裙等）同配件（月亮魔法帽、星塵髮夾、月亮耳環等），每一項撳完即刻預覽，仲有一鍵隨機同回復預設。轉男女會保留自訂髮型同穿著。新樣貌會同步去主頁、頁首、排名同朋友名片頭像，備份碼會包埋樣貌；已完成星座會化成細徽記圍繞角色，未完成嘅完全隱藏。"],
   ["💾 備份碼係咩？","去「備份／QR」撳一鍵備份，就會生成一串 MAKER1. 開頭嘅備份碼。複製保存好，或者自己保存備份碼。換新裝置時貼上自己保存嘅備份碼再入本機密碼，就可以恢復全部進度。密碼唔好傳俾任何人；備份碼只可以自己保存，或者用綠色「一按傳俾管理員記錄」傳俾管理員登記，唔好傳俾陌生人。"],
  ["📷 QR 點交換？","備份頁會生成 QR 圖片，圖片下面有你個名、年級同保存時間。朋友想更新排名，可以影低你嘅 QR 相片，再喺佢部裝置上載相片（唔好用原生相機掃描後點連結，嗰樣唔會更新排名）。支援拖放相片同 Ctrl+V 貼上。"],
@@ -5897,7 +5893,7 @@ function saplingLinkHTML(){
 <a class="btn sapling-link-btn" href="${SAPLING_URL}" rel="noopener noreferrer">🌱 ${L("去小樹苗學堂大冒險","Go to Sapling School Adventure")} ↗</a></div></div>`}
 /* 共用測試者入口橫額：主頁（已登入普通角色／測試員）同「更多」都用同一大按鈕，
    一按免密碼進入；已喺測試模式就顯示退出／面板，唔會搵唔到入口 */
-function testerEntryHTML(){
+function testerEntryHTML(){return "";/*測試員帳號已取消*/
  if(isTester())return `<div class="tester-banner"><div class="row"><b style="font-size:1.08rem">🧪 ${L("測試模式","Test mode")}</b>
 <span class="tag warn">${L("測試員・不作排名・無管理員權限","Tester · not ranked · no admin rights")}</span><div class="spacer"></div>
 <button class="btn sm ghost" data-go="account">🧪 ${L("測試員面板","Tester panel")}</button>
@@ -5905,7 +5901,7 @@ function testerEntryHTML(){
  return `<div class="tester-banner"><div class="row"><b style="font-size:1.08rem">🧪 ${L("測試者入口","Tester entry")}</b>
 <span class="small bold">${L("測試人員專用：免密碼以「測試員」進入，可免費解鎖全部功能測試，不作排名，唔影響真實角色同其他用戶。","For testers: enter as the Tester with no password, unlock everything for testing, never ranked, and real characters are unaffected.")}</span>
 <button class="btn grape tester-entry-btn" data-tester-enter>🧪 ${L("測試者入口（免密碼，一按進入測試模式）","Tester entry (no password — tap to enter test mode)")}</button></div></div>`}
-function enterTester(){
+function enterTester(){/*測試員帳號已取消*/try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}return;
 if(isTester()){closeModal();go("home");toast("🧪 已經喺測試模式");return}
 /* 記低入測試前嘅語言／通告已讀狀態，退出時還原，唔影響真實角色 */
 if(!S.preTester)S.preTester={lang:S.lang,annRead:{...S.annRead},annShown:{...S.annShown}};
@@ -8802,6 +8798,15 @@ pageCode=function(){
   } catch (e) {}
 })();
 
+</script>
+<script>
+/* 🧪 測試員帳號已取消（2026-12-18）：隱藏入口、攔截進入 */
+(function(){try{
+  var st=document.createElement("style");st.textContent="[data-tester-enter]{display:none!important}";document.head.appendChild(st);
+  document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-tester-enter]")){e.preventDefault();e.stopPropagation();}},true);
+  if(typeof enterTesterMode==="function")enterTesterMode=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
+  if(typeof enterTester==="function")enterTester=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
+}catch(e){}})();
 </script>
 </body>
 </html>

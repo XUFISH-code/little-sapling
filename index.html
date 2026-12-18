@@ -7129,7 +7129,7 @@ function testerLoadState(){
     return st;
   }catch(e){return null;}
 }
-function testerEntryHtml(){
+function testerEntryHtml(){return "";/*測試員帳號已取消*/
   return '<section class="card" style="padding:1.25rem;border:2px dashed #8B5CF6" aria-label="測試者入口">'+
     '<h2 style="margin:0 0 .5rem">🧪 測試者入口</h2>'+
     '<p class="dim small" style="margin:0 0 .9rem;line-height:1.8">一按以「<b>測試員</b>」進入，<b>不設密碼、不作排名</b>，進度同真實角色分開。詳見教學頁。</p>'+
@@ -7192,7 +7192,7 @@ function testerResetUiFields(){
   resetMusicDraft();
   if(typeof preparedSaveShare!=="undefined")preparedSaveShare=null;
 }
-function enterTesterMode(opts){
+function enterTesterMode(opts){/*測試員帳號已取消*/if(!(opts&&opts.silent)){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}}return;
   if(testerMode)return;
   opts=opts||{};
   testerRealStash={S:S,savePassword:ui.savePassword,
@@ -12102,6 +12102,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-remove-tester-account",date:"2026年12月18日",
+   title:"🧪 取消測試員帳號：請用自己帳戶登入",
+   items:["測試員帳號同「🧪 測試者入口」已取消，小樹苗同魔法島都唔再有免密碼測試模式。",
+     "請用自己嘅合併帳戶（角色名＋密碼）登入，兩邊進度照常保留同自動同步，唔受影響。"]},
   {id:"2026-12-18-shared-wallet-stardust",date:"2026年12月18日",
    title:"🪙✨ 金幣共用錢包＋500 金幣買 1 粒星塵",
    items:["小樹苗同魔法島嘅金幣而家共用同一個錢包：喺邊邊賺金幣、喺邊邊使金幣，都係同一個餘額。第一次開小樹苗登入合併帳戶，兩邊原有金幣會自動合埋一齊，唔會唔見。",
@@ -25381,7 +25385,7 @@ function bindUserForm(prefix,initial,onDone){
     }else if(testerMode&&userNameKey(name)!==userNameKey(TESTER_NAME)){
       message="🧪 測試員名字固定係「測試員」，唔可以改做其他名；頭像、顏色同年級就可以自由改嚟測試。";
     }else if(!testerMode&&userNameKey(name)===userNameKey(TESTER_NAME)){
-      message="「測試員」係測試者帳戶專用名，唔可以申請做真實角色。測試人員請用歡迎頁／切換角色入面嘅「🧪 測試者入口」進入，唔使密碼。";
+      message="「測試員」係已取消嘅測試帳戶名，唔可以申請做真實角色。請改用其他角色名，用自己帳戶登入。";
     }else if(findNameConflict(name,excludeId)){
       message="「"+name+"」已經有人用咗，名字唔可以重複。"+
         "可以改用「"+uniqueUserName(name,S.users,excludeId)+"」，或者揀另一個唔同嘅名。";
@@ -31233,7 +31237,7 @@ function guideHtml(u){
   var stickers=SHOP_STICKERS.length;
   var freeStickers=CARD_STICKERS.filter(function(s){return s.source==="free";}).length;
   var avatarItems=STAGE_AVATARS;
-  var jump=[["guide-start","🚀 快速開始"],["guide-tester","🧪 測試者"],["guide-notice","📣 更新通告"],["guide-exam","✏️ 點考試"],["guide-level","⚔️ 等級難度"],
+  var jump=[["guide-start","🚀 快速開始"],["guide-tester","🧪 測試員"],["guide-notice","📣 更新通告"],["guide-exam","✏️ 點考試"],["guide-level","⚔️ 等級難度"],
     ["guide-bank","📚 題庫溫習"],["guide-rewards","✨ 獎勵"],["guide-xmas","🎄 聖誕限定"],["guide-card","🪪 個人名片"],["guide-tree","🌱 小樹苗"],["guide-music","🎵 編曲"],["guide-essay","✍️ 小作文"],["guide-p6","🎓 升中專區"],["guide-rank","🏆 排名"],["guide-save","🔑 存檔教學"],
     ["guide-users","👥 多位用戶"],["guide-faq","❓ 常見問題"]];
   var h='<div class="stack">';
@@ -31258,12 +31262,8 @@ function guideHtml(u){
     '<p class="guide-note small" style="margin:1rem 0 0">🧭 <b>底部點揀頁？</b>底部一排只有 6 個選擇（預設考試、學習、排名、獎勵、通告、更多），其餘頁面撳「更多」用大格面板揀，唔使逼埋一排咁難撳。底部同「更多」都可以自己排：<b>長按底部按鈕滿 3 秒</b>（會有紅色進度條）拖動排序；<b>長按「更多」入面任何一格滿 3 秒</b>，就可以拖出到底部想要嘅位置放手，嗰格原本嘅按鈕會換入「更多」（「更多」本身會留喺底部）；短按照常跳頁，唔會誤觸。長按期間慢慢拖郁都唔會取消，等紅色進度條行滿就進入拖動。每位用戶嘅頁面選擇各自自定、互不影響：次序按每位用戶分開記喺呢部裝置，切換角色就用返嗰位用戶自己嗰排。想排返原本次序就撳「更多」入面嘅「還原預設底部同「更多」排序」（只還原自己嗰份）。</p>'+
     '<p class="guide-note small" style="margin:1rem 0 0">🔑 <b>之前玩過？</b>用返同一部裝置、同一瀏覽器打開，會自動接續進度，唔使重新建立用戶。換咗裝置或者清除咗瀏覽器資料，就喺歡迎頁下面、或者「存檔」頁嘅「載入存檔碼接續進度」，貼返你保管嘅自己存檔碼，再輸入你嘅自定密碼，就可以接續成績、金幣、徽章、小樹苗同個人名片。</p>')+
 
-  sec("guide-tester","🧪 測試者入口：測試員無密碼、不作排名",
-    steps([
-      "<b>點進入</b>：歡迎頁、揀角色頁或者切換角色彈窗撳「🧪 測試者入口」，一按即以「測試員」進入，不設密碼、唔使創角。頁面全程顯示「🧪 測試模式」，撳「退出測試模式」隨時返回角色選擇；切換回真實角色仍然要輸入該角色密碼。",
-      "<b>不作排名、不影響 App</b>：測試員唔入成績、科目、編曲、小作文排名、頒獎台同最近記錄，進度同真實角色完全分開保存，唔會覆蓋真實進度、存檔碼記錄簿或者排名資料。測試員只可以生成標明 HKTEST. 嘅測試碼（合併／載入會被拒絕），唔可以用 WhatsApp 傳管理員備份，亦冇衰魚管理員後台權限。",
-      "<b>可以解鎖嚟測試</b>：測試員面板可以一鍵／逐項免費解鎖頭像、貼紙、稱號、徽章（包括隱藏成就）同聖誕限定獎勵，自由升降小樹苗階段同森林完成樹、自由改年級、入全部年級／科目試卷（包括中一、科學、英文卷），仲可以一鍵補滿金幣／養分、切換男／女角色測稱號特效同一鍵重置測試進度。解鎖只影響測試員自己。"
-    ])) +
+  sec("guide-tester","🧪 測試員帳號已取消",
+    steps(["測試員帳號同測試者入口已取消，唔再有免密碼測試模式。請用自己嘅合併帳戶（角色名＋密碼）登入，進度照常保留同自動同步。"])) +
 
   sec("guide-notice","📣 更新通告：有新版會彈出提醒",
     steps([
@@ -34583,7 +34583,7 @@ function renderModal(u){
       ?'<button type="button" class="btn btn-block" data-tester-exit style="margin-top:.8rem;background:#8B5CF6;color:#fff;padding:.85rem">退出測試模式（返回角色選擇）</button>'+
        '<p class="dim tiny" style="line-height:1.7;margin:.8rem 0 0">🧪 測試模式：不設密碼、不作排名。切換回真實角色要入該角色密碼。</p>'
       :'<button type="button" id="add-user-btn" style="margin-top:.8rem;width:100%;border:2px dashed var(--border);border-radius:999px;padding:.85rem;font-weight:700;color:var(--dim)">＋ 新增用戶（家人或朋友）</button>'+
-       '<button type="button" class="btn btn-block" data-tester-enter style="margin-top:.8rem;background:#8B5CF6;color:#fff;padding:.85rem">🧪 測試者入口（測試員・無密碼・不作排名）</button>'+
+       
        '<p class="dim tiny" style="line-height:1.7;margin:.8rem 0 0">切換角色要<b>輸入該角色密碼</b>（同存檔碼同一個）。<b>名字唔可以重複</b>。新增／切換後記得一鍵存檔。</p>');
   }else if(ui.modal==="create"){
     body=userFormHtml("create",null,"建立用戶",true);
@@ -36736,6 +36736,15 @@ armStoragePersistence();
   } catch (e) {}
 })();
 
+</script>
+<script>
+/* 🧪 測試員帳號已取消（2026-12-18）：隱藏入口、攔截進入 */
+(function(){try{
+  var st=document.createElement("style");st.textContent="[data-tester-enter]{display:none!important}";document.head.appendChild(st);
+  document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("[data-tester-enter]")){e.preventDefault();e.stopPropagation();}},true);
+  if(typeof enterTesterMode==="function")enterTesterMode=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
+  if(typeof enterTester==="function")enterTester=function(){try{toast("🧪 測試員帳號已取消，請用自己帳戶登入。")}catch(e){}};
+}catch(e){}})();
 </script>
 </body>
 </html>
