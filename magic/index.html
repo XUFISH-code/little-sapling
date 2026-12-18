@@ -855,6 +855,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id":"a39-remember-login-highlight","date":"2026-12-18","title":"⭐【高亮】記住帳戶：曾經登入過，一撳登入就直接入","body":"登入主頁會記住帳戶（只記登入狀態，唔存明文密碼）：登出或者重開之後，撳「⭐ 一撳登入」就直接入，唔使再入密碼。重新整理、跳去小樹苗都唔使重新登入。唔想記住：取消勾選「記住帳戶」，或者撳「取消記住呢個帳戶」／雲端面板「取消記住帳戶」。","bodyEn":"Remember account: after logging in once, tap one-tap login to enter directly without typing your password. Refreshing or switching apps keeps you logged in. You can cancel remembering anytime.","titleEn":"⭐ Highlight: remember account, one-tap login"},
 {"id":"a38-login-gate-highlight","date":"2026-12-18","title":"⭐⭐【高亮】登入主頁：一入網先登入合併帳戶，登入後先可以使用","body":"未登入會先顯示登入／註冊主頁，唔可以用 App 功能；用合併帳戶角色名＋密碼登入後，先入到魔法島。未有帳戶喺登入主頁直接註冊；有舊 MAKER1. 備份碼／QR 就撳金色「上傳舊備份碼」按教學上雲端。登入一次，小樹苗同一帳戶都入到。","bodyEn":"You must log in first: the login/register home page appears before the app can be used. One unified account works for Magic Island and Little Sapling. New users register on the login page; existing users can upload an old MAKER1. code or QR from the gold highlighted button.","titleEn":"⭐⭐ Highlight: login home page first"},
 {"id":"a37-unified-account-highlight","date":"2026-12-18","title":"⭐⭐【高亮】合併帳戶＋上傳舊備份碼教學：一個密碼登入魔法島同小樹苗","body":"⭐ 合併帳戶：同一個角色名＋密碼，而家登入魔法島同小樹苗都得，兩邊進度分開存、唔會刪、唔會混亂。喺一邊登入，另一邊開頁會自動接續同一登入。\n⭐ 上傳舊備份碼教學：第 1 步撳 ☁️，喺金色高亮區貼上舊 MAKER1. 備份碼或者上載 QR 圖；第 2 步輸入角色密碼撳「預覽」，核對角色名、年級、保存時間；第 3 步撳「確認載入並同步雲端」。新碼覆蓋舊碼，舊碼唔會令進度倒退。小樹苗舊 HK3. 存檔碼同樣喺小樹苗 ☁️ 金色高亮區上傳。之後日常自動同步，唔使再傳備份碼。","bodyEn":"⭐ Unified account: one character name and password now logs into both Magic Island and Little Sapling. Progress stays separate and nothing is deleted.\n⭐ Upload old backup code: tap ☁️, paste your old MAKER1. code or upload its QR image in the gold highlighted box, enter your password, preview name/grade/saved time, then confirm to load and sync to cloud. Newer codes overwrite older ones; old codes never roll progress back.","titleEn":"⭐⭐ Highlight: unified account + upload old backup code tutorial"},
 {"id":"a35","date":"2026-12-17","title":"📱🔴 虛擬實驗大擴充：每級 30 個合共 180 個＋危險實驗紅光警告","body":"虛擬實驗再大幅擴充：小一至小六每級 30 個，合共 180 個！舊有 12 個保留原有模擬同完成記錄，其餘 168 個係全新場景，按年級難度遞增——小一感官、動物、物料、天氣；小二植物、聲音、磁力、生命週期；小三反射、食物鏈、岩石、消化呼吸；小四水循環、月相、斜面滑輪、生態；小五密度、能量、酸鹼、溫室效應、太陽系；小六串聯並聯、重力落體、日月地、日食月食、化學變化、演化遺傳、碳足跡。互動方式有成 11 種：滑桿調變數、揀材料／條件、條件開關、排序、拖拉、計時觀察、平衡加砝碼、比例調配、分類、電路開關，連埋舊有專屬模擬，唔係換名重覆。每個實驗都要先預測、再操作睇即時結果、寫觀察記錄、睇原理小結，先完成攞 ✨4 星塵；每日星塵上限 40 不變，玩得多都唔會刷爆。列表可以按年級、主題篩選同搜尋，顯示本級今日進度 X/30 同全部 X/180。🔴 安全方面：凡涉及火／熱、電、化學反應、尖銳彈射、高處重物嘅真實驗同虛擬實驗，列表卡會有紅色高亮邊框加紅光暈同「⚠️ 危險」標籤，詳情頁頂部有紅色閃爍警告框：「危險實驗：現實中切勿私自模仿！必須有成人陪同，只可喺 App 入面做虛擬版／跟足安全步驟」；虛擬版仲會標明「呢個只可喺 App 玩，現實唔好自己試」。安全實驗維持普通樣式，唔會全部標紅。","bodyEn":"Virtual experiments expand again: 30 per grade from Primary 1 to 6, 180 in total! The original 12 keep their simulations and completion records, and the other 168 are brand-new scenarios rising in difficulty by grade — senses, animals, materials and weather in P1; plants, sound, magnets and life cycles in P2; reflection, food chains, rocks, digestion and breathing in P3; the water cycle, moon phases, ramps, pulleys and ecosystems in P4; density, energy, acids and alkalis, the greenhouse effect and the solar system in P5; series and parallel circuits, gravity, Sun-Earth-Moon, eclipses, chemical changes, evolution, inheritance and carbon footprint in P6. There are 11 interaction types: sliders, choosing materials or conditions, condition switches, ordering, dragging, timed observation, balancing weights, mixing ratios, classifying and circuit switches, plus the original bespoke simulations — not renamed repeats. Every experiment asks you to predict first, then operate and see instant results, write an observation and read the principle summary to earn 4 stardust; the daily stardust cap of 40 is unchanged, so playing lots cannot farm rewards. The list filters by grade and topic, is searchable, and shows today's progress X/30 for the grade and X/180 overall. 🔴 Safety: real and virtual experiments involving fire or heat, electricity, chemical reactions, sharp or projectile items, or heights and heavy objects get a red highlighted border with a red glow and a ⚠️ Danger tag on the list card, plus a flashing red warning box at the top of the detail page: Danger experiment — never copy this on your own in real life! An adult must be with you; only do the virtual version in the app or follow the safety steps exactly. Virtual ones also state: play this only in the app, do not try it yourself in real life. Safe experiments keep their normal look — not everything is marked red.","titleEn":"📱🔴 Virtual labs: 30 per grade, 180 total + red danger warnings"},
@@ -7413,6 +7414,8 @@ pageCode=function(){
   var conflict = null;       // {snapshot, version, updatedAt}
   var healthOk = null;
   var debounceTimer = null;
+  var rememberChoice = true; // 記住帳戶：一撳即入（只存 token，唔存明文密碼）
+  try { rememberChoice = localStorage.getItem("unified-remember-choice") !== "0"; } catch (e) {}
 
   try {
     var saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
@@ -7444,6 +7447,13 @@ pageCode=function(){
         uni.name = cloud.name; uni.token = cloud.token;
         uni.magicVersion = cloud.version; uni.magicUpdatedAt = cloud.updatedAt || uni.magicUpdatedAt || 0;
         localStorage.setItem("unified-cloud-v1", JSON.stringify(uni));
+        if (rememberChoice) {
+          var rem = {};
+          try { rem = JSON.parse(localStorage.getItem("unified-remember-v1") || "{}") || {}; } catch (e) {}
+          rem.name = cloud.name; rem.token = cloud.token;
+          rem.magicVersion = cloud.version;
+          localStorage.setItem("unified-remember-v1", JSON.stringify(rem));
+        }
       } else {
         localStorage.removeItem(CLOUD_KEY);
         localStorage.removeItem("unified-cloud-v1");
@@ -7742,7 +7752,8 @@ pageCode=function(){
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-paste-old\">📋 從剪貼簿貼上備份碼</button>" +
       "<button type=\"button\" id=\"magic-cloud-import-preview\">🔍 預覽備份碼</button>" +
       "<div id=\"magic-cloud-import-preview-box\"></div></div>";
-    if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
+    if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-forget\">取消記住帳戶（一撳登入）</button>" +
+      "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
     panel.innerHTML = html;
     document.getElementById("magic-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
@@ -7776,6 +7787,13 @@ pageCode=function(){
           else fallback();
         }).catch(fallback);
       } else fallback();
+    });
+    var forgetBtn = document.getElementById("magic-cloud-forget");
+    if (forgetBtn) forgetBtn.addEventListener("click", function () {
+      rememberChoice = false;
+      try { localStorage.setItem("unified-remember-choice", "0");
+            localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+      setStatus("已取消記住帳戶：登出之後要輸入角色名同密碼先入到。");
     });
     var logout = document.getElementById("magic-cloud-logout");
     if (logout) logout.addEventListener("click", doLogout);
@@ -8209,11 +8227,14 @@ pageCode=function(){
     "<h2 style=\"text-align:center;margin:6px 0\">小小創客魔法島</h2>" +
     "<p style=\"text-align:center;line-height:1.7\">⭐ <b>合併帳戶登入主頁</b><br>" +
     "一個角色名＋密碼，登入魔法島同小樹苗。<br>登入後先可以使用 App，進度自動同步雲端。</p>" +
+    "<div id=\"magic-gate-remembered\"></div>" +
     "<p id=\"magic-gate-status\" style=\"background:#ede7f6;border-radius:10px;padding:10px;line-height:1.6\"></p>" +
     "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">角色名</label>" +
     "<input id=\"magic-gate-name\" autocomplete=\"username\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
     "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">密碼</label>" +
     "<input id=\"magic-gate-password\" type=\"password\" autocomplete=\"current-password\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<label style=\"display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700\">" +
+    "<input type=\"checkbox\" id=\"magic-gate-remember\" checked style=\"width:20px;height:20px\">記住帳戶（下次一撳即入，唔使再入密碼）</label>" +
     "<button type=\"button\" id=\"magic-gate-login\" style=\"width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:#5e35b1;color:#fff;font-size:17px;font-weight:800;cursor:pointer\">🔐 登入，開始使用</button>" +
     "<hr style=\"margin:20px 0;border:0;border-top:1px solid #d1c4e9\">" +
     "<h3 style=\"margin:0 0 6px\">未有帳戶？註冊合併帳戶</h3>" +
@@ -8238,11 +8259,66 @@ pageCode=function(){
     var el = document.getElementById("magic-gate-status");
     if (el) el.textContent = text;
   }
+  function rememberedAccount() {
+    try {
+      var rem = JSON.parse(localStorage.getItem("unified-remember-v1") || "null");
+      return (rem && rem.name && rem.token) ? rem : null;
+    } catch (e) { return null; }
+  }
   function updateGate() {
     var show = !cloud;
     gate.style.display = show ? "flex" : "none";
     document.body.style.overflow = show ? "hidden" : "";
-    if (show) gateStatus(statusText);
+    if (show) {
+      gateStatus(statusText);
+      var box = document.getElementById("magic-gate-remembered");
+      var rem = rememberedAccount();
+      if (box && rem && box.dataset.name !== rem.name) {
+        box.dataset.name = rem.name;
+        box.innerHTML =
+          "<div style=\"background:linear-gradient(135deg,#fff8e1,#ffecb3);border:3px solid #f9a825;" +
+          "border-radius:14px;padding:14px;margin:12px 0;text-align:center\">" +
+          "<p style=\"margin:0 0 10px;font-size:17px\">👋 歡迎返嚟，<b>" + cesc(rem.name) + "</b>！</p>" +
+          "<button type=\"button\" id=\"magic-gate-onetap\" style=\"width:100%;padding:14px;border:0;" +
+          "border-radius:12px;background:#2e7d32;color:#fff;font-size:17px;font-weight:800;cursor:pointer\">" +
+          "⭐ 一撳登入，唔使入密碼</button>" +
+          "<button type=\"button\" id=\"magic-gate-forget\" style=\"width:100%;margin-top:8px;padding:10px;" +
+          "border:1px solid #b0bec5;border-radius:12px;background:#fff;color:#37474f;font-size:14px;cursor:pointer\">" +
+          "取消記住呢個帳戶</button></div>";
+        document.getElementById("magic-gate-onetap").addEventListener("click", oneTapLogin);
+        document.getElementById("magic-gate-forget").addEventListener("click", function () {
+          rememberChoice = false;
+          try { localStorage.setItem("unified-remember-choice", "0");
+                localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+          box.innerHTML = ""; box.dataset.name = "";
+          gateStatus("已取消記住帳戶，下次要輸入角色名同密碼登入。");
+        });
+      } else if (box && !rem) { box.innerHTML = ""; box.dataset.name = ""; }
+    }
+  }
+  function oneTapLogin() {
+    var rem = rememberedAccount();
+    if (!rem) return;
+    gateStatus("正在以「" + rem.name + "」登入…");
+    cloud = { name: rem.name, token: rem.token,
+              version: rem.magicVersion || 0, updatedAt: 0, app: "magic" };
+    api("/api/me?app=magic&snapshot=1").then(function (res) {
+      if (!res || !res.ok) {
+        cloud = null;
+        try { localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+        saveCloud(); refreshPanel(); updateGate();
+        gateStatus("記住嘅登入已過期，請輸入角色名同密碼重新登入。");
+        return;
+      }
+      cloud.name = res.name; cloud.version = res.version; cloud.updatedAt = res.updatedAt;
+      saveCloud(); conflict = null;
+      if (res.snapshot) applyCloudSnapshot(res.snapshot, res.name);
+      setStatus("☁️ 歡迎返嚟「" + res.name + "」，已一撳登入，進度自動同步。");
+      refreshPanel(); updateGate();
+    }).catch(function () {
+      cloud = null; updateGate();
+      gateStatus("暫時連唔到雲端，請稍後再撳一次。");
+    });
   }
   function gateFillPanel(name, password, adminCode) {
     refreshPanel();
@@ -8257,6 +8333,13 @@ pageCode=function(){
     var wrap = document.getElementById("magic-gate-admin-wrap");
     if (wrap) wrap.style.display =
       normName(this.value) === normName(ADMIN_NAME) ? "block" : "none";
+  });
+  document.getElementById("magic-gate-remember").addEventListener("change", function () {
+    rememberChoice = !!this.checked;
+    try { localStorage.setItem("unified-remember-choice", rememberChoice ? "1" : "0"); } catch (e) {}
+    if (!rememberChoice) {
+      try { localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+    }
   });
   document.getElementById("magic-gate-login").addEventListener("click", function () {
     var name = inputValue("magic-gate-name").trim();

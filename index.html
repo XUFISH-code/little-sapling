@@ -11911,6 +11911,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-remember-login-highlight",date:"2026年12月18日",
+   title:"⭐【高亮】記住帳戶：曾經登入過，一撳登入就直接入",
+   items:["登入主頁會記住帳戶（只記登入狀態，唔存明文密碼）：登出或者重開之後，撳「⭐ 一撳登入」就直接入，唔使再入密碼。重新整理、跳去魔法島都唔使重新登入。",
+     "唔想記住：登入主頁取消勾選「記住帳戶」，或者撳「取消記住呢個帳戶」／雲端面板「取消記住帳戶」。"]},
   {id:"2026-12-18-login-gate-highlight",date:"2026年12月18日",
    title:"⭐⭐【高亮】登入主頁：一入網先登入合併帳戶，登入後先可以使用",
    items:["未登入會先顯示登入／註冊主頁，唔可以用 App 功能；用合併帳戶角色名＋密碼登入後，先入到小樹苗。",
@@ -34045,6 +34049,8 @@ armStoragePersistence();
   var conflict = null;       // {snapshot, version, updatedAt}
   var healthOk = null;       // null=未檢查 true/false
   var debounceTimer = null;
+  var rememberChoice = true; // 記住帳戶：一撳即入（只存 token，唔存明文密碼）
+  try { rememberChoice = localStorage.getItem("unified-remember-choice") !== "0"; } catch (e) {}
 
   try {
     var saved = JSON.parse(localStorage.getItem(CLOUD_KEY) || "null");
@@ -34075,6 +34081,13 @@ armStoragePersistence();
         uni.name = cloud.name; uni.token = cloud.token;
         uni.saplingVersion = cloud.version; uni.saplingUpdatedAt = cloud.updatedAt || uni.saplingUpdatedAt || 0;
         localStorage.setItem("unified-cloud-v1", JSON.stringify(uni));
+        if (rememberChoice) {
+          var rem = {};
+          try { rem = JSON.parse(localStorage.getItem("unified-remember-v1") || "{}") || {}; } catch (e) {}
+          rem.name = cloud.name; rem.token = cloud.token;
+          rem.saplingVersion = cloud.version;
+          localStorage.setItem("unified-remember-v1", JSON.stringify(rem));
+        }
       } else {
         localStorage.removeItem(CLOUD_KEY);
         localStorage.removeItem("unified-cloud-v1");
@@ -34497,7 +34510,8 @@ armStoragePersistence();
     if (cloud && userNameKey(cloud.name) === userNameKey("衰魚"))
       html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-stats-btn\">📊 使用量（小樹苗＋魔法島）</button>" +
         "<div id=\"sapling-cloud-stats\"></div>";
-    if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-logout\">登出雲端帳戶</button>";
+    if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-forget\">取消記住帳戶（一撳登入）</button>" +
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-logout\">登出雲端帳戶</button>";
     panel.innerHTML = html;
     document.getElementById("sapling-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
@@ -34536,6 +34550,13 @@ armStoragePersistence();
         box.innerHTML = appHtml("🌱 小樹苗學堂大冒險", res.apps.sapling) +
           appHtml("🏝️ 小小創客魔法島", res.apps.magic);
       }).catch(function () { box.innerHTML = "<p>暫時連唔到雲端，稍後再試。</p>"; });
+    });
+    var forgetBtn = document.getElementById("sapling-cloud-forget");
+    if (forgetBtn) forgetBtn.addEventListener("click", function () {
+      rememberChoice = false;
+      try { localStorage.setItem("unified-remember-choice", "0");
+            localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+      setStatus("已取消記住帳戶：登出之後要輸入角色名同密碼先入到。");
     });
     var logout = document.getElementById("sapling-cloud-logout");
     if (logout) logout.addEventListener("click", doLogout);
@@ -34753,11 +34774,14 @@ armStoragePersistence();
     "<h2 style=\"text-align:center;margin:6px 0\">小樹苗學堂大冒險</h2>" +
     "<p style=\"text-align:center;line-height:1.7\">⭐ <b>合併帳戶登入主頁</b><br>" +
     "一個角色名＋密碼，登入小樹苗同魔法島。<br>登入後先可以使用 App，進度自動同步雲端。</p>" +
+    "<div id=\"sapling-gate-remembered\"></div>" +
     "<p id=\"sapling-gate-status\" style=\"background:#f1f8e9;border-radius:10px;padding:10px;line-height:1.6\"></p>" +
     "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">角色名</label>" +
     "<input id=\"sapling-gate-name\" autocomplete=\"username\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
     "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">密碼</label>" +
     "<input id=\"sapling-gate-password\" type=\"password\" autocomplete=\"current-password\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<label style=\"display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700\">" +
+    "<input type=\"checkbox\" id=\"sapling-gate-remember\" checked style=\"width:20px;height:20px\">記住帳戶（下次一撳即入，唔使再入密碼）</label>" +
     "<button type=\"button\" id=\"sapling-gate-login\" style=\"width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:#2e7d32;color:#fff;font-size:17px;font-weight:800;cursor:pointer\">🔐 登入，開始使用</button>" +
     "<hr style=\"margin:20px 0;border:0;border-top:1px solid #c8e6c9\">" +
     "<h3 style=\"margin:0 0 6px\">未有帳戶？註冊合併帳戶</h3>" +
@@ -34780,11 +34804,66 @@ armStoragePersistence();
     var el = document.getElementById("sapling-gate-status");
     if (el) el.textContent = text;
   }
+  function rememberedAccount() {
+    try {
+      var rem = JSON.parse(localStorage.getItem("unified-remember-v1") || "null");
+      return (rem && rem.name && rem.token) ? rem : null;
+    } catch (e) { return null; }
+  }
   function updateGate() {
     var show = !cloud;
     gate.style.display = show ? "flex" : "none";
     document.body.style.overflow = show ? "hidden" : "";
-    if (show) gateStatus(statusText);
+    if (show) {
+      gateStatus(statusText);
+      var box = document.getElementById("sapling-gate-remembered");
+      var rem = rememberedAccount();
+      if (box && rem && box.dataset.name !== rem.name) {
+        box.dataset.name = rem.name;
+        box.innerHTML =
+          "<div style=\"background:linear-gradient(135deg,#fff8e1,#ffecb3);border:3px solid #f9a825;" +
+          "border-radius:14px;padding:14px;margin:12px 0;text-align:center\">" +
+          "<p style=\"margin:0 0 10px;font-size:17px\">👋 歡迎返嚟，<b>" + cesc(rem.name) + "</b>！</p>" +
+          "<button type=\"button\" id=\"sapling-gate-onetap\" style=\"width:100%;padding:14px;border:0;" +
+          "border-radius:12px;background:#2e7d32;color:#fff;font-size:17px;font-weight:800;cursor:pointer\">" +
+          "⭐ 一撳登入，唔使入密碼</button>" +
+          "<button type=\"button\" id=\"sapling-gate-forget\" style=\"width:100%;margin-top:8px;padding:10px;" +
+          "border:1px solid #b0bec5;border-radius:12px;background:#fff;color:#37474f;font-size:14px;cursor:pointer\">" +
+          "取消記住呢個帳戶</button></div>";
+        document.getElementById("sapling-gate-onetap").addEventListener("click", oneTapLogin);
+        document.getElementById("sapling-gate-forget").addEventListener("click", function () {
+          rememberChoice = false;
+          try { localStorage.setItem("unified-remember-choice", "0");
+                localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+          box.innerHTML = ""; box.dataset.name = "";
+          gateStatus("已取消記住帳戶，下次要輸入角色名同密碼登入。");
+        });
+      } else if (box && !rem) { box.innerHTML = ""; box.dataset.name = ""; }
+    }
+  }
+  function oneTapLogin() {
+    var rem = rememberedAccount();
+    if (!rem) return;
+    gateStatus("正在以「" + rem.name + "」登入…");
+    cloud = { name: rem.name, token: rem.token,
+              version: rem.saplingVersion || 0, updatedAt: 0 };
+    api("/api/me?snapshot=1").then(function (res) {
+      if (!res || !res.ok) {
+        cloud = null;
+        try { localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+        saveCloud(); refreshPanel(); updateGate();
+        gateStatus("記住嘅登入已過期，請輸入角色名同密碼重新登入。");
+        return;
+      }
+      cloud.name = res.name; cloud.version = res.version; cloud.updatedAt = res.updatedAt;
+      saveCloud(); conflict = null;
+      if (res.snapshot) applyCloudSnapshot(res.snapshot, "", res.name);
+      setStatus("☁️ 歡迎返嚟「" + res.name + "」，已一撳登入，進度自動同步。");
+      refreshPanel(); updateGate();
+    }).catch(function () {
+      cloud = null; updateGate();
+      gateStatus("暫時連唔到雲端，請稍後再撳一次。");
+    });
   }
   function gateFillPanel(name, password, adminCode) {
     refreshPanel();
@@ -34799,6 +34878,13 @@ armStoragePersistence();
     var wrap = document.getElementById("sapling-gate-admin-wrap");
     if (wrap) wrap.style.display =
       userNameKey(this.value) === userNameKey("衰魚") ? "block" : "none";
+  });
+  document.getElementById("sapling-gate-remember").addEventListener("change", function () {
+    rememberChoice = !!this.checked;
+    try { localStorage.setItem("unified-remember-choice", rememberChoice ? "1" : "0"); } catch (e) {}
+    if (!rememberChoice) {
+      try { localStorage.removeItem("unified-remember-v1"); } catch (e) {}
+    }
   });
   document.getElementById("sapling-gate-login").addEventListener("click", function () {
     var name = inputValue("sapling-gate-name").trim();
