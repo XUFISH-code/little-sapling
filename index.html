@@ -11911,6 +11911,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-login-gate-highlight",date:"2026年12月18日",
+   title:"⭐⭐【高亮】登入主頁：一入網先登入合併帳戶，登入後先可以使用",
+   items:["未登入會先顯示登入／註冊主頁，唔可以用 App 功能；用合併帳戶角色名＋密碼登入後，先入到小樹苗。",
+     "未有帳戶喺登入主頁直接註冊；有舊 HK3. 存檔碼就撳金色「上傳舊存檔碼」按教學上雲端。登入一次，魔法島同一帳戶都入到。"]},
   {id:"2026-12-18-unified-account-highlight",date:"2026年12月18日",
    title:"⭐⭐【高亮】合併帳戶＋上傳舊存檔碼教學：一個密碼登入小樹苗同魔法島",
    items:["⭐ 合併帳戶：同一個角色名＋密碼，而家登入小樹苗同魔法島都得，兩邊進度分開存、唔會刪、唔會混亂。喺一邊登入，另一邊開頁會自動接續同一登入。",
@@ -34553,6 +34557,7 @@ armStoragePersistence();
       uploadNow(false);
     });
     setStatus(statusText);
+    if (typeof updateGate === "function") updateGate();
   }
 
   function setBusy(value) {
@@ -34734,6 +34739,116 @@ armStoragePersistence();
     });
   })();
 
+
+  /* ---------- 🔐 登入主頁閘門：未登入唔可以用 App ---------- */
+  var gate = document.createElement("div");
+  gate.id = "sapling-login-gate";
+  gate.style.cssText = "position:fixed;inset:0;z-index:9997;overflow:auto;display:none;" +
+    "background:linear-gradient(160deg,#e8f5e9,#fff8e1);color:#263238;padding:24px 16px;" +
+    "align-items:flex-start;justify-content:center;font-family:inherit";
+  gate.innerHTML =
+    "<div style=\"width:min(420px,100%);background:#fff;border-radius:20px;padding:24px;" +
+    "box-shadow:0 12px 40px rgba(0,0,0,.25);margin:auto\">" +
+    "<div style=\"text-align:center;font-size:52px\">🌱☁️</div>" +
+    "<h2 style=\"text-align:center;margin:6px 0\">小樹苗學堂大冒險</h2>" +
+    "<p style=\"text-align:center;line-height:1.7\">⭐ <b>合併帳戶登入主頁</b><br>" +
+    "一個角色名＋密碼，登入小樹苗同魔法島。<br>登入後先可以使用 App，進度自動同步雲端。</p>" +
+    "<p id=\"sapling-gate-status\" style=\"background:#f1f8e9;border-radius:10px;padding:10px;line-height:1.6\"></p>" +
+    "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">角色名</label>" +
+    "<input id=\"sapling-gate-name\" autocomplete=\"username\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<label style=\"display:block;font-weight:700;margin:12px 0 4px\">密碼</label>" +
+    "<input id=\"sapling-gate-password\" type=\"password\" autocomplete=\"current-password\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<button type=\"button\" id=\"sapling-gate-login\" style=\"width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:#2e7d32;color:#fff;font-size:17px;font-weight:800;cursor:pointer\">🔐 登入，開始使用</button>" +
+    "<hr style=\"margin:20px 0;border:0;border-top:1px solid #c8e6c9\">" +
+    "<h3 style=\"margin:0 0 6px\">未有帳戶？註冊合併帳戶</h3>" +
+    "<label style=\"display:block;font-weight:700;margin:10px 0 4px\">年級</label>" +
+    "<select id=\"sapling-gate-grade\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<option value=\"1\">小一</option><option value=\"2\">小二</option><option value=\"3\" selected>小三</option>" +
+    "<option value=\"4\">小四</option><option value=\"5\">小五</option><option value=\"6\">小六</option>" +
+    "<option value=\"8\">中一</option></select>" +
+    "<label style=\"display:block;font-weight:700;margin:10px 0 4px\">再輸入一次密碼</label>" +
+    "<input id=\"sapling-gate-password2\" type=\"password\" autocomplete=\"new-password\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\">" +
+    "<div id=\"sapling-gate-admin-wrap\" style=\"display:none\">" +
+    "<label style=\"display:block;font-weight:700;margin:10px 0 4px\">管理員認領碼（只限衰魚首次註冊）</label>" +
+    "<input id=\"sapling-gate-admin\" type=\"password\" autocomplete=\"off\" style=\"width:100%;box-sizing:border-box;padding:12px;border:1px solid #b0bec5;border-radius:10px;font-size:16px\"></div>" +
+    "<button type=\"button\" id=\"sapling-gate-register\" style=\"width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#f9a825;color:#263238;font-size:16px;font-weight:800;cursor:pointer\">✨ 註冊並開始使用</button>" +
+    "<button type=\"button\" id=\"sapling-gate-import\" style=\"width:100%;margin-top:10px;padding:12px;border:2px solid #f9a825;border-radius:12px;background:#fff8e1;color:#263238;font-size:15px;font-weight:700;cursor:pointer\">⭐📥 有舊 HK3. 存檔碼？上傳去雲端</button>" +
+    "<p style=\"text-align:center;margin-top:14px\"><a href=\"https://little-sapling-hk.pages.dev/magic/\">🏝️ 去小小創客魔法島（同一帳戶登入）</a></p>" +
+    "</div>";
+  document.body.appendChild(gate);
+  function gateStatus(text) {
+    var el = document.getElementById("sapling-gate-status");
+    if (el) el.textContent = text;
+  }
+  function updateGate() {
+    var show = !cloud;
+    gate.style.display = show ? "flex" : "none";
+    document.body.style.overflow = show ? "hidden" : "";
+    if (show) gateStatus(statusText);
+  }
+  function gateFillPanel(name, password, adminCode) {
+    refreshPanel();
+    var n = document.getElementById("sapling-cloud-name");
+    var pw = document.getElementById("sapling-cloud-password");
+    var ad = document.getElementById("sapling-cloud-admin");
+    if (n) n.value = name;
+    if (pw) pw.value = password;
+    if (ad && adminCode) ad.value = adminCode;
+  }
+  document.getElementById("sapling-gate-name").addEventListener("input", function () {
+    var wrap = document.getElementById("sapling-gate-admin-wrap");
+    if (wrap) wrap.style.display =
+      userNameKey(this.value) === userNameKey("衰魚") ? "block" : "none";
+  });
+  document.getElementById("sapling-gate-login").addEventListener("click", function () {
+    var name = inputValue("sapling-gate-name").trim();
+    var password = inputValue("sapling-gate-password");
+    if (!name || !password) { gateStatus("請輸入角色名同密碼。"); return; }
+    gateStatus("正在登入…");
+    gateFillPanel(name, password, "");
+    doLogin();
+    setTimeout(function () { gateStatus(statusText); updateGate(); }, 600);
+  });
+  document.getElementById("sapling-gate-register").addEventListener("click", function () {
+    var name = inputValue("sapling-gate-name").trim();
+    var password = normalizePassword(inputValue("sapling-gate-password"));
+    var password2 = normalizePassword(inputValue("sapling-gate-password2"));
+    var grade = Number(inputValue("sapling-gate-grade")) || 3;
+    if (!name) { gateStatus("請輸入角色名。"); return; }
+    if (password.length < 4) { gateStatus("密碼至少要 4 個字。"); return; }
+    if (password !== password2) { gateStatus("兩次密碼唔一樣，請再輸入。"); return; }
+    try {
+      var existing = null;
+      S.users.forEach(function (u) {
+        if (!existing && userNameKey(u.name) === userNameKey(name)) existing = u;
+      });
+      if (existing) {
+        if (ensureUserPw(existing).mode === 1 && !verifyUserPassword(existing, password)) {
+          gateStatus("呢個角色已經喺呢部裝置存在，密碼唔吻合。請用返角色密碼登入。"); return;
+        }
+        S.currentUserId = existing.id;
+      } else {
+        var u = { id: S.nextUserId++, name: name, avatar: "🦊", color: "#2A7FFF",
+          grade: grade, title: null, tree: freshTree(), xmas: freshXmas(),
+          card: freshCard(), learn: freshLearn(), pw: freshUserPw(), badgesEarned: [] };
+        setUserPassword(u, password, "");
+        S.users.push(u); S.currentUserId = u.id;
+      }
+      ui.homeGrade = grade; ui.lockedPick = false;
+      render();
+      try { deviceAutoSave(true); } catch (e) {}
+    } catch (e) { gateStatus("建立角色失敗，請重新整理再試。"); return; }
+    gateStatus("正在註冊合併帳戶…");
+    gateFillPanel(name, password, inputValue("sapling-gate-admin"));
+    doRegister();
+    setTimeout(function () { gateStatus(statusText); updateGate(); }, 600);
+  });
+  document.getElementById("sapling-gate-import").addEventListener("click", function () {
+    panel.style.display = "block";
+    positionPanel(); refreshPanel();
+  });
+  setInterval(updateGate, 1000);
+
   btn.addEventListener("click", function () {
     var open = panel.style.display === "block";
     panel.style.display = open ? "none" : "block";
@@ -34742,7 +34857,11 @@ armStoragePersistence();
   });
   refreshPanel();
   setStatus(statusText);
+  updateGate();
   if (cloud) {
+    api("/api/me").then(function (res) {
+      if (res && res.__status === 401) { cloud = null; saveCloud(); refreshPanel(); updateGate(); }
+    }).catch(function () {});
     // 開頁時先記住本機現況；只有之後嘅改動先自動上載，避免舊裝置一開頁就覆蓋雲端
     var initial = strippedSnapshotObject();
     lastSyncedHash = initial ? snapshotHash(initial) : "";
