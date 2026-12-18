@@ -6979,6 +6979,419 @@ window.addEventListener("pageshow",()=>renderHeader());
 
 </script>
 <script>
+/* ===== 編程新模式：海龜畫圖／音樂／動畫故事／小遊戲製作 =====
+   由 build-index.mjs 注入（喺雲端 overlay 之前）。保留機械人 30 關原有 pageCode，
+   只喺頂部加模式選擇；新模式共用積木→真程式碼顯示、挑戰獎勵同作品儲存。 */
+(function(){
+"use strict";
+if(window.__magicCodeModes)return;window.__magicCodeModes=1;
+const CM={mode:"robot",tab:"challenge",running:false,
+ prog:{turtle:[],music:[],story:[],game:[]},
+ chal:{turtle:0,music:0,story:0,game:0},
+ hero:"🐰",bg:0,gameTimer:null,game:null,audio:null};
+const MODES=[
+ {id:"robot",emo:"🤖",zh:"機械人闖關",en:"Robot"},
+ {id:"turtle",emo:"🐢",zh:"海龜畫圖",en:"Turtle Art"},
+ {id:"music",emo:"🎵",zh:"音樂編程",en:"Music"},
+ {id:"story",emo:"🎬",zh:"動畫故事",en:"Animation"},
+ {id:"game",emo:"🎮",zh:"小遊戲製作",en:"Game Maker"}];
+/* 積木：id -> [中文, English, 程式碼, 顏色class] */
+const BLK={
+ turtle:{fwd:["⬆️ 向前畫","Forward","turtle.forward(60)","move"],
+  left:["↩️ 左轉90°","Turn left 90°","turtle.left(90)","turn"],
+  right:["↪️ 右轉90°","Turn right 90°","turtle.right(90)","turn"],
+  t45:["↗️ 右轉45°","Turn right 45°","turtle.right(45)","turn"],
+  t120:["🔺 右轉120°","Turn right 120°","turtle.right(120)","turn"],
+  t144:["⭐ 右轉144°","Turn right 144°","turtle.right(144)","turn"],
+  penup:["✏️ 提筆","Pen up","turtle.penup()","act"],
+  pendown:["🖊️ 落筆","Pen down","turtle.pendown()","act"],
+  color:["🌈 換顏色","Change colour","turtle.color(next_color())","act"],
+  stamp:["🌟 蓋星星印","Stamp a star","turtle.stamp_star()","cond"],
+  repeat:["🔁 重複上一步 ×2","Repeat previous ×2","","loop"]},
+ music:{do:["🎹 Do","Do","play_note(\"do\")","move"],re:["🎹 Re","Re","play_note(\"re\")","move"],
+  mi:["🎹 Mi","Mi","play_note(\"mi\")","move"],fa:["🎹 Fa","Fa","play_note(\"fa\")","move"],
+  sol:["🎹 Sol","Sol","play_note(\"sol\")","move"],la:["🎹 La","La","play_note(\"la\")","move"],
+  si:["🎹 Si","Si","play_note(\"si\")","move"],do2:["🎹 高音Do","High Do","play_note(\"do2\")","move"],
+  rest:["🤫 休止一拍","Rest one beat","rest(1)","act"],
+  inst:["🎸 換樂器（鋼琴／木結他）","Switch instrument","switch_instrument()","cond"],
+  tempo:["⏩ 加快節奏","Faster tempo","tempo = tempo * 1.5","act"],
+  repeat:["🔁 重複上一步 ×2","Repeat previous ×2","","loop"]},
+ story:{right:["➡️ 向右行","Move right","hero.move_right()","move"],
+  left:["⬅️ 向左行","Move left","hero.move_left()","move"],
+  jump:["🦘 跳一下","Jump","hero.jump()","act"],
+  spin:["🌀 轉圈","Spin","hero.spin()","loop"],
+  say1:["💬 說「你好！」","Say “Hello!”","hero.say(\"Hello!\")","cond"],
+  say2:["💬 說「好神奇！」","Say “Wow!”","hero.say(\"Wow!\")","cond"],
+  face:["😊 換表情","Change face","hero.change_face()","act"],
+  bg:["🌈 換背景","Change background","stage.next_background()","act"],
+  ding:["🔔 音效叮！","Ding sound","play_sound(\"ding\")","cond"],
+  wait:["⏳ 等一等","Wait","wait(1)","loop"],
+  repeat:["🔁 重複上一步 ×2","Repeat previous ×2","","loop"]},
+ game:{hero:["🦸 換主角","Change hero","hero = next_hero()","act"],
+  speed:["⚡ 速度加快","Faster hero","speed = speed + 1","move"],
+  stars:["⭐ 星星多啲","More stars","stars = stars + 3","cond"],
+  rocks:["🪨 加障礙石頭","Add rock obstacles","add_rocks(3)","act"],
+  time:["⏰ 時間加10秒","Add 10 seconds","time_left = time_left + 10","loop"],
+  heart:["❤️ 加保護心（撞石唔扣分）","Shield heart","shield = True","cond"],
+  repeat:["🔁 重複上一步 ×2","Repeat previous ×2","","loop"]}};
+const CHAL={
+ turtle:[
+  {zh:"畫一條線再轉彎",en:"Draw a line, then turn",goal:["至少畫 2 段線、轉彎 1 次","At least 2 lines and 1 turn"],chk:s=>s.seg>=2&&s.turns>=1},
+  {zh:"畫一個正方形",en:"Draw a square",goal:["畫 4 段線並回到起點附近（向前＋右轉90°重複）","4 lines returning near the start (forward + right 90°, repeated)"],chk:s=>s.seg>=4&&s.closed},
+  {zh:"畫一個三角形",en:"Draw a triangle",goal:["畫 3 段線並回到起點（用右轉120°）","3 lines returning to start (use right 120°)"],chk:s=>s.seg>=3&&s.closed},
+  {zh:"畫彩色星星",en:"Draw a colourful star",goal:["至少 5 段線、用 2 種顏色（提示：右轉144°）","At least 5 lines in 2 colours (tip: right 144°)"],chk:s=>s.seg>=5&&s.colors>=2},
+  {zh:"畫一朵花",en:"Draw a flower",goal:["至少 8 段線、用 3 種顏色","At least 8 lines in 3 colours"],chk:s=>s.seg>=8&&s.colors>=3},
+  {zh:"畫一間屋",en:"Draw a house",goal:["至少 6 段線、用提筆、2 種顏色","At least 6 lines, use pen-up and 2 colours"],chk:s=>s.seg>=6&&s.penups>=1&&s.colors>=2}],
+ music:[
+  {zh:"彈 4 個音",en:"Play 4 notes",goal:["排至少 4 個音符並播放","Arrange at least 4 notes and play"],chk:s=>s.notes.length>=4},
+  {zh:"跟譜彈 Do-Mi-Sol-Mi",en:"Play Do-Mi-Sol-Mi",goal:["旋律包含 Do、Mi、Sol、Mi 順序","Melody contains Do, Mi, Sol, Mi in order"],chk:s=>{const j=s.notes.join(",");return j.includes("do,mi,sol,mi")}},
+  {zh:"用重複積木作曲",en:"Compose with repeat",goal:["用「重複」積木，播放至少 6 個音","Use a repeat block; play at least 6 notes"],chk:s=>s.repeat&&s.notes.length>=6},
+  {zh:"有休止嘅旋律",en:"Melody with a rest",goal:["至少 6 個音，加一個休止","At least 6 notes plus a rest"],chk:s=>s.notes.length>=6&&s.rests>=1},
+  {zh:"鋼琴加木結他合奏",en:"Piano and guitar duet",goal:["用換樂器積木，兩種樂器都彈到音（共至少 6 個）","Switch instrument so both play (6+ notes)"],chk:s=>s.insts>=2&&s.notes.length>=6},
+  {zh:"自創小旋律",en:"Your own melody",goal:["至少 8 個音、用 3 種唔同音高","At least 8 notes with 3 different pitches"],chk:s=>s.notes.length>=8&&new Set(s.notes).size>=3}],
+ story:[
+  {zh:"主角出場打招呼",en:"Hero says hello",goal:["移動 1 次＋說話 1 次","Move once and say something once"],chk:s=>s.moves>=1&&s.says>=1},
+  {zh:"開心跳一跳",en:"Happy jump",goal:["跳 1 次＋換表情 1 次","Jump once and change face once"],chk:s=>s.jumps>=1&&s.faces>=1},
+  {zh:"去新地方冒險",en:"Adventure in a new place",goal:["換背景＋移動＋說話各 1 次","Change background, move and speak"],chk:s=>s.bgs>=1&&s.moves>=1&&s.says>=1},
+  {zh:"魔法時刻",en:"Magic moment",goal:["音效＋轉圈＋說話各 1 次","Sound, spin and speak"],chk:s=>s.sounds>=1&&s.spins>=1&&s.says>=1},
+  {zh:"完整小劇場",en:"Mini theatre",goal:["至少 8 步，包含移動、說話、換背景、音效","8+ steps with move, speech, background and sound"],chk:s=>s.total>=8&&s.moves>=1&&s.says>=1&&s.bgs>=1&&s.sounds>=1},
+  {zh:"大結局動畫",en:"Grand finale",goal:["至少 10 步，說話 2 次，換背景同表情各 1 次","10+ steps, speak twice, change background and face"],chk:s=>s.total>=10&&s.says>=2&&s.bgs>=1&&s.faces>=1}],
+ game:[
+  {zh:"收集 3 粒星",en:"Collect 3 stars",goal:["設定遊戲並玩到收集 3 粒星","Set up and collect 3 stars"],target:3},
+  {zh:"收集 4 粒星",en:"Collect 4 stars",goal:["玩到收集 4 粒星（可加星星積木）","Collect 4 stars (add more-stars blocks)"],target:4},
+  {zh:"避開石頭收集 5 粒星",en:"Dodge rocks, collect 5",goal:["要加障礙石頭積木，收集 5 粒星","Add rocks and collect 5 stars"],target:5,need:"rocks"},
+  {zh:"高速收集 6 粒星",en:"Fast hero, collect 6",goal:["要加速度積木，收集 6 粒星","Add a speed block and collect 6 stars"],target:6,need:"speed"},
+  {zh:"收集 8 粒星",en:"Collect 8 stars",goal:["收集 8 粒星（時間積木幫到你）","Collect 8 stars (time blocks help)"],target:8},
+  {zh:"星星大師：10 粒星",en:"Star master: 10 stars",goal:["收集 10 粒星，要有石頭障礙","Collect 10 stars with rock obstacles"],target:10,need:"rocks"}]};
+const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
+function cmAccount(){const a=me();if(!a)return null;
+ if(!a.codeModes||typeof a.codeModes!=="object")a.codeModes={done:{},freeDay:{}};
+ if(!a.codeModes.done)a.codeModes.done={};if(!a.codeModes.freeDay)a.codeModes.freeDay={};
+ return a}
+function expand(prog){const out=[];
+ prog.forEach((id,i)=>{if(id==="repeat"){const p=prog[i-1];
+   if(p&&p!=="repeat"){out.push({id:p,src:i});out.push({id:p,src:i})}}
+  else out.push({id,src:i})});return out}
+function codeLines(mode,prog){
+ const lines=[{t:"# "+L("我的程式","My program"),src:-1}];
+ if(mode==="story")lines.push({t:"hero = Character(\""+CM.hero+"\")",src:-1});
+ if(mode==="game")lines.push({t:"game = Game()",src:-1});
+ if(!prog.length)lines.push({t:"# "+L("點上面積木加入指令","Tap blocks above to add commands"),src:-1});
+ for(let i=0;i<prog.length;i++){const id=prog[i];
+  if(id==="repeat"){if(!prog[i-1]||prog[i-1]==="repeat")lines.push({t:"pass  # "+L("前面冇指令可以重複","nothing to repeat"),src:i});continue}
+  const code=(BLK[mode][id]||[])[2]||id+"()";
+  if(prog[i+1]==="repeat"){lines.push({t:"for i in range(3):",src:i});
+   lines.push({t:"    "+code,src:i});i++}
+  else lines.push({t:code,src:i})}
+ if(mode==="game")lines.push({t:"game.start()",src:-1});
+ return lines}
+function selectorHTML(){
+ return `<div class="cm-modes" role="tablist" aria-label="${L("編程模式","Coding modes")}">`+
+  MODES.map(m=>`<button type="button" class="cm-mode${CM.mode===m.id?" on":""}" onclick="cmSetMode('${m.id}')">${m.emo}<span>${L(m.zh,m.en)}</span></button>`).join("")+"</div>"}
+window.cmSetMode=function(mode){stopGame();CM.mode=mode;CM.running=false;go("code")};
+window.cmSetTab=function(tab){stopGame();CM.tab=tab;go("code")};
+window.cmPickChal=function(mode,i){stopGame();CM.chal[mode]=i;CM.tab="challenge";go("code")};
+window.cmAdd=function(mode,id){if(CM.running)return;
+ if(id==="repeat"&&!CM.prog[mode].length){toast("🔁 "+L("「重複上一步」前面要有指令先得！","Repeat needs a command before it!"));return}
+ CM.prog[mode].push(id);refreshProg(mode)};
+window.cmRemove=function(mode,i){if(CM.running)return;CM.prog[mode].splice(i,1);refreshProg(mode)};
+window.cmClear=function(mode){if(CM.running)return;stopGame();CM.prog[mode]=[];go("code")};
+function progHTML(mode){const prog=CM.prog[mode];
+ if(!prog.length)return `<span class="muted bold">${L("程式仲係空嘅，點上面嘅積木加入指令啦！","Your program is empty — tap a block above!")}</span>`;
+ return prog.map((id,i)=>{const b=BLK[mode][id]||[id,id,"","move"];
+  return `<span class="pblk blk ${b[3]}" data-pi="${i}">${i+1}. ${L(b[0],b[1])} <button class="x" aria-label="✕" onclick="cmRemove('${mode}',${i})">✕</button></span>`}).join("")}
+function codeHTML(mode){const lines=codeLines(mode,CM.prog[mode]);
+ return `<div class="codeview" aria-label="${L("程式碼","Code")}">`+lines.map((l,i)=>
+  `<div class="codeline" data-src="${l.src}"><span class="ln">${String(i+1).padStart(2," ")} </span>${esc(l.t)}</div>`).join("")+"</div>"}
+function refreshProg(mode){const p=document.querySelector("#cmProgram");if(p)p.innerHTML=progHTML(mode);
+ const c=document.querySelector("#cmCode");if(c)c.innerHTML=codeHTML(mode)}
+function highlightSrc(src){
+ document.querySelectorAll("#cmProgram .pblk").forEach(el=>el.classList.toggle("run",+el.dataset.pi===src));
+ document.querySelectorAll("#cmCode .codeline").forEach(el=>el.classList.toggle("run",+el.dataset.src===src))}
+function msg(t){const el=document.querySelector("#cmMsg");if(el)el.innerHTML=t}
+function rewardChallenge(mode,i){
+ const a=cmAccount();if(!a)return;const key=mode+"-"+i;
+ markDaily("code");
+ if(a.codeModes.done[key]){msg("🎉 "+L("挑戰完成！（呢關之前完成過，唔重複派獎勵）","Challenge complete! (already done before — no repeat reward)"));touch();return}
+ a.codeModes.done[key]=Date.now();touch();
+ msg("🎉 "+L("挑戰完成！獲得 ✨7 星塵","Challenge complete! +7 stardust"));
+ addReward({xp:30,coins:18,stars:2,nutrients:7},"code")}
+function rewardFree(mode){
+ const a=cmAccount();if(!a)return;markDaily("code");
+ const td=todayStr();
+ if(a.codeModes.freeDay[mode]===td)return;
+ a.codeModes.freeDay[mode]=td;touch();
+ addReward({xp:10,coins:6,stars:1,nutrients:4},"code")}
+window.cmSave=function(mode){
+ const a=cmAccount();if(!a)return;
+ if(!CM.prog[mode].length){toast(L("程式係空嘅，先加入指令啦！","Program is empty — add commands first!"));return}
+ const m=MODES.find(x=>x.id===mode);
+ const work={id:uid(),title:m.emo+" "+L(m.zh,m.en)+" "+fmtTime(Date.now()),
+  program:[...CM.prog[mode]],mode,ts:Date.now()};
+ if(mode==="turtle"){const cv=document.querySelector("#cmTurtle");
+  if(cv)try{work.img=cv.toDataURL("image/png")}catch(e){}}
+ if(mode==="story")work.hero=CM.hero;
+ a.freePrograms.unshift(work);touch();
+ toast("💾 "+L("創作已儲存，去「作品發佈」可以發佈俾朋友（編程類）！","Saved! Publish it from the Publish page (coding category)."))};
+function stageHTML(mode){
+ if(mode==="turtle")return `<canvas id="cmTurtle" width="640" height="420" class="cm-stage"></canvas>`;
+ if(mode==="music")return `<div class="cm-stage cm-music" id="cmMusicStage"><span id="cmNoteBig">🎵</span><div id="cmInst">${L("樂器：鋼琴","Instrument: Piano")}</div></div>`;
+ if(mode==="story")return `<div class="cm-stage cm-story" id="cmStoryStage">
+   <div class="row" style="justify-content:center;gap:6px">${["🐰","🐱","🦊","🐼","🤖"].map(h=>`<button type="button" class="toolbtn${CM.hero===h?" on":""}" onclick="cmHero('${h}')">${h}</button>`).join("")}</div>
+   <div id="cmBubble" class="cm-bubble" style="display:none"></div>
+   <div id="cmHero" class="cm-hero">${CM.hero}</div></div>`;
+ return `<div class="cm-stage cm-game" id="cmGameStage">
+   <div class="row" style="justify-content:space-between"><span class="chip">⭐ <span id="cmScore">0</span></span>
+   <span class="chip">⏰ <span id="cmTimeLeft">-</span></span></div>
+   <div id="cmField" class="cm-field"><div id="cmGameHero" class="cm-ghero">🐰</div></div>
+   <div class="cm-dpad">
+    <span></span><button type="button" onpointerdown="cmDir(0,-1)">⬆️</button><span></span>
+    <button type="button" onpointerdown="cmDir(-1,0)">⬅️</button><button type="button" onpointerdown="cmDir(0,1)">⬇️</button><button type="button" onpointerdown="cmDir(1,0)">➡️</button>
+   </div><p class="small muted bold">${L("用方向掣或鍵盤方向鍵移動主角收集星星，避開石頭！","Move with the pad or arrow keys, collect stars, dodge rocks!")}</p></div>`}
+window.cmHero=function(h){CM.hero=h;go("code")};
+function renderMode(mode){
+ if(!requireMe())return;const a=cmAccount();
+ const m=MODES.find(x=>x.id===mode);
+ const chalIdx=CM.chal[mode],chal=CHAL[mode][chalIdx];
+ const doneCount=CHAL[mode].filter((_,i)=>a.codeModes.done[mode+"-"+i]).length;
+ document.querySelector("#app").innerHTML=`
+ <section class="card"><div class="row"><h2>${m.emo} ${L(m.zh,m.en)}</h2>
+ <span class="tag grape">${L("積木編程・真程式碼","Blocks + real code")}</span><div class="spacer"></div>
+ <div class="seg"><button class="${CM.tab==="challenge"?"on":""}" onclick="cmSetTab('challenge')">🏁 ${L("挑戰","Challenges")}</button>
+ <button class="${CM.tab==="free"?"on":""}" onclick="cmSetTab('free')">💃 ${L("自由創作","Free create")}</button></div></div>
+ ${selectorHTML()}
+ ${CM.tab==="challenge"?`
+ <h3 style="margin-top:12px">${L("揀挑戰","Pick a challenge")}（${L("已完成","done")} ${doneCount}/6）</h3>
+ <div class="levellist">${CHAL[mode].map((c,i)=>`<button class="levelcard${i===chalIdx?" on":""}" onclick="cmPickChal('${mode}',${i})">
+  <span class="lnum">${GRADES[i]}</span> ${a.codeModes.done[mode+"-"+i]?"✅":""}<h3>${L(c.zh,c.en)}</h3>
+  <div class="small muted bold">${L(c.goal[0],c.goal[1])}</div></button>`).join("")}</div>
+ <p class="bold" style="margin:10px 0 4px">🎯 ${L("目標","Goal")}：${L(chal.goal[0],chal.goal[1])}・${L("完成獎勵 ✨7 星塵","Reward: 7 stardust")}</p>`
+ :`<p class="bold" style="margin:12px 0 4px">💃 ${L("自由創作：砌你自己嘅程式，執行、儲存、發佈！（每日首次自由創作 ✨4 星塵）","Free create: build, run, save and publish! (first free run each day: 4 stardust)")}</p>`}
+ <div class="code-layout" style="margin-top:10px">
+  <div>${stageHTML(mode)}</div>
+  <div><h3>🧩 ${L("指令積木（點選加入）","Blocks (tap to add)")}</h3>
+   <div class="blockpal" style="margin-top:8px">${Object.keys(BLK[mode]).map(id=>{const b=BLK[mode][id];
+     return `<button class="blk ${b[3]}" onclick="cmAdd('${mode}','${id}')">${L(b[0],b[1])}</button>`}).join("")}</div>
+   <h3 style="margin-top:14px">📜 ${L("我的程式","My program")}</h3>
+   <div id="cmProgram" style="margin-top:8px">${progHTML(mode)}</div>
+   <div id="cmCode">${codeHTML(mode)}</div>
+   <div class="row" style="margin-top:12px">
+    <button class="btn grape" onclick="cmRun('${mode}')">▶️ ${mode==="game"?L("開始遊戲","Start game"):L("執行程式","Run")}</button>
+    <button class="btn ghost" onclick="cmClear('${mode}')">🧹 ${L("清空","Clear")}</button>
+    <button class="btn sun" onclick="cmSave('${mode}')">💾 ${L("儲存創作","Save")}</button></div>
+   <p id="cmMsg" class="bold" style="min-height:28px"></p></div>
+ </div></section>`;
+ if(mode==="turtle")drawTurtleBase();
+ if(mode==="game")setupGamePreview()}
+function drawTurtleBase(){const cv=document.querySelector("#cmTurtle");if(!cv)return;
+ const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.font="36px serif";ctx.fillText("🐢",cv.width/2-18,cv.height/2+12)}
+/* ---- 音效 ---- */
+function audioCtx(){if(!CM.audio){try{CM.audio=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(CM.audio&&CM.audio.state==="suspended")CM.audio.resume();return CM.audio}
+function playTone(freq,inst,dur){
+ const ctx=audioCtx();if(!ctx)return;const t=ctx.currentTime;
+ const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+ o.type=inst==="guitar"?"sawtooth":"triangle";o.frequency.value=freq;
+ f.type="lowpass";f.frequency.value=inst==="guitar"?1800:3200;
+ g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+(dur||.45));
+ o.connect(f);f.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+(dur||.45)+.05)}
+const NOTES={do:261.63,re:293.66,mi:329.63,fa:349.23,sol:392,la:440,si:493.88,do2:523.25};
+/* ---- 執行 ---- */
+window.cmRun=async function(mode){
+ if(CM.running)return;
+ if(!CM.prog[mode].length){toast(L("先加入指令積木啦！","Add some blocks first!"));return}
+ if(mode==="game"){startGame();return}
+ CM.running=true;msg("▶️ "+L("執行中…","Running…"));
+ try{
+  const stats=mode==="turtle"?await runTurtle():mode==="music"?await runMusic():await runStory();
+  highlightSrc(-1);
+  if(CM.tab==="challenge"){const chal=CHAL[mode][CM.chal[mode]];
+   if(chal.chk(stats))rewardChallenge(mode,CM.chal[mode]);
+   else msg("🤔 "+L("未達到目標：","Goal not met yet: ")+L(chal.goal[0],chal.goal[1])+" "+L("改下程式再試！","Tweak and try again!"))}
+  else{msg("🎉 "+L("表演完成！儲存創作可以發佈俾朋友。","Done! Save it to publish for friends."));rewardFree(mode)}
+ }finally{CM.running=false;highlightSrc(-1)}};
+async function runTurtle(){
+ const cv=document.querySelector("#cmTurtle");const ctx=cv.getContext("2d");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+ let x=cv.width/2,y=cv.height/2;const sx=x,sy=y;let ang=-Math.PI/2,pen=true;
+ const cols=["#ff5a76","#4a90d9","#12b5a5","#7c6bd9","#ff8a3c","#2ea86b"];let ci=0;
+ const used=new Set([cols[0]]);const s={seg:0,turns:0,colors:1,penups:0,closed:false};
+ ctx.lineWidth=6;ctx.lineCap="round";ctx.strokeStyle=cols[0];
+ for(const st of expand(CM.prog.turtle)){highlightSrc(st.src);
+  if(st.id==="left"){ang-=Math.PI/2;s.turns++}
+  else if(st.id==="right"){ang+=Math.PI/2;s.turns++}
+  else if(st.id==="t45"){ang+=Math.PI/4;s.turns++}
+  else if(st.id==="t120"){ang+=2*Math.PI/3;s.turns++}
+  else if(st.id==="t144"){ang+=4*Math.PI/5;s.turns++}
+  else if(st.id==="penup"){pen=false;s.penups++}
+  else if(st.id==="pendown")pen=true;
+  else if(st.id==="color"){ci=(ci+1)%cols.length;ctx.strokeStyle=cols[ci];used.add(cols[ci])}
+  else if(st.id==="stamp"){ctx.font="30px serif";ctx.fillText("⭐",x-15,y+10)}
+  else if(st.id==="fwd"){const nx=x+Math.cos(ang)*62,ny=y+Math.sin(ang)*62;
+   if(pen){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(nx,ny);ctx.stroke();s.seg++}
+   x=nx;y=ny}
+  ctx.font="32px serif";ctx.fillText("🐢",x-16,y+11);
+  await sleepMs(360)}
+ s.colors=used.size;s.closed=Math.hypot(x-sx,y-sy)<34;
+ return s}
+async function runMusic(){
+ let inst="piano",tempo=1;const s={notes:[],rests:0,insts:1,repeat:CM.prog.music.includes("repeat")};
+ const usedInst=new Set(["piano"]);
+ const big=document.querySelector("#cmNoteBig"),lab=document.querySelector("#cmInst");
+ for(const st of expand(CM.prog.music)){highlightSrc(st.src);
+  if(NOTES[st.id]){playTone(NOTES[st.id],inst,.5/tempo);s.notes.push(st.id);usedInst.add(inst);
+   if(big)big.textContent=inst==="guitar"?"🎸":"🎹"}
+  else if(st.id==="rest"){s.rests++;if(big)big.textContent="🤫"}
+  else if(st.id==="inst"){inst=inst==="piano"?"guitar":"piano";
+   if(lab)lab.textContent=L("樂器：","Instrument: ")+(inst==="piano"?L("鋼琴","Piano"):L("木結他","Acoustic guitar"));
+   if(big)big.textContent=inst==="guitar"?"🎸":"🎹"}
+  else if(st.id==="tempo")tempo=Math.min(2.2,tempo*1.5);
+  await sleepMs(460/tempo)}
+ s.insts=usedInst.size;if(big)big.textContent="🎵";return s}
+const BGS=["linear-gradient(180deg,#bfe8ff,#eaffea)","linear-gradient(180deg,#ffd9a0,#fff3d6)",
+ "linear-gradient(180deg,#2b2a6b,#7c6bd9)","linear-gradient(180deg,#ffc2d4,#fff0f5)"];
+async function runStory(){
+ const stage=document.querySelector("#cmStoryStage"),hero=document.querySelector("#cmHero"),
+  bubble=document.querySelector("#cmBubble");
+ let x=18,rot=0,face=0;const faces=["😊","😮","😄","🥰"];
+ CM.bg=0;if(stage)stage.style.background=BGS[0];
+ if(hero){hero.style.left=x+"%";hero.style.bottom="18px";hero.textContent=CM.hero}
+ if(bubble)bubble.style.display="none";
+ const s={moves:0,says:0,jumps:0,faces:0,bgs:0,sounds:0,spins:0,total:0};
+ for(const st of expand(CM.prog.story)){highlightSrc(st.src);s.total++;
+  if(st.id==="right"){x=Math.min(82,x+14);s.moves++}
+  else if(st.id==="left"){x=Math.max(4,x-14);s.moves++}
+  else if(st.id==="jump"){s.jumps++;if(hero)hero.style.bottom="90px";
+   await sleepMs(280);if(hero)hero.style.bottom="18px"}
+  else if(st.id==="spin"){s.spins++;rot+=360}
+  else if(st.id==="say1"||st.id==="say2"){s.says++;
+   if(bubble){bubble.textContent=st.id==="say1"?L("你好！👋","Hello! 👋"):L("好神奇！✨","Wow! ✨");
+    bubble.style.display="block";bubble.style.left=Math.min(70,x)+"%"} }
+  else if(st.id==="face"){s.faces++;face=(face+1)%faces.length;
+   if(bubble){bubble.textContent=faces[face];bubble.style.display="block";bubble.style.left=Math.min(70,x)+"%"}}
+  else if(st.id==="bg"){s.bgs++;CM.bg=(CM.bg+1)%BGS.length;if(stage)stage.style.background=BGS[CM.bg]}
+  else if(st.id==="ding"){s.sounds++;playTone(1318.5,"piano",.35);
+   if(bubble){bubble.textContent="🔔";bubble.style.display="block";bubble.style.left=Math.min(70,x)+"%"}}
+  else if(st.id==="wait")await sleepMs(500);
+  if(hero){hero.style.left=x+"%";hero.style.transform="rotate("+rot+"deg)"}
+  await sleepMs(460)}
+ return s}
+/* ---- 小遊戲 ---- */
+function gameConfig(){const cfg={hero:"🐰",speed:2.2,stars:6,rocks:0,time:20,shield:false};
+ const heroes=["🐰","🐱","🦊","🐼","🤖","🦸"];let hi=0;
+ for(const st of expand(CM.prog.game)){
+  if(st.id==="hero"){hi=(hi+1)%heroes.length;cfg.hero=heroes[hi]}
+  else if(st.id==="speed")cfg.speed=Math.min(5,cfg.speed+0.9);
+  else if(st.id==="stars")cfg.stars=Math.min(18,cfg.stars+3);
+  else if(st.id==="rocks")cfg.rocks=Math.min(9,cfg.rocks+3);
+  else if(st.id==="time")cfg.time=Math.min(50,cfg.time+10);
+  else if(st.id==="heart")cfg.shield=true}
+ return cfg}
+function setupGamePreview(){const cfg=gameConfig();
+ const h=document.querySelector("#cmGameHero");if(h)h.textContent=cfg.hero;
+ const t=document.querySelector("#cmTimeLeft");if(t)t.textContent=cfg.time+"s"}
+function stopGame(){if(CM.gameTimer){clearInterval(CM.gameTimer);CM.gameTimer=null}CM.game=null}
+window.cmGameState=function(){return CM.game};
+window.cmDir=function(dx,dy){if(CM.game)CM.game.dir=[dx,dy]};
+document.addEventListener("keydown",e=>{
+ if(!CM.game||curPage!=="code")return;
+ const map={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+ if(map[e.key]){CM.game.dir=map[e.key];e.preventDefault()}});
+function startGame(){
+ stopGame();const cfg=gameConfig();
+ const field=document.querySelector("#cmField");if(!field)return;
+ field.querySelectorAll(".cm-star,.cm-rock").forEach(e=>e.remove());
+ const hero=document.querySelector("#cmGameHero");hero.textContent=cfg.hero;
+ const W=field.clientWidth||320,H=field.clientHeight||240;
+ const g={cfg,x:W/2,y:H/2,dir:[1,0],score:0,time:cfg.time,stars:[],rocks:[],tick:0};
+ CM.game=g;
+ const spawn=()=>{const el=document.createElement("div");el.className="cm-star";el.textContent="⭐";
+  const sx=16+Math.random()*(W-40),sy=16+Math.random()*(H-40);
+  el.style.left=sx+"px";el.style.top=sy+"px";field.appendChild(el);
+  g.stars.push({el,x:sx,y:sy})};
+ for(let i=0;i<Math.min(cfg.stars,8);i++)spawn();
+ for(let i=0;i<cfg.rocks;i++){const el=document.createElement("div");el.className="cm-rock";el.textContent="🪨";
+  const rx=16+Math.random()*(W-40),ry=16+Math.random()*(H-40);
+  el.style.left=rx+"px";el.style.top=ry+"px";field.appendChild(el);g.rocks.push({x:rx,y:ry})}
+ const scoreEl=document.querySelector("#cmScore"),timeEl=document.querySelector("#cmTimeLeft");
+ scoreEl.textContent="0";timeEl.textContent=g.time+"s";
+ msg("🎮 "+L("遊戲開始！收集星星啦！","Game on! Collect the stars!"));
+ const chal=CM.tab==="challenge"?CHAL.game[CM.chal.game]:null;
+ CM.gameTimer=setInterval(()=>{
+  if(curPage!=="code"||!document.body.contains(field)){stopGame();return}
+  g.tick++;
+  g.x=Math.max(8,Math.min(W-36,g.x+g.dir[0]*cfg.speed*2));
+  g.y=Math.max(8,Math.min(H-36,g.y+g.dir[1]*cfg.speed*2));
+  hero.style.left=g.x+"px";hero.style.top=g.y+"px";
+  for(let i=g.stars.length-1;i>=0;i--){const st=g.stars[i];
+   if(Math.hypot(st.x-g.x,st.y-g.y)<34){st.el.remove();g.stars.splice(i,1);g.score++;
+    scoreEl.textContent=g.score;playTone(1046.5,"piano",.25);spawn();
+    if(chal&&g.score>=chal.target){finishGame(true);return}}}
+  for(const r of g.rocks){if(Math.hypot(r.x-g.x,r.y-g.y)<30){
+   if(!cfg.shield&&g.score>0){g.score--;scoreEl.textContent=g.score}
+   g.x=W/2;g.y=H/2;msg("💥 "+L("撞到石頭！返去中間再試。","You hit a rock! Back to the centre."));break}}
+  if(g.tick%10===0){g.time--;timeEl.textContent=Math.max(0,g.time)+"s";
+   if(g.time<=0)finishGame(false)}
+ },100);
+ function finishGame(reached){
+  const score=g.score;stopGame();
+  if(CM.tab==="challenge"){
+   const c=CHAL.game[CM.chal.game];
+   const needOk=!c.need||CM.prog.game.includes(c.need);
+   if(reached&&needOk)rewardChallenge("game",CM.chal.game);
+   else if(reached&&!needOk)msg("🤔 "+L("收集夠星，但未用指定積木：","Enough stars, but missing the required block: ")+L(c.goal[0],c.goal[1]));
+   else msg("⏰ "+L("時間到！收集咗 ","Time up! You collected ")+score+" ⭐，"+L("目標 ","goal ")+c.target+" ⭐。"+L("加時間／星星積木再試！","Add time/star blocks and retry!"))}
+  else{msg("🎉 "+L("遊戲完成！收集咗 ","Game finished! You collected ")+score+" ⭐");rewardFree("game")}}
+}
+/* ---- 樣式 ---- */
+const style=document.createElement("style");style.textContent=`
+.cm-modes{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0 4px}
+.cm-mode{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border-radius:14px;
+ border:3px solid #d9d4ff;background:#f4f2ff;font-weight:900;font-size:1.25rem;color:#33305e;cursor:pointer}
+.cm-mode span{font-size:.78rem;line-height:1.15}
+.cm-mode.on{border-color:#7c6bd9;background:#e6e0ff;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+.cm-stage{width:100%;max-width:640px;border-radius:16px;border:3px solid #d9d4ff;box-sizing:border-box}
+canvas.cm-stage{height:auto;background:#fff}
+.cm-music{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+ background:linear-gradient(180deg,#fff3d6,#ffe3ec);font-weight:900}
+#cmNoteBig{font-size:5rem}
+.cm-story{position:relative;min-height:260px;overflow:hidden;background:${BGS[0]};padding-top:8px}
+.cm-hero{position:absolute;bottom:18px;left:18%;font-size:3.6rem;transition:left .45s,bottom .28s,transform .45s}
+.cm-bubble{position:absolute;top:64px;background:#fff;border:3px solid #7c6bd9;border-radius:16px;
+ padding:7px 13px;font-weight:900;transition:left .45s;z-index:2}
+.cm-game{padding:10px;background:#f4f2ff}
+.cm-field{position:relative;height:240px;background:linear-gradient(180deg,#bfe8ff,#eaffea);
+ border-radius:14px;overflow:hidden;margin-top:8px;touch-action:none}
+.cm-ghero{position:absolute;font-size:2rem;left:45%;top:45%}
+.cm-star,.cm-rock{position:absolute;font-size:1.6rem}
+.cm-dpad{display:grid;grid-template-columns:52px 52px 52px;gap:5px;justify-content:center;margin-top:9px}
+.cm-dpad button{font-size:1.25rem;padding:9px 0;border-radius:12px;border:2px solid #c9c2ff;background:#fff;cursor:pointer}
+@media(max-width:560px){.cm-mode span{font-size:.66rem}.cm-mode{font-size:1.05rem;padding:7px 1px}}`;
+document.head.appendChild(style);
+/* ---- 通告 ---- */
+try{
+ if(!ANNOUNCEMENTS.some(x=>x.id==="a37-code-modes")){
+  ANNOUNCEMENTS.unshift({id:"a37-code-modes",date:"2026-12-18",
+   title:"🧩 編程大擴充：海龜畫圖・音樂・動畫故事・小遊戲製作",
+   body:"編程唔止控制機械人啦！編程頁頂部新增模式選擇：🐢 海龜畫圖（積木控制海龜畫正方形、星星、花同屋）、🎵 音樂編程（排音符用鋼琴／木結他彈自己嘅旋律）、🎬 動畫故事（揀角色背景，排移動、說話、表情、音效成小動畫）、🎮 小遊戲製作（用積木設定主角、速度、星星、障礙同時間，做出真係玩得嘅收集星星遊戲）。每種模式有 6 個挑戰（小一至小六各一，完成 ✨7 星塵）加自由創作，全部積木同步顯示真程式碼，作品可以儲存同發佈（編程類）。機械人 30 關同進度完全保留。",
+   titleEn:"🧩 Coding expanded: Turtle Art, Music, Animation, Game Maker",
+   bodyEn:"Coding is no longer just the robot! Pick a mode at the top of the Coding page: Turtle Art (draw squares, stars, flowers and houses), Music (arrange notes and play your melody on piano or acoustic guitar), Animation (choose a hero and background, sequence moves, speech, faces and sounds), and Game Maker (set hero, speed, stars, rocks and time to build a playable star-collecting game). Each mode has 6 challenges (one per grade, 7 stardust) plus free create, with real code shown beside the blocks. Works can be saved and published as coding. The 30 robot levels and your progress are untouched."})}
+}catch(e){}
+/* ---- 接入編程頁 ---- */
+const origPageCode=pageCode;
+pageCode=function(){
+ if(CM.mode==="robot"){origPageCode();
+  const sec=document.querySelector("#app section.card");
+  if(sec){const h=sec.querySelector("h2");
+   const wrap=document.createElement("div");wrap.innerHTML=selectorHTML();
+   if(h&&h.parentNode&&h.parentNode.parentNode===sec)sec.insertBefore(wrap,h.parentNode.nextSibling);
+   else sec.prepend(wrap)}return}
+ renderMode(CM.mode)};
+})();
+
+</script>
+<script>
 /* 小小創客魔法島 — 雲端帳戶同步 overlay（magic-cloud-overlay-v1）
    日常進度自動同步到 Cloudflare（同小樹苗共用 /api，app:"magic" 分開帳戶）；
    MAKER1. 備份碼保留作第一次匯入／緊急備份。
