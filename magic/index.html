@@ -7786,6 +7786,27 @@ pageCode=function(){
       return false;
     });
   }
+  function walletSuccessToast(msg) {
+    var old = document.getElementById("wallet-success-toast");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "wallet-success-toast";
+    box.setAttribute("role", "alert");
+    box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:20px;box-sizing:border-box";
+    var card = document.createElement("div");
+    card.style.cssText = "background:#fff;color:#263238;border:4px solid #43a047;border-radius:20px;padding:24px;max-width:420px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:18px;line-height:1.6";
+    var title = document.createElement("div");
+    title.textContent = "✅ 已成功購買星塵！";
+    title.style.cssText = "font-size:24px;font-weight:800;color:#2e7d32;margin-bottom:10px";
+    var body = document.createElement("div"); body.textContent = msg;
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = "知道啦";
+    btn.style.cssText = "margin-top:18px;background:#43a047;color:#fff;border:0;border-radius:999px;padding:12px 34px;font-size:18px;font-weight:700;cursor:pointer";
+    btn.addEventListener("click", function () { box.remove(); });
+    box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
+    card.appendChild(title); card.appendChild(body); card.appendChild(btn);
+    box.appendChild(card); document.body.appendChild(box); btn.focus();
+  }
   function buyStardust() {
     var a = currentAccount();
     if (!cloud || !a || busy) { setStatus("請先用合併帳戶登入，先可以用金幣買星塵。"); return; }
@@ -7832,8 +7853,11 @@ pageCode=function(){
         lastSyncedHash = "";
         try { save(); renderHeader(); } catch (e) {}
         refreshPanel(); uploadNow(false);
-        setStatus("🎉 買到 " + res.qty + " 粒星塵！扣咗 " + res.cost +
-          " 共用金幣，而家有 🪙" + res.coins + "、✨" + res.stardust + " 星塵。");
+        var _buyMsg = "買咗 ✨" + res.qty + " 粒星塵，扣咗 🪙" + res.cost +
+          " 金幣。\n而家金幣餘額 🪙" + res.coins +
+          "，星塵新餘額 ✨" + res.stardust + "。";
+        setStatus("🎉 " + _buyMsg);
+        walletSuccessToast(_buyMsg);
         try { go(curPage); } catch (e) {}
       }).catch(function () {
         setBusy(false);
