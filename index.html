@@ -12044,6 +12044,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-negative-sign-input",date:"2026年12月18日",
+   title:"➖ 列式草稿加負號：負數都列得",
+   items:["橫式數學鍵盤加咗「−□ 負數」鍵，一撳出 (− ) 俾你填負數；直式第一個數／第二個數加咗「± 負號」掣，可以打 -5、-3/4、-1 1/2，直式會正確對齊顯示負號。",
+     "直式格仔數字鍵盤亦加咗「−」鍵，答案係負數都填得。草稿照舊唔會自動計算、唔會俾答案。"]},
   {id:"2026-12-18-math-keyboard-fraction-box",date:"2026年12月18日",
    title:"⌨️ 橫式加數學鍵盤：分數框、括號、平方、根號、%",
    items:["橫式作答下面加咗數學鍵盤，似計算機咁大格易撳：分數鍵一撳出分子／分母框、括號、平方 □²、根號 √□、%、π、> 同數字鍵盤，撳完游標自動入框入面填，唔走位。",
@@ -26223,8 +26227,10 @@ function verticalScratch(ses){
 /* 將一個數拆成固定格 token：每位數字一格、小數點一格、
    分數（3/4、帶分數 1 1/2 或 1又1/2）一格上下疊，格位固定唔走位 */
 function verticalTokens(v){
-  v=String(v||"").trim().replace(/又/g," ");
+  v=String(v||"").trim().replace(/又/g," ").replace(/−/g,"-");
   if(!v)return [];
+  if(v.charAt(0)==="-")
+    return [{ch:"−"}].concat(verticalTokens(v.slice(1)));
   var m=v.match(/^(\d+)\s+(\d+)\/(\d+)$/);
   if(m)return [{whole:m[1],frac:[m[2],m[3]]}];
   m=v.match(/^(\d+)\/(\d+)$/);
@@ -26293,8 +26299,8 @@ function verticalPreviewHtml(sc){
 }
 
 function verticalFracBoxHtml(sc,key){
-  var m=String(sc[key]||"").match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
-  var whole=m&&m[1]?m[1]:"",num=m?m[2]:"",den=m?m[3]:"";
+  var m=String(sc[key]||"").match(/^(-)?(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  var whole=m?(m[1]||"")+(m[2]||""):"",num=m?m[3]:"",den=m?m[4]:"";
   var st='width:4.2rem;min-height:48px;text-align:center;font-size:1.4rem;font-weight:900;border:2px dashed var(--dim);border-radius:.5rem;background:var(--surface);color:var(--text)';
   return '<div class="flex items-c gap-s" style="margin-top:.45rem;flex-wrap:wrap"><span class="dim small" style="font-weight:800">分數框：</span>'+
    '<input data-no-i18n data-vwhole="'+key+'" inputmode="numeric" placeholder="整數" value="'+whole+'" aria-label="帶分數整數部分" style="'+st+'">'+
@@ -26314,7 +26320,7 @@ function verticalScratchHtml(ses){
     var inputStyle='display:block;width:100%;margin-top:.3rem;padding:.8rem;border-radius:.8rem;border:2px solid var(--border);background:var(--surface);color:var(--text);font-size:1.6rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums';
     h+='<div class="card" style="margin-top:.7rem;padding:1rem;background:var(--surface2)">'+
       '<p class="dim small" style="margin:0;line-height:1.7">填兩個數，App 用<b>固定格位</b>對齊列直式，數字唔會走位；'+
-      '<b>唔會自動計算、唔會俾答案</b>。分數照打 <b>3/4</b>，帶分數打 <b>1 1/2</b>。</p>'+
+      '<b>唔會自動計算、唔會俾答案</b>。分數照打 <b>3/4</b>，帶分數打 <b>1 1/2</b>，負數打 <b>-5</b>／<b>-3/4</b>（或者撳下面「± 負號」掣）。</p>'+
       '<p style="margin:.9rem 0 0;font-weight:900;font-size:1.05rem">🧮 直式作答</p>'+
       '<div class="flex gap-s" style="margin-top:.6rem" role="group" aria-label="揀運算符號">'+
       ["+","−","×","÷"].map(function(op){
@@ -26323,18 +26329,23 @@ function verticalScratchHtml(ses){
       }).join("")+"</div>"+
       '<label style="display:block;margin-top:.8rem;font-weight:800">第一個數（可填分數 3/4、帶分數 1 1/2）'+
       '<input data-no-i18n id="vertical-a" inputmode="decimal" autocomplete="off" value="'+esc(sc.a)+
-      '" placeholder="345 或 3/4" style="'+inputStyle+'"></label>'+verticalFracBoxHtml(sc,"a")+
+      '" placeholder="345、-5 或 -3/4" style="'+inputStyle+'"></label>'+verticalFracBoxHtml(sc,"a")+
       '<label style="display:block;margin-top:.6rem;font-weight:800">第二個數（可填分數 3/4、帶分數 1 1/2）'+
       '<input data-no-i18n id="vertical-b" inputmode="decimal" autocomplete="off" value="'+esc(sc.b)+
-      '" placeholder="278 或 1 1/2" style="'+inputStyle+'"></label>'+verticalFracBoxHtml(sc,"b")+
+      '" placeholder="278、-8 或 1 1/2" style="'+inputStyle+'"></label>'+verticalFracBoxHtml(sc,"b")+
       '<div class="flex gap-s" style="margin-top:.5rem;flex-wrap:wrap">'+
       '<button type="button" class="pick" data-vfrac="a" style="min-height:48px;padding:0 1rem;font-weight:800">第一個數填分數 ／</button>'+
-      '<button type="button" class="pick" data-vfrac="b" style="min-height:48px;padding:0 1rem;font-weight:800">第二個數填分數 ／</button></div>'+
+      '<button type="button" class="pick" data-vfrac="b" style="min-height:48px;padding:0 1rem;font-weight:800">第二個數填分數 ／</button>'+
+      '<button type="button" class="pick" data-vsign="a" style="min-height:48px;padding:0 1rem;font-weight:900">第一個數 ± 負號</button>'+
+      '<button type="button" class="pick" data-vsign="b" style="min-height:48px;padding:0 1rem;font-weight:900">第二個數 ± 負號</button></div>'+
       '<div id="vertical-preview" style="margin-top:.8rem;padding:.7rem .4rem;border-radius:.85rem;background:var(--surface)">'+
         verticalPreviewHtml(sc)+"</div>"+
       '<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:.45rem;margin-top:.7rem" role="group" aria-label="直式數字鍵盤">'+
-      ["7","8","9","4","5","6","1","2","3","0",".","⌫"].map(function(d){
-        return '<button type="button" class="pick" data-vdigit="'+d+'" style="min-height:56px;font-size:1.5rem;font-weight:900">'+d+"</button>";
+      ["7","8","9","4","5","6","1","2","3","0",".","−","⌫"].map(function(d){
+        return '<button type="button" class="pick" data-vdigit="'+d+'" aria-label="'+
+          (d==="−"?"負號":d==="⌫"?"刪除":"數字 "+d)+
+          '" style="min-height:56px;font-size:1.5rem;font-weight:900'+
+          (d==="⌫"?";grid-column:span 5":"")+'">'+d+"</button>";
       }).join("")+"</div>"+
       '<label style="display:block;margin-top:1rem;font-weight:800">✏️ 橫式作答（自己列式；分數撳「分數」掣）'+
       '<textarea data-no-i18n id="vertical-h" rows="3" placeholder="例：（ 3 / 4 ）＋（ 1 / 2 ）＝" '+
@@ -26345,7 +26356,8 @@ function verticalScratchHtml(ses){
       [["（□）","(  )",2],[">",">",0],["7","7",0],["8","8",0],["9","9",0],["÷","÷",0],
        ["□/□","(  /  )",5],["√□","√(  )",2],["4","4",0],["5","5",0],["6","6",0],["×","×",0],
        ["□²","²",0],["x","x",0],["1","1",0],["2","2",0],["3","3",0],["−","−",0],
-       ["π","π",0],["%","%",0],["0","0",0],[".",".",0],["=","=",0],["+","+",0]
+       ["π","π",0],["%","%",0],["0","0",0],[".",".",0],["=","=",0],["+","+",0],
+       ["−□ 負數","(− )",2],["<","<",0],["≤","≤",0],["≥","≥",0],["≠","≠",0],["⌫","⌫",0]
       ].map(function(k){
         return '<button type="button" class="pick" data-hkey="'+k[1]+'" data-hback="'+k[2]+
           '" style="min-height:58px;font-size:1.35rem;font-weight:800;border-radius:.35rem">'+k[0]+"</button>";
@@ -26388,7 +26400,9 @@ function bindVerticalScratch(ses){
     var el=document.getElementById(id);
     if(!el)return;
     el.addEventListener("input",function(){
-      sc[key]=el.value.replace(/[^0-9./ ]/g,"").slice(0,14);
+      var cleaned=el.value.replace(/−/g,"-").replace(/[^0-9./ \-]/g,"");
+      sc[key]=((cleaned.charAt(0)==="-"?"-":"")+
+        cleaned.replace(/-/g,"")).slice(0,14);
       if(el.value!==sc[key])el.value=sc[key];
       refreshPreview();
     });
@@ -26402,6 +26416,17 @@ function bindVerticalScratch(ses){
       if(!el)return;
       if(el.value.indexOf("/")<0)el.value=el.value+"/";
       sc[key]=el.value;el.focus();refreshPreview();});});
+  app.querySelectorAll("[data-vsign]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var key=b.getAttribute("data-vsign");
+      var el=document.getElementById("vertical-"+key);
+      var cur=String(sc[key]||"").replace(/−/g,"-");
+      sc[key]=cur.charAt(0)==="-"?cur.slice(1):"-"+cur;
+      if(el){el.value=sc[key];el.focus();}
+      var wEl=app.querySelector('[data-vwhole="'+key+'"]');
+      if(wEl)wEl.value=(sc[key].charAt(0)==="-"?"-":"")+
+        wEl.value.replace(/^-/,"");
+      refreshPreview();});});
   var hWork=document.getElementById("vertical-h");
   if(hWork)hWork.addEventListener("input",function(){sc.h=hWork.value.slice(0,2000);});
   function insertH(text,back){
@@ -26413,15 +26438,28 @@ function bindVerticalScratch(ses){
   }
   app.querySelectorAll("[data-hkey]").forEach(function(b){
     b.addEventListener("click",function(){
-      insertH(b.getAttribute("data-hkey"),Number(b.getAttribute("data-hback")||0));});});
+      var key=b.getAttribute("data-hkey");
+      if(key==="⌫"){
+        if(!hWork)return;
+        var st=hWork.selectionStart||0,en=hWork.selectionEnd||st;
+        if(st===en&&st>0)st--;
+        hWork.value=hWork.value.slice(0,st)+hWork.value.slice(en);
+        sc.h=hWork.value.slice(0,2000);hWork.focus();
+        try{hWork.setSelectionRange(st,st);}catch(e){}
+        return;
+      }
+      insertH(key,Number(b.getAttribute("data-hback")||0));});});
   ["a","b"].forEach(function(key){
     function upd(){
       var w=app.querySelector('[data-vwhole="'+key+'"]');
       var n=app.querySelector('[data-vnum="'+key+'"]');
       var d=app.querySelector('[data-vden="'+key+'"]');
       if(!n||!d)return;
-      var nv=n.value.replace(/[^0-9]/g,""),dv=d.value.replace(/[^0-9]/g,""),wv=w?w.value.replace(/[^0-9]/g,""):"";
-      if(nv&&dv){sc[key]=(wv?wv+" ":"")+nv+"/"+dv;
+      var nv=n.value.replace(/[^0-9]/g,""),dv=d.value.replace(/[^0-9]/g,"");
+      var wRaw=w?w.value.replace(/−/g,"-"):"";
+      var sign=wRaw.charAt(0)==="-"?"-":"";
+      var wv=wRaw.replace(/[^0-9]/g,"");
+      if(nv&&dv){sc[key]=sign+(wv?wv+" ":"")+nv+"/"+dv;
         var el=document.getElementById("vertical-"+key);if(el)el.value=sc[key];refreshPreview();}
     }
     app.querySelectorAll('[data-vwhole="'+key+'"],[data-vnum="'+key+'"],[data-vden="'+key+'"]')
