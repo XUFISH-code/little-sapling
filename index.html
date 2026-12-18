@@ -956,6 +956,12 @@ button.card-sticker{cursor:pointer}
   .xmas-music-settings select{max-width:13.5rem}
   .xmas-music-settings input[type="range"]{width:6rem}
 }
+.hfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .12em;line-height:1.05;font-size:.82em;font-weight:900}
+.hfrac-num,.hfrac-den{min-width:1.1em;padding:0 .18em;text-align:center;outline:none;border-radius:.2em}
+.hfrac-den{border-top:.14em solid currentColor;padding-top:.08em}
+.hfrac-num:focus,.hfrac-den:focus{background:color-mix(in srgb,var(--gold) 30%,transparent);box-shadow:0 0 0 2px var(--gold)}
+.h-editor{min-height:4.6rem;white-space:pre-wrap;word-break:break-word;cursor:text}
+.h-editor:focus{outline:3px solid color-mix(in srgb,var(--gold) 65%,transparent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -12044,6 +12050,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-horizontal-stacked-fractions",date:"2026年12月18日",
+   title:"🧮 橫式分數改上下疊顯示：分子上、分母下",
+   items:["橫式作答嘅分數唔再用 3/4 斜線寫法，改為真正上下疊顯示：分子喺上、橫線喺中間、分母喺下，同課本寫法一樣。撳數學鍵盤分數鍵會直接出上下疊分數框，游標入分子填，填完撳分母填；自己打 3/4 亦會自動轉做上下疊。",
+     "帶分數、負分數都照樣上下疊顯示。草稿照舊只幫列式，唔會自動計算、唔會俾答案。"]},
   {id:"2026-12-18-english-speaking-chat",date:"2026年12月18日",
    title:"🎧 新增「英語對話練習」：講一句跟一句＋同 App 傾計",
    items:["「更多」入面新增「對話」，考試主頁亦有入口。跟讀模式有學校、購物、餐廳、問路、自我介紹、朋友與興趣 6 個情境共 36 句：撳 🔊 聽一次或者 🐢 慢速聽，再撳 🎤 跟住讀（或者打字），App 會評分同話你知漏咗邊啲字。",
@@ -26724,6 +26734,42 @@ function verticalFracBoxHtml(sc,key){
    '<input data-no-i18n data-vden="'+key+'" inputmode="numeric" placeholder="分母" value="'+den+'" aria-label="分母" style="'+st+'"></span>'+
    '<span class="dim small">填分子分母，自動入上面個數</span></div>';
 }
+
+function hFracHtml(num,den){
+  return '<span class="hfrac" data-no-i18n contenteditable="false" aria-label="分數 '+esc(num)+' 分之 '+esc(den)+'">'+
+    '<span class="hfrac-num" contenteditable="true" aria-label="分子">'+esc(num)+'</span>'+
+    '<span class="hfrac-den" contenteditable="true" aria-label="分母">'+esc(den)+'</span></span>';
+}
+function horizontalHtml(text){
+  var src=String(text||""),out="",last=0,m;
+  var re=/(\d+)\s+(\d+)\s*\/\s*(\d+)|([□\d]+(?:\.\d+)?)\s*\/\s*([□\d]+(?:\.\d+)?)/g;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index)).replace(/\n/g,"<br>");
+    if(m[1]!=null)out+=esc(m[1])+" "+hFracHtml(m[2],m[3]);
+    else out+=hFracHtml(m[4],m[5]);
+    last=m.index+m[0].length;
+  }
+  out+=esc(src.slice(last)).replace(/\n/g,"<br>");
+  return out;
+}
+function horizontalPlain(root){
+  var out="";
+  (function walk(node){
+    node.childNodes.forEach(function(n){
+      if(n.nodeType===3){out+=n.textContent;return;}
+      if(n.nodeType!==1)return;
+      if(n.classList&&n.classList.contains("hfrac")){
+        var num=n.querySelector(".hfrac-num"),den=n.querySelector(".hfrac-den");
+        out+=((num&&num.textContent.trim())||"□")+"/"+((den&&den.textContent.trim())||"□");
+        return;
+      }
+      if(n.tagName==="BR"){out+="\n";return;}
+      walk(n);
+      if(n.tagName==="DIV")out+="\n";
+    });
+  })(root);
+  return out.replace(/\n+$/,"");
+}
 function verticalScratchHtml(ses){
   if(ses.subject!=="math")return "";
   var sc=verticalScratch(ses);
@@ -26761,20 +26807,25 @@ function verticalScratchHtml(ses){
           '" style="min-height:56px;font-size:1.5rem;font-weight:900'+
           (d==="⌫"?";grid-column:span 5":"")+'">'+d+"</button>";
       }).join("")+"</div>"+
-      '<label style="display:block;margin-top:1rem;font-weight:800">✏️ 橫式作答（自己列式；分數撳「分數」掣）'+
-      '<textarea data-no-i18n id="vertical-h" rows="3" placeholder="例：（ 3 / 4 ）＋（ 1 / 2 ）＝" '+
+      '<div style="margin-top:1rem;font-weight:800">✏️ 橫式作答（自己列式；分數撳「分數」掣，上下疊顯示）</div>'+
+      '<div data-no-i18n class="dim" style="margin-top:.35rem;font-size:1.25rem;font-weight:800">例：'+
+        horizontalHtml("(3/4)＋(1/2)＝")+'</div>'+
+      '<div data-no-i18n id="vertical-h" class="h-editor" contenteditable="true" role="textbox" aria-multiline="true" '+
+      'aria-label="橫式作答，分數上下疊顯示" '+
       'style="display:block;width:100%;margin-top:.35rem;padding:.8rem;border-radius:.85rem;border:2px solid var(--border);'+
-      'background:var(--surface);color:var(--text);font-size:1.4rem;line-height:1.7;resize:vertical">'+
-      esc(sc.h||"")+"</textarea></label>"+
+      'background:var(--surface);color:var(--text);font-size:1.55rem;line-height:1.55">'+
+      horizontalHtml(sc.h||"")+"</div>"+
       '<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:.6rem" role="group" aria-label="數學鍵盤">'+
       [["（□）","(  )",2],[">",">",0],["7","7",0],["8","8",0],["9","9",0],["÷","÷",0],
-       ["□/□","(  /  )",5],["√□","√(  )",2],["4","4",0],["5","5",0],["6","6",0],["×","×",0],
+       ["□/□","__FRAC__",0],["√□","√(  )",2],["4","4",0],["5","5",0],["6","6",0],["×","×",0],
        ["□²","²",0],["x","x",0],["1","1",0],["2","2",0],["3","3",0],["−","−",0],
        ["π","π",0],["%","%",0],["0","0",0],[".",".",0],["=","=",0],["+","+",0],
        ["−□ 負數","(− )",2],["<","<",0],["≤","≤",0],["≥","≥",0],["≠","≠",0],["⌫","⌫",0]
       ].map(function(k){
+        var label=k[1]==="__FRAC__"?hFracHtml("□","□"):k[0];
         return '<button type="button" class="pick" data-hkey="'+k[1]+'" data-hback="'+k[2]+
-          '" style="min-height:58px;font-size:1.35rem;font-weight:800;border-radius:.35rem">'+k[0]+"</button>";
+          '" aria-label="'+(k[1]==="__FRAC__"?"分數，分子上分母下":k[0])+
+          '" style="min-height:58px;font-size:1.35rem;font-weight:800;border-radius:.35rem">'+label+"</button>";
       }).join("")+"</div>"+
       '<button type="button" class="btn btn-ghost" id="vertical-clear" style="margin-top:.8rem;padding:.6rem 1.1rem">清除呢題草稿</button>'+
       "</div>";
@@ -26842,25 +26893,160 @@ function bindVerticalScratch(ses){
         wEl.value.replace(/^-/,"");
       refreshPreview();});});
   var hWork=document.getElementById("vertical-h");
-  if(hWork)hWork.addEventListener("input",function(){sc.h=hWork.value.slice(0,2000);});
+  function hSync(){if(hWork)sc.h=horizontalPlain(hWork).slice(0,2000);}
+  function hCaretOffset(){
+    var sel=window.getSelection();
+    if(!hWork||!sel.rangeCount)return horizontalPlain(hWork).length;
+    var node=sel.anchorNode,off=sel.anchorOffset,total=0,found=false;
+    (function walk(n){
+      if(found)return;
+      if(n===node){
+        if(n.nodeType===3)total+=off;
+        else{
+          for(var i=0;i<off&&i<n.childNodes.length;i++){
+            var c=n.childNodes[i];
+            if(c.nodeType===3)total+=c.textContent.length;
+            else if(c.classList&&c.classList.contains("hfrac"))total+=horizontalPlain(c).length;
+            else if(c.tagName==="BR")total+=1;
+            else total+=horizontalPlain(c).length;
+          }
+        }
+        found=true;return;
+      }
+      if(n.nodeType===3){total+=n.textContent.length;return;}
+      if(n.nodeType!==1)return;
+      if(n.classList&&n.classList.contains("hfrac")){
+        var num=n.querySelector(".hfrac-num"),den=n.querySelector(".hfrac-den");
+        var nv=(num&&num.textContent.trim())||"□",dv=(den&&den.textContent.trim())||"□";
+        if(num&&(node===num||num.contains(node))){total+=Math.min(off,nv.length);found=true;return;}
+        if(den&&(node===den||den.contains(node))){total+=nv.length+1+Math.min(off,dv.length);found=true;return;}
+        total+=nv.length+1+dv.length;return;
+      }
+      if(n.tagName==="BR"){total+=1;return;}
+      n.childNodes.forEach(walk);
+    })(hWork);
+    return total;
+  }
+  function hSetCaret(offset){
+    if(!hWork)return;
+    hWork.focus();
+    var sel=window.getSelection(),range=document.createRange(),remaining=offset,placed=false;
+    (function walk(n){
+      if(placed)return;
+      if(n.nodeType===3){
+        if(remaining<=n.textContent.length){range.setStart(n,remaining);placed=true;}
+        else remaining-=n.textContent.length;
+        return;
+      }
+      if(n.nodeType!==1)return;
+      if(n.classList&&n.classList.contains("hfrac")){
+        var num=n.querySelector(".hfrac-num"),den=n.querySelector(".hfrac-den");
+        var nv=(num&&num.textContent.trim())||"□",dv=(den&&den.textContent.trim())||"□";
+        if(remaining<nv.length){
+          var tn=num.firstChild;
+          if(tn)range.setStart(tn,Math.min(remaining,tn.textContent.length));
+          else range.setStart(num,0);
+          placed=true;return;
+        }
+        if(remaining===nv.length+1+dv.length){
+          range.setStartAfter(n);placed=true;return;
+        }
+        if(remaining>nv.length&&remaining<nv.length+1+dv.length){
+          var td=den.firstChild;
+          if(td)range.setStart(td,Math.min(remaining-nv.length-1,td.textContent.length));
+          else range.setStart(den,0);
+          placed=true;return;
+        }
+        remaining-=nv.length+1+dv.length;return;
+      }
+      if(n.tagName==="BR"){
+        if(remaining===0){range.setStartBefore(n);placed=true;}
+        else remaining-=1;
+        return;
+      }
+      n.childNodes.forEach(walk);
+    })(hWork);
+    if(!placed){range.selectNodeContents(hWork);range.collapse(false);}
+    else range.collapse(true);
+    sel.removeAllRanges();sel.addRange(range);
+  }
+  function hRerender(keepCaret){
+    if(!hWork)return;
+    var off=keepCaret?hCaretOffset():null;
+    hSync();
+    hWork.innerHTML=horizontalHtml(sc.h);
+    if(keepCaret)hSetCaret(off);
+  }
+  if(hWork){
+    hWork.addEventListener("input",function(){
+      var sel=window.getSelection();
+      var inFrac=sel.anchorNode&&sel.anchorNode.parentElement&&
+        sel.anchorNode.parentElement.closest&&sel.anchorNode.parentElement.closest(".hfrac");
+      hSync();
+      if(!inFrac&&/[□\d]\s*\/\s*[□\d]/.test(sc.h))hRerender(true);
+    });
+    hWork.addEventListener("blur",function(){hRerender(false);});
+    hWork.addEventListener("paste",function(e){
+      e.preventDefault();
+      var text=(e.clipboardData||window.clipboardData).getData("text");
+      document.execCommand("insertText",false,text);
+    });
+  }
   function insertH(text,back){
     if(!hWork)return;
-    var start=hWork.selectionStart||hWork.value.length;
-    hWork.value=hWork.value.slice(0,start)+text+hWork.value.slice(hWork.selectionEnd||start);
-    sc.h=hWork.value.slice(0,2000);hWork.focus();
-    try{var pos=start+text.length-(back||0);hWork.setSelectionRange(pos,pos);}catch(e){}
+    hWork.focus();
+    var sel=window.getSelection();
+    if(!sel.rangeCount||!hWork.contains(sel.anchorNode))hSetCaret(horizontalPlain(hWork).length);
+    sel=window.getSelection();
+    var range=sel.getRangeAt(0);
+    var fracEl=range.startContainer.parentElement&&range.startContainer.parentElement.closest?
+      range.startContainer.parentElement.closest(".hfrac"):null;
+    if(text==="__FRAC__"){
+      if(fracEl){range.setStartAfter(fracEl);range.collapse(true);}
+      else range.deleteContents();
+      var wrap=document.createElement("span");
+      wrap.innerHTML=hFracHtml("□","□");
+      var node=wrap.firstChild;
+      range.insertNode(node);
+      var num=node.querySelector(".hfrac-num");
+      range.selectNodeContents(num);
+      sel.removeAllRanges();sel.addRange(range);
+      hSync();return;
+    }
+    if(fracEl&&!/^[0-9.]$/.test(text)){
+      range.setStartAfter(fracEl);range.collapse(true);
+      sel.removeAllRanges();sel.addRange(range);
+      range=sel.getRangeAt(0);fracEl=null;
+    }
+    if(fracEl&&range.startContainer.parentElement.textContent.trim()==="□"){
+      range.selectNodeContents(range.startContainer.parentElement);
+    }else range.deleteContents();
+    var tn=document.createTextNode(text);
+    range.insertNode(tn);
+    var pos=Math.max(0,text.length-(back||0));
+    range.setStart(tn,pos);range.collapse(true);
+    sel.removeAllRanges();sel.addRange(range);
+    hSync();
+    if(/[□\d]\s*\/\s*[□\d]/.test(sc.h)&&!fracEl)hRerender(true);
   }
   app.querySelectorAll("[data-hkey]").forEach(function(b){
     b.addEventListener("click",function(){
       var key=b.getAttribute("data-hkey");
       if(key==="⌫"){
         if(!hWork)return;
-        var st=hWork.selectionStart||0,en=hWork.selectionEnd||st;
-        if(st===en&&st>0)st--;
-        hWork.value=hWork.value.slice(0,st)+hWork.value.slice(en);
-        sc.h=hWork.value.slice(0,2000);hWork.focus();
-        try{hWork.setSelectionRange(st,st);}catch(e){}
-        return;
+        hWork.focus();
+        var sel=window.getSelection();
+        if(!sel.rangeCount||!hWork.contains(sel.anchorNode)){
+          hSetCaret(horizontalPlain(hWork).length);sel=window.getSelection();}
+        var range=sel.getRangeAt(0);
+        var fracEl=range.startContainer.parentElement&&range.startContainer.parentElement.closest?
+          range.startContainer.parentElement.closest(".hfrac"):null;
+        if(range.collapsed&&fracEl&&
+           range.startContainer.parentElement.textContent.trim()==="□"){
+          fracEl.remove();hSync();return;
+        }
+        document.execCommand("delete",false,null);
+        hSync();return;
       }
       insertH(key,Number(b.getAttribute("data-hback")||0));});});
   ["a","b"].forEach(function(key){
