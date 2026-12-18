@@ -11911,6 +11911,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-mock-past-papers",date:"2026年12月18日",
+   title:"📄 新增「仿歷屆呈分試」專區：按呈分試格式自製仿卷",
+   items:["「更多」入面新增「呈分試」，考試主頁亦有入口。專區有 2023、2024、2025 年度仿卷，涵蓋小五下學期、小六上學期、小六下學期，中、英、數、常四科合共 36 份，每份 20 題、滿分 100 分，並標明建議作答時間同分部格式。",
+     "重要：呢啲係按香港小學呈分試格式、題型同難度自製嘅仿卷，唔係教育局或學校歷屆真題，唔會抄原文。同一份仿卷題目固定，方便重做比較進步；成績、錯題本、弱項分析、獎勵同排名照常記錄。"]},
   {id:"2026-12-18-remember-login-highlight",date:"2026年12月18日",
    title:"⭐【高亮】記住帳戶：曾經登入過，一撳登入就直接入",
    items:["登入主頁會記住帳戶（只記登入狀態，唔存明文密碼）：登出或者重開之後，撳「⭐ 一撳登入」就直接入，唔使再入密碼。重新整理、跳去魔法島都唔使重新登入。",
@@ -23039,6 +23043,7 @@ var ICONS={
   contact:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg>',
   wrong:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m9.5 9.5 5 5"/><path d="m14.5 9.5-5 5"/></svg>',
   p6:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M21.4 10.2 12 5 2.6 10.2a1 1 0 0 0 0 1.8L12 17l9.4-5a1 1 0 0 0 0-1.8Z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg>',
+  past:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>',
   essay:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M20.2 12.2a6 6 0 0 0-8.5-8.5L5 10.5V19h8.5Z"/><path d="m16 8-9.6 9.6"/><path d="M17.5 15H9"/></svg>'
 };
 function render(){
@@ -23120,6 +23125,7 @@ function renderMain(){
   else if(ui.tab==="bank")body=bankHtml(u);
   else if(ui.tab==="music")body=musicHtml(u);
   else if(ui.tab==="notice")body=noticeHtml(u);
+  else if(ui.tab==="past")body=pastHtml(u);
   else if(ui.tab==="p6")body=p6Html(u);
   else if(ui.tab==="contact")body=contactHtml(u);
   else body=meHtml(u);
@@ -23137,6 +23143,7 @@ function renderMain(){
   else if(ui.tab==="bank")bindBank();
   else if(ui.tab==="music")bindMusic(u);
   else if(ui.tab==="notice")bindNotice(u);
+  else if(ui.tab==="past")bindPast(u);
   else if(ui.tab==="p6")bindP6(u);
   else if(ui.tab==="contact")bindContact(u);
   else bindMe(u);
@@ -23158,12 +23165,12 @@ function renderMain(){
 /* 小作文發佈唔入底部／「更多」：入口係所有頁面右邊嘅直書側掣，
    撳落去由右邊展開抽屜（排名頁排喺「交換／更新排名」下面） */
 var NAV_ALL_PAGES=["exam","learn","rank","rewards","notice",
-  "p6","bank","card","tree","music","save","contact","guide","me","wrong"];
+  "past","p6","bank","card","tree","music","save","contact","guide","me","wrong"];
 var NAV_LABELS={exam:"考試",learn:"學習",rank:"排名",rewards:"獎勵",notice:"通告",
-  p6:"升中",bank:"題庫",card:"名片",tree:"樹苗",music:"編曲",save:"存檔",contact:"聯絡",guide:"教學",
+  past:"呈分試",p6:"升中",bank:"題庫",card:"名片",tree:"樹苗",music:"編曲",save:"存檔",contact:"聯絡",guide:"教學",
   me:"我的",wrong:"錯題本",essay:"小作文",more:"更多"};
 var NAV_DEFAULT_BOTTOM=["exam","learn","rank","rewards","notice","more"];
-var NAV_DEFAULT_MORE=["wrong","p6","bank","card","tree","music","save","contact","guide","me"];
+var NAV_DEFAULT_MORE=["past","wrong","p6","bank","card","tree","music","save","contact","guide","me"];
 var NAV_ORDER_KEY="hk-exam-share-nav-order-v1";
 var NAV_LAYOUT_KEY="hk-exam-share-nav-layout-v2";
 /* 每位用戶各自自定頁面選擇：底部同「更多」嘅組成同次序按用戶
@@ -25384,6 +25391,7 @@ function homeHtml(u){
     '<button type="button" class="btn btn-whatsapp" data-save-whatsapp style="padding:.55rem 1rem">💬 傳存檔碼去 WhatsApp</button></div>'+
   xmasBannerHtml(u)+
   p6HomeBannerHtml(u)+
+  pastHomeBannerHtml(u)+
   treeSummaryCardHtml(u)+
   learnHomeCardHtml(u)+
   '<section><h2>1. 揀年級</h2><div class="grid3" style="margin-top:.65rem" role="group" aria-label="選擇年級">'+
@@ -25519,6 +25527,9 @@ function bindHome(u){
       else if(bal.anyBlocked)
         toast("好叻！轉玩"+subjectShortName(picked)+"，"+subjectsForGrade(u.grade).length+"科一齊進步 🌈💪");
     });});
+  app.querySelectorAll("[data-go-past]").forEach(function(b){
+    b.addEventListener("click",function(){
+      ui.tab="past";window.scrollTo(0,0);render();});});
   document.getElementById("home-card-btn").addEventListener("click",function(){
     ui.tab="card";ui.cardViewId=null;ui.cardMottoEditing=false;window.scrollTo(0,0);render();});
   document.getElementById("switch-btn").addEventListener("click",function(){ui.modal="picker";render();});
@@ -25789,6 +25800,240 @@ function startExamTimer(){
     if(el)el.textContent="⏱ "+fmtClock(ui.session.elapsed);
   },1000);
 }
+
+/* ===== 仿歷屆呈分試專區 =====
+   按香港小學呈分試（小五下學期、小六上／下學期）格式、題型同難度
+   自製仿卷，標明年度／年級階段／科目；唔係教育局或學校真題，
+   唔抄原文。每份卷用固定種子由同年級自製題庫抽 20 題，
+   同一份卷每次題目相同，方便重做比較；選項次序亦固定。
+   成績經正常 submitExam 記錄（排名、錯題本、弱項、獎勵照常）。 */
+var PAST_YEARS=[2025,2024,2023];
+var PAST_STAGES=[
+  {id:"p5b",grade:5,label:"小五下學期",short:"小五下"},
+  {id:"p6a",grade:6,label:"小六上學期",short:"小六上"},
+  {id:"p6b",grade:6,label:"小六下學期",short:"小六下"}];
+var PAST_SUBJECTS=["zh","en","math","gs"];
+var PAST_TIME={zh:45,en:45,math:40,gs:30};
+var PAST_SECTIONS={
+  zh:[["甲部 · 語文知識",8],["乙部 · 閱讀理解",7],["丙部 · 語文運用與推斷",5]],
+  en:[["Part A · Grammar & Vocabulary",8],["Part B · Reading Comprehension",7],["Part C · Usage & Inference",5]],
+  math:[["甲部 · 數與代數",8],["乙部 · 度量、圖形與空間",6],["丙部 · 應用題與數據處理",6]],
+  gs:[["甲部 · 知識理解",8],["乙部 · 生活應用",6],["丙部 · 分析與判斷",6]]};
+function pastPaperId(year,stage,subject){return year+"-"+stage+"-"+subject;}
+function pastStage(id){return PAST_STAGES.filter(function(x){return x.id===id;})[0]||PAST_STAGES[1];}
+function pastPaperMeta(id){
+  var parts=String(id||"").split("-");
+  var year=Number(parts[0]),stage=pastStage(parts[1]),subject=parts[2];
+  if(PAST_YEARS.indexOf(year)<0||PAST_SUBJECTS.indexOf(subject)<0)return null;
+  return {id:id,year:year,stage:stage.id,stageLabel:stage.label,grade:stage.grade,
+    subject:subject,time:PAST_TIME[subject],
+    title:"仿"+year+"年度 · "+stage.label+" · "+SUBJECT_META[subject].name.split(" ")[0]+"科呈分試仿卷"};
+}
+function pastAllPapers(){
+  var out=[];
+  PAST_YEARS.forEach(function(y){PAST_STAGES.forEach(function(st){
+    PAST_SUBJECTS.forEach(function(sub){out.push(pastPaperMeta(pastPaperId(y,st.id,sub)));});
+  });});
+  return out;
+}
+function pastSeed(str){
+  var h=2166136261;
+  for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}
+  return h>>>0;
+}
+function pastRng(seed){
+  var a=seed>>>0;
+  return function(){
+    a|=0;a=a+0x6D2B79F5|0;
+    var t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function pastSectionOf(subject,text){
+  var t=String(text||"");
+  if(subject==="zh"){
+    if(/短文|閱讀理解|作者|主要說明|主要內容|目的是|這段文字/.test(t))return 1;
+    if(/推斷|為甚麼|原因|最適合|哪一項|不正確|有語病|論據|修辭|比喻|擬人|排比|誇張/.test(t))return 2;
+    return 0;
+  }
+  if(subject==="en"){
+    if(/^Read:|passage|writer|main point|according/i.test(t))return 1;
+    if(/closest in meaning|although|despite|unless|whether|reported|passive|conditional|inference/i.test(t))return 2;
+    return 0;
+  }
+  if(subject==="math"){
+    if(/面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向/.test(t))return 1;
+    if(/元|售|買|人|公里|小時|速率|平均|機會|折扣|減價|共有|剩下|圖表|數據/.test(t))return 2;
+    return 0;
+  }
+  if(/為甚麼|主要原因|影響|關係|公平測試|如果|下列哪一項.*有助|分析/.test(t))return 2;
+  if(/應該|行為|方法|預防|保護|節約|環保|安全|健康|禮讓/.test(t))return 1;
+  return 0;
+}
+function pastQuestions(meta){
+  var pool=poolOf(meta.subject,meta.grade)||[];
+  var rng=pastRng(pastSeed(meta.id));
+  var bySection=[[],[],[]];
+  pool.forEach(function(raw,idx){
+    bySection[pastSectionOf(meta.subject,raw[0])].push({raw:raw,idx:idx,
+      score:questionChallengeScore(meta.subject,raw),tie:rng()});
+  });
+  var picked=[],used={},usedSig={};
+  PAST_SECTIONS[meta.subject].forEach(function(sec,si){
+    var quota=sec[1],take=[];
+    function tryTake(list){
+      list.slice().sort(function(a,b){return a.tie-b.tie;}).forEach(function(c){
+        if(take.length>=quota||used[c.idx])return;
+        var sig=questionSignature(c.raw[0]);
+        if(usedSig[sig])return;
+        used[c.idx]=1;usedSig[sig]=1;take.push(c);
+      });
+    }
+    tryTake(bySection[si]);
+    if(take.length<quota){
+      var rest=[];
+      bySection.forEach(function(list,li){if(li!==si)rest=rest.concat(list);});
+      tryTake(rest);
+    }
+    take.sort(function(a,b){return a.score-b.score;});
+    take.forEach(function(c){
+      picked.push({raw:c.raw,idx:c.idx,score:c.score,section:sec[0]});
+    });
+  });
+  /* 最難 6 題標挑戰題（額外經驗照常），位置跟分部唔郁 */
+  var hardest=picked.slice().sort(function(a,b){return b.score-a.score;})
+    .slice(0,6).map(function(c){return c.idx;});
+  picked.forEach(function(c){c.challenge=hardest.indexOf(c.idx)>=0;});
+  return picked.slice(0,20);
+}
+var PAST_BEST_KEY="hk-exam-past-best-v1";
+function pastBestMap(){
+  try{return JSON.parse(localStorage.getItem(PAST_BEST_KEY)||"{}")||{};}
+  catch(e){return {};}
+}
+function pastBest(u,id){
+  var best=null;
+  attemptsOf(u.id).forEach(function(a){
+    if(a.pastId===id&&(best===null||a.score>best))best=a.score;});
+  var stored=pastBestMap()[userNameKey(u.name)+"|"+id];
+  if(typeof stored==="number"&&(best===null||stored>best))best=stored;
+  return best;
+}
+function recordPastBest(u,id,score){
+  try{
+    var map=pastBestMap(),key=userNameKey(u.name)+"|"+id;
+    if(typeof map[key]!=="number"||score>map[key])map[key]=score;
+    localStorage.setItem(PAST_BEST_KEY,JSON.stringify(map));
+  }catch(e){}
+}
+function pastHomeBannerHtml(u){
+  return '<section class="card" style="padding:1rem 1.25rem;border:2px solid var(--gold)">'+
+    '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
+    '<span style="font-size:1.5rem" aria-hidden>📄</span>'+
+    '<div class="flex1"><b>仿歷屆呈分試專區</b>'+
+    '<div class="dim small" style="line-height:1.7">2023–2025 年度 · 小五下至小六下 · 中英數常 36 份仿卷，按呈分試格式自製，唔係真題。</div></div>'+
+    '<button type="button" class="btn btn-gold" data-go-past style="padding:.6rem 1.1rem">去做仿卷 →</button>'+
+    "</div></section>";
+}
+function pastHtml(u){
+  if(!ui.pastYear)ui.pastYear=2025;
+  if(!ui.pastStage)ui.pastStage=(u.grade===5?"p5b":"p6a");
+  if(!ui.pastSubject)ui.pastSubject="all";
+  var papers=pastAllPapers().filter(function(m){
+    return m.year===ui.pastYear&&m.stage===ui.pastStage&&
+      (ui.pastSubject==="all"||m.subject===ui.pastSubject);});
+  var doneCount=pastAllPapers().filter(function(m){return pastBest(u,m.id)!==null;}).length;
+  var h='<div class="stack">'+
+  '<section class="paper" style="padding:1.25rem">'+
+    '<h2 style="margin:0">📄 仿歷屆呈分試專區</h2>'+
+    '<p class="dim small" style="line-height:1.8;margin:.6rem 0 0">按香港小學呈分試格式、題型同難度自製嘅仿卷，標明年度、年級階段同科目。'+
+    '<b>唔係教育局或學校歷屆真題，唔抄原文。</b>每份 20 題、滿分 100 分、60 分合格；同一份卷題目固定，重做可以比較進步。'+
+    '成績、錯題本、弱項分析、獎勵同排名照常記錄。你已完成 '+doneCount+' / 36 份。</p></section>'+
+  '<section><h3>1. 揀年度（仿卷）</h3><div class="grid3" style="margin-top:.6rem">'+
+    PAST_YEARS.map(function(y){
+      return '<button type="button" class="pick" data-past-year="'+y+'" aria-pressed="'+
+        (ui.pastYear===y)+'">仿'+y+'年度</button>';}).join("")+"</div></section>"+
+  '<section><h3>2. 揀呈分階段</h3><div class="grid3" style="margin-top:.6rem">'+
+    PAST_STAGES.map(function(st){
+      return '<button type="button" class="pick" data-past-stage="'+st.id+'" aria-pressed="'+
+        (ui.pastStage===st.id)+'">'+st.label+"</button>";}).join("")+"</div></section>"+
+  '<section><h3>3. 揀科目</h3><div class="grid3" style="margin-top:.6rem">'+
+    [["all","全部四科"]].concat(PAST_SUBJECTS.map(function(s){
+      return [s,SUBJECT_META[s].name.split(" ")[0]+"科"];})).map(function(o){
+      return '<button type="button" class="pick" data-past-subject="'+o[0]+'" aria-pressed="'+
+        (ui.pastSubject===o[0])+'">'+o[1]+"</button>";}).join("")+"</div>"+
+    '<p class="dim small" style="margin:.55rem 0 0;line-height:1.7">數學／常識仿卷跟考試頁試卷語言選擇（而家：'+
+      langLabel(ui.homeLang||"zh")+'）；去考試頁「3. 揀試卷語言」可以改。</p></section>'+
+  '<section><h3 style="margin-bottom:.65rem">仿卷列表</h3><div class="stack">'+
+    papers.map(function(m){
+      var meta=SUBJECT_META[m.subject],best=pastBest(u,m.id);
+      return '<div class="card" style="padding:1rem;border-left:6px solid '+meta.color+'">'+
+        '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
+        '<span class="subj-ico" style="background:'+meta.color+'" aria-hidden>'+meta.short+"</span>"+
+        '<div class="flex1"><b>'+esc(m.title)+"</b>"+
+        '<div class="dim small" style="line-height:1.7;margin-top:.2rem">20 題 · 滿分 100 · 建議 '+m.time+' 分鐘 · '+
+          PAST_SECTIONS[m.subject].map(function(s){return s[0]+" "+s[1]+" 題";}).join(" · ")+
+          (best!==null?' · <b style="color:var(--green)">最佳 '+best+' 分</b>':" · 未做過")+"</div></div>"+
+        '<button type="button" class="btn btn-red" data-past-start="'+m.id+
+          '" style="padding:.65rem 1.1rem">'+(best!==null?"再做一次":"開始仿卷")+" ✏️</button>"+
+        "</div></div>";
+    }).join("")+"</div></section></div>";
+  return h;
+}
+function bindPast(u){
+  app.querySelectorAll("[data-past-year]").forEach(function(b){
+    b.addEventListener("click",function(){ui.pastYear=Number(b.getAttribute("data-past-year"));render();});});
+  app.querySelectorAll("[data-past-stage]").forEach(function(b){
+    b.addEventListener("click",function(){ui.pastStage=b.getAttribute("data-past-stage");render();});});
+  app.querySelectorAll("[data-past-subject]").forEach(function(b){
+    b.addEventListener("click",function(){ui.pastSubject=b.getAttribute("data-past-subject");render();});});
+  app.querySelectorAll("[data-past-start]").forEach(function(b){
+    b.addEventListener("click",function(){
+      startPastExam(b.getAttribute("data-past-start"),ui.homeLang);});});
+}
+function startPastExam(id,lang){
+  var meta=pastPaperMeta(id),u=currentUser();
+  if(!meta||!u)return;
+  lang=paperLang(meta.subject,lang);
+  var level=summarize(u).level;
+  var plan={level:level,total:20,challenge:6,base:14,label:"仿呈分試"};
+  var titleBonus=wornTitleBonus(u);
+  var rng=pastRng(pastSeed(meta.id+"|options"));
+  var questions=pastQuestions(meta).map(function(c){
+    var opts=c.raw[1].map(function(text,i){return {text:text,correct:i===0,orig:i};});
+    for(var i=opts.length-1;i>0;i--){
+      var j=Math.floor(rng()*(i+1)),tmp=opts[i];opts[i]=opts[j];opts[j]=tmp;
+    }
+    var eliminated=-1;
+    if(titleBonus.elimPct>0&&opts.length>2&&Math.random()*100<titleBonus.elimPct){
+      var wrongIdx=opts.map(function(o,i){return o.correct?-1:i;})
+        .filter(function(i){return i>=0;});
+      eliminated=wrongIdx[Math.floor(Math.random()*wrongIdx.length)];
+    }
+    return {text:c.raw[0],options:opts,explain:c.raw[2],
+      challenge:!!c.challenge,sourceGrade:meta.grade,eliminated:eliminated,
+      hintEliminated:false,qIdx:c.idx,section:c.section};
+  });
+  ui.session={grade:meta.grade,subject:meta.subject,lang:lang,index:0,elapsed:0,
+    level:level,plan:plan,pastPaper:meta,
+    answers:questions.map(function(){return null;}),
+    confirmSubmit:false,confirmQuit:false,
+    titleId:titleBonus.item?titleBonus.item.id:null,
+    titleName:titleBonus.item?titleBonus.item.name:"",
+    titleEmoji:titleBonus.item?titleBonus.item.emoji:"",
+    titleXpPct:titleBonus.xpPct,titleElimPct:titleBonus.elimPct,titleRank:titleBonus.rank,
+    titleAbility:titleBonus.ability,titleValue:titleBonus.value,
+    titleSubject:titleBonus.subject,
+    titleEffectGender:titleEffectOf(u,titleBonus.ability).gender,
+    hintLeft:titleBonus.ability==="hint"?1:0,hintUsed:0,
+    eliminatedCount:questions.filter(function(q){return q.eliminated>=0;}).length,
+    questions:questions};
+  ui.finished=null;ui.tab="past";
+  window.scrollTo(0,0);render();
+  startExamTimer();
+}
+
 function examHtml(){
   var ses=ui.session,u=currentUser(),meta=SUBJECT_META[ses.subject];
   var q=ses.questions[ses.index];
@@ -25810,7 +26055,7 @@ function examHtml(){
     '<button type="button" class="icon-btn" id="quit-btn" aria-label="離開考試" '+
       'style="border:1px solid var(--border);background:var(--surface)">✕</button>'+
     '<div class="flex1"><p class="trunc" style="margin:0;font-weight:900">'+
-      gradeName(ses.grade)+" · "+meta.name+"模擬卷"+
+      (ses.pastPaper?esc(ses.pastPaper.title):gradeName(ses.grade)+" · "+meta.name+"模擬卷")+
       (ses.lang==="en"?"（English 英文版）":"")+
       "（Lv."+ses.level+" "+ses.plan.label+"）</p>"+
     '<p class="dim tiny" style="margin:0;font-weight:700">'+esc(u.name)+" · 已答 "+
@@ -25853,6 +26098,7 @@ function examHtml(){
   h+='<section class="paper'+(fxFreshQ?" fx-q-in":"")+'" style="padding:1.25rem">'+
     '<p class="num small" style="margin:0;font-weight:800;color:'+meta.color+'">第 '+
       (ses.index+1)+" / "+ses.questions.length+" 題 · 滿分 100 分按答對比例計"+
+      (q.section?' <span style="display:inline-block;border-radius:999px;background:var(--surface2);color:var(--dim);padding:.1rem .55rem;font-size:.75rem">'+esc(q.section)+"</span>":"")+
       (q.challenge?' <span style="display:inline-block;border-radius:999px;background:var(--gold);color:#fff;padding:.1rem .55rem;font-size:.75rem">⭐ 挑戰題 · '+
         gradeShort(q.sourceGrade)+"程度 · 同年級較難</span>":"")+"</p>"+
     '<h2 data-no-i18n class="fx-qwrap'+(fxRainKind?" fx-q-"+fxRainKind:"")+
@@ -26031,7 +26277,8 @@ function submitExam(){
     lang:ses.lang||"zh",
     score:score,correct:correct,durationSec:ses.elapsed,
     coins:earn.coins+titleCoinBonus+balanceInfo.coins,xp:xpTotal,ts:nowTs,total:total,
-    challengeTotal:challengeTotal,challengeCorrect:challengeCorrect,level:ses.level};
+    challengeTotal:challengeTotal,challengeCorrect:challengeCorrect,level:ses.level,
+    pastId:ses.pastPaper?ses.pastPaper.id:null};
   S.attempts.push(attempt);
   /* 學習三件套：錯題入錯題本、逐題更新弱項分析、結算每日任務 */
   var learnInfo=recordLearnExam(u,ses,review);
@@ -26058,7 +26305,9 @@ function submitExam(){
   ui.treeMsg="";
   var badgesAfter=badgesForUser(u);
   var levelAfter=levelFromXp(attemptsOf(u.id).reduce(function(s,a){return s+a.xp;},0)).level;
+  if(ses.pastPaper)recordPastBest(u,ses.pastPaper.id,score);
   ui.finished={grade:ses.grade,subject:ses.subject,lang:ses.lang||"zh",
+    pastPaper:ses.pastPaper||null,
     durationSec:ses.elapsed,
     userName:u.name,level:ses.level,planLabel:ses.plan.label,
     challengeTotal:challengeTotal,challengeCorrect:challengeCorrect,
@@ -26160,7 +26409,7 @@ function resultHtml(){
     h+="</div>";
   }
   h+='<section class="paper center" style="position:relative;overflow:hidden;padding:1.6rem 1.2rem">'+
-    '<p class="dim" style="margin:0;font-weight:700">'+gradeName(f.grade)+" · "+meta.name+"模擬卷成績"+
+    '<p class="dim" style="margin:0;font-weight:700">'+(f.pastPaper?esc(f.pastPaper.title)+"成績":gradeName(f.grade)+" · "+meta.name+"模擬卷成績")+
       (f.lang==="en"?"（English 英文版）":"")+"</p>"+
     '<div class="pop"><span class="num" style="font-size:5.5rem;font-weight:800;line-height:1.1;color:'+
       meta.color+'">'+f.score+'</span><span class="num dim" style="font-size:1.4rem;font-weight:700"> / 100 分</span></div>'+
@@ -26370,11 +26619,12 @@ function bindResult(){
   var f=ui.finished;
   bindTreeButtons(currentUser());
   document.getElementById("retry-btn").addEventListener("click",function(){
-    startExam(f.grade,f.subject,f.lang);});
+    if(f.pastPaper)startPastExam(f.pastPaper.id,f.lang);
+    else startExam(f.grade,f.subject,f.lang);});
   document.getElementById("result-rank-btn").addEventListener("click",function(){
     ui.finished=null;ui.tab="rank";window.scrollTo(0,0);render();});
   document.getElementById("result-home-btn").addEventListener("click",function(){
-    ui.finished=null;ui.tab="exam";window.scrollTo(0,0);render();});
+    ui.finished=null;ui.tab=f.pastPaper?"past":"exam";window.scrollTo(0,0);render();});
   document.getElementById("result-copy-save").addEventListener("click",function(){
     var saveBtnEl=this;oneClickSave(function(){saveBtnEl.textContent="✅ 已生成並複製";});});
   bindSaveWhatsappButtons();
