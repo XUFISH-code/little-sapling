@@ -12044,6 +12044,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-english-speaking-chat",date:"2026年12月18日",
+   title:"🎧 新增「英語對話練習」：講一句跟一句＋同 App 傾計",
+   items:["「更多」入面新增「對話」，考試主頁亦有入口。跟讀模式有學校、購物、餐廳、問路、自我介紹、朋友與興趣 6 個情境共 36 句：撳 🔊 聽一次或者 🐢 慢速聽，再撳 🎤 跟住讀（或者打字），App 會評分同話你知漏咗邊啲字。",
+     "傾計模式可以同 App 自由講英文：打字或者撳 🎤 講都得，App 會用英文回應、追問落去，仲會即時糾正常見文法錯（例如 I is 要講 I am）。有話題掣、提示掣同自動朗讀回應。語音輸入需要 Chrome／Android 並允許用咪；唔支援嘅瀏覽器打字一樣傾到計。"]},
   {id:"2026-12-18-negative-sign-input",date:"2026年12月18日",
    title:"➖ 列式草稿加負號：負數都列得",
    items:["橫式數學鍵盤加咗「−□ 負數」鍵，一撳出 (− ) 俾你填負數；直式第一個數／第二個數加咗「± 負號」掣，可以打 -5、-3/4、-1 1/2，直式會正確對齊顯示負號。",
@@ -23199,6 +23203,7 @@ var ICONS={
   more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
   card:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5.5 16c.5-1.4 1.4-2 2.5-2s2 .6 2.5 2"/><path d="M14 9.5h5"/><path d="M14 13h5"/></svg>',
   contact:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg>',
+  speak:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>',
   wrong:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m9.5 9.5 5 5"/><path d="m14.5 9.5-5 5"/></svg>',
   p6:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M21.4 10.2 12 5 2.6 10.2a1 1 0 0 0 0 1.8L12 17l9.4-5a1 1 0 0 0 0-1.8Z"/><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5"/><path d="M22 10v6"/></svg>',
   past:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>',
@@ -23284,6 +23289,7 @@ function renderMain(){
   else if(ui.tab==="music")body=musicHtml(u);
   else if(ui.tab==="notice")body=noticeHtml(u);
   else if(ui.tab==="past")body=pastHtml(u);
+  else if(ui.tab==="speak")body=speakHtml(u);
   else if(ui.tab==="p6")body=p6Html(u);
   else if(ui.tab==="contact")body=contactHtml(u);
   else body=meHtml(u);
@@ -23302,6 +23308,7 @@ function renderMain(){
   else if(ui.tab==="music")bindMusic(u);
   else if(ui.tab==="notice")bindNotice(u);
   else if(ui.tab==="past")bindPast(u);
+  else if(ui.tab==="speak")bindSpeak(u);
   else if(ui.tab==="p6")bindP6(u);
   else if(ui.tab==="contact")bindContact(u);
   else bindMe(u);
@@ -23323,12 +23330,12 @@ function renderMain(){
 /* 小作文發佈唔入底部／「更多」：入口係所有頁面右邊嘅直書側掣，
    撳落去由右邊展開抽屜（排名頁排喺「交換／更新排名」下面） */
 var NAV_ALL_PAGES=["exam","learn","rank","rewards","notice",
-  "past","p6","bank","card","tree","music","save","contact","guide","me","wrong"];
+  "speak","past","p6","bank","card","tree","music","save","contact","guide","me","wrong"];
 var NAV_LABELS={exam:"考試",learn:"學習",rank:"排名",rewards:"獎勵",notice:"通告",
-  past:"呈分試",p6:"升中",bank:"題庫",card:"名片",tree:"樹苗",music:"編曲",save:"存檔",contact:"聯絡",guide:"教學",
+  past:"呈分試",speak:"對話",p6:"升中",bank:"題庫",card:"名片",tree:"樹苗",music:"編曲",save:"存檔",contact:"聯絡",guide:"教學",
   me:"我的",wrong:"錯題本",essay:"小作文",more:"更多"};
 var NAV_DEFAULT_BOTTOM=["exam","learn","rank","rewards","notice","more"];
-var NAV_DEFAULT_MORE=["past","wrong","p6","bank","card","tree","music","save","contact","guide","me"];
+var NAV_DEFAULT_MORE=["speak","past","wrong","p6","bank","card","tree","music","save","contact","guide","me"];
 var NAV_ORDER_KEY="hk-exam-share-nav-order-v1";
 var NAV_LAYOUT_KEY="hk-exam-share-nav-layout-v2";
 /* 每位用戶各自自定頁面選擇：底部同「更多」嘅組成同次序按用戶
@@ -25550,7 +25557,7 @@ function homeHtml(u){
     '<button type="button" class="btn btn-whatsapp" data-save-whatsapp style="padding:.55rem 1rem">💬 傳存檔碼去 WhatsApp</button></div>'+
   xmasBannerHtml(u)+
   p6HomeBannerHtml(u)+
-  pastHomeBannerHtml(u)+
+  pastHomeBannerHtml(u)+speakHomeBannerHtml()+
   treeSummaryCardHtml(u)+
   learnHomeCardHtml(u)+
   '<section><h2>1. 揀年級</h2><div class="grid3" style="margin-top:.65rem" role="group" aria-label="選擇年級">'+
@@ -25691,6 +25698,9 @@ function bindHome(u){
   app.querySelectorAll("[data-go-past]").forEach(function(b){
     b.addEventListener("click",function(){
       ui.tab="past";window.scrollTo(0,0);render();});});
+  app.querySelectorAll("[data-go-speak]").forEach(function(b){
+    b.addEventListener("click",function(){
+      ui.tab="speak";window.scrollTo(0,0);render();});});
   document.getElementById("home-card-btn").addEventListener("click",function(){
     ui.tab="card";ui.cardViewId=null;ui.cardMottoEditing=false;window.scrollTo(0,0);render();});
   document.getElementById("switch-btn").addEventListener("click",function(){ui.modal="picker";render();});
@@ -26112,6 +26122,410 @@ function pastHomeBannerHtml(u){
     '<button type="button" class="btn btn-gold" data-go-past style="padding:.6rem 1.1rem">去做仿卷 →</button>'+
     "</div></section>";
 }
+
+/* ===== 英語對話練習 =====
+   1) 講一句跟一句：揀情境，App 朗讀一句（正常／慢速），
+      用家用咪跟讀或者打字，App 按字詞吻合度評分同提示漏咗邊啲字。
+   2) 同 App 傾計：自由英語對話，打字或者講嘢都得，App 用英文
+      回應、追問落去，並即時糾正常見文法錯（例如 I is → I am）。
+   朗讀用瀏覽器 speechSynthesis，聽寫用 SpeechRecognition
+   （Chrome／Android 支援；唔支援嘅瀏覽器自動改用打字，唔會卡住）。
+   練習紀錄只存呢部裝置，唔入存檔碼、唔影響考試進度。 */
+var SPEAK_SCENES=[
+ {id:"school",icon:"🏫",name:"學校生活",en:"At School",lines:[
+  {en:"Good morning, Miss Lee. How are you today?",zh:"早晨，李老師。你今日好嗎？"},
+  {en:"I have finished my homework. Here it is.",zh:"我做完功課喇，俾你。"},
+  {en:"May I borrow your ruler, please?",zh:"我可以借你把間尺嗎？"},
+  {en:"I do not understand this question. Can you help me?",zh:"我唔明呢條題目，你可以幫我嗎？"},
+  {en:"My favourite subject is English because it is fun.",zh:"我最鍾意英文科，因為好有趣。"},
+  {en:"See you tomorrow. Have a nice day!",zh:"聽日見，祝你有美好嘅一日！"}]},
+ {id:"shopping",icon:"🛒",name:"購物",en:"Shopping",lines:[
+  {en:"Excuse me, how much is this toy car?",zh:"唔好意思，呢架玩具車幾多錢？"},
+  {en:"It is too expensive. Do you have a cheaper one?",zh:"太貴喇，有冇平啲嘅？"},
+  {en:"I would like two apples and a bottle of milk.",zh:"我想要兩個蘋果同一支牛奶。"},
+  {en:"Can I pay by card, please?",zh:"我可以碌卡俾錢嗎？"},
+  {en:"Here is fifty dollars. Keep the change.",zh:"呢度五十蚊，唔使找喇。"},
+  {en:"Thank you very much. Goodbye!",zh:"多謝晒，再見！"}]},
+ {id:"restaurant",icon:"🍜",name:"餐廳",en:"At a Restaurant",lines:[
+  {en:"Hello, a table for two, please.",zh:"你好，要一張二人枱，唔該。"},
+  {en:"Can I see the menu, please?",zh:"可以俾餐牌我睇嗎？"},
+  {en:"I would like chicken rice and orange juice.",zh:"我想要雞飯同橙汁。"},
+  {en:"This soup is delicious. I like it very much.",zh:"呢碗湯好好味，我好鍾意。"},
+  {en:"Excuse me, can we have the bill, please?",zh:"唔好意思，可以埋單嗎？"},
+  {en:"The food was great. We will come again.",zh:"啲嘢食好好，我哋會再嚟。"}]},
+ {id:"directions",icon:"🧭",name:"問路",en:"Asking the Way",lines:[
+  {en:"Excuse me, where is the library?",zh:"唔好意思，圖書館喺邊度？"},
+  {en:"Go straight and turn left at the corner.",zh:"直行，去到街角轉左。"},
+  {en:"Is it far from here? Can I walk there?",zh:"離呢度遠唔遠？我可以行過去嗎？"},
+  {en:"The bus stop is next to the supermarket.",zh:"巴士站喺超級市場隔籬。"},
+  {en:"Thank you for your help. You are very kind.",zh:"多謝你幫忙，你真係好人。"},
+  {en:"You are welcome. Have a good trip!",zh:"唔使客氣，旅途愉快！"}]},
+ {id:"intro",icon:"🙋",name:"自我介紹",en:"About Me",lines:[
+  {en:"Hello, my name is Amy. I am ten years old.",zh:"你好，我叫 Amy，我十歲。"},
+  {en:"I am a Primary Five student in Hong Kong.",zh:"我係香港嘅小五學生。"},
+  {en:"I live with my parents and my little sister.",zh:"我同爸爸媽媽同妹妹一齊住。"},
+  {en:"In my free time, I like reading and drawing.",zh:"空閒時間，我鍾意睇書同畫畫。"},
+  {en:"I want to be a teacher when I grow up.",zh:"我大個想做老師。"},
+  {en:"Nice to meet you. Let us be friends!",zh:"好高興認識你，我哋做朋友啦！"}]},
+ {id:"friends",icon:"⚽",name:"朋友與興趣",en:"Friends and Hobbies",lines:[
+  {en:"What do you like doing after school?",zh:"放學後你鍾意做咩？"},
+  {en:"I play football with my friends every Saturday.",zh:"我每個星期六同朋友踢足球。"},
+  {en:"Your drawing is beautiful. Can you teach me?",zh:"你幅畫好靚，你可以教我嗎？"},
+  {en:"Let us go to the park together tomorrow.",zh:"我哋聽日一齊去公園啦。"},
+  {en:"I am good at singing, but I cannot swim well.",zh:"我唱歌叻，但游水唔叻。"},
+  {en:"That sounds fun. I cannot wait to try it!",zh:"聽落好玩，我等唔切想試喇！"}]}
+];
+function speakState(){
+  if(!ui.speak)ui.speak={mode:"chat",scene:"school",line:0,heard:"",score:null,
+    missing:[],listening:false,autoSpeak:true,chat:[],started:false,hint:""};
+  return ui.speak;
+}
+function speakStats(u){
+  var key="hk-sapling-speak-v1-"+(u?userNameKey(u.name):"guest"),st=null;
+  try{st=JSON.parse(localStorage.getItem(key)||"null");}catch(e){}
+  if(!st||typeof st!=="object")st={lines:0,turns:0,best:0};
+  st._key=key;return st;
+}
+function speakSaveStats(st){
+  try{localStorage.setItem(st._key,JSON.stringify(
+    {lines:st.lines,turns:st.turns,best:st.best}));}catch(e){}
+}
+function speakSay(text,slow){
+  try{
+    if(!window.speechSynthesis)return false;
+    window.speechSynthesis.cancel();
+    var ut=new SpeechSynthesisUtterance(text);
+    ut.lang="en-US";ut.rate=slow?0.62:0.92;ut.pitch=1.05;
+    var vs=window.speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++)
+      if(/^en[-_]/i.test(vs[i].lang||"")){ut.voice=vs[i];break;}
+    window.speechSynthesis.speak(ut);return true;
+  }catch(e){return false;}
+}
+function speakRecCtor(){
+  return window.SpeechRecognition||window.webkitSpeechRecognition||null;
+}
+function speakListen(onText,onErr){
+  var Ctor=speakRecCtor(),st=speakState();
+  if(!Ctor){onErr("呢個瀏覽器唔支援語音輸入，請打字代替（Chrome／Android 通常支援）。");return;}
+  try{
+    var rec=new Ctor();
+    rec.lang="en-US";rec.interimResults=false;rec.maxAlternatives=1;
+    st.listening=true;
+    rec.onresult=function(ev){
+      st.listening=false;
+      var t="";try{t=ev.results[0][0].transcript||"";}catch(e){}
+      onText(t);
+    };
+    rec.onerror=function(ev){
+      st.listening=false;
+      onErr(ev&&ev.error==="not-allowed"
+        ?"未俾咪高峰權限：請喺瀏覽器允許用咪，或者打字代替。"
+        :"聽唔清楚，請再試一次，或者打字代替。");
+    };
+    rec.onend=function(){st.listening=false;};
+    rec.start();
+  }catch(e){st.listening=false;onErr("開唔到語音輸入，請打字代替。");}
+}
+function speakWords(s){
+  return String(s||"").toLowerCase().replace(/['’]/g,"")
+    .replace(/[^a-z0-9 ]+/g," ").split(/\s+/).filter(Boolean);
+}
+function speakScore(target,heard){
+  var tw=speakWords(target),hw=speakWords(heard),used={},hit=0,missing=[];
+  hw.forEach(function(w){used[w]=(used[w]||0)+1;});
+  tw.forEach(function(w){
+    if(used[w]>0){used[w]--;hit++;}else missing.push(w);});
+  var score=tw.length?Math.round(hit/tw.length*100):0;
+  return {score:score,missing:missing};
+}
+/* ---- 自由傾計大腦：糾正 + 意圖回應 + 追問 ---- */
+var SPEAK_FIXES=[
+ [/\bi is\b/i,"I am","「I」後面要用 am，唔係 is"],
+ [/\bi has\b/i,"I have","「I」後面要用 have"],
+ [/\b(he|she|it) have\b/i,"$1 has","he／she／it 後面要用 has"],
+ [/\bme name is\b/i,"My name is","講自己個名要用 My name is"],
+ [/\bi very like\b/i,"I like … very much","very 放喺 like 前面唔啱，講 I like it very much"],
+ [/\bi don't has\b/i,"I don't have","don't 後面用原形 have"],
+ [/\bhow many money\b/i,"How much money","money 唔可以數，要用 How much"],
+ [/\bwhere is you\b/i,"Where are you","you 後面要用 are"],
+ [/\bi am go\b/i,"I go / I am going","am 後面要加 -ing，或者唔好加 am"],
+ [/\bi go yesterday\b/i,"I went yesterday","yesterday 係過去，go 要變 went"],
+ [/\bi eat yesterday\b/i,"I ate yesterday","yesterday 係過去，eat 要變 ate"],
+ [/\bmy favourite (food|colour|color|subject|animal) are\b/i,"My favourite $1 is","My favourite … 係單數，要用 is"],
+ [/\bi am (\d+) years\b/i,"I am $1 years old","講年紀記得加 old"],
+ [/\bthank you very much me\b/i,"Thank you very much","唔使加 me 喺尾"],
+ [/\bi can to\b/i,"I can","can 後面直接加動詞，唔使 to"],
+ [/\bi want go\b/i,"I want to go","want 後面要加 to"]
+];
+function speakCorrect(text){
+  var notes=[];
+  SPEAK_FIXES.forEach(function(f){
+    if(f[0].test(text))notes.push("💡 小糾正："+f[2]+"（"+f[1]+"）。");
+  });
+  if(/\bi\b/.test(text)&&!/\bI\b/.test(text))
+    notes.push("💡 小糾正：代表自己嘅「I」永遠要大寫。");
+  return notes;
+}
+var SPEAK_TOPICS=[
+ {id:"hobby",label:"🎨 My hobbies",open:"Great! Tell me about your hobbies. What do you like doing in your free time?"},
+ {id:"school",label:"🏫 My school",open:"Let's talk about school. What is your favourite subject?"},
+ {id:"food",label:"🍜 Food I like",open:"Yummy topic! What food do you like best?"},
+ {id:"family",label:"👨‍👩‍👧 My family",open:"Tell me about your family. Who do you live with?"},
+ {id:"animal",label:"🐼 Animals",open:"I love animals! What is your favourite animal?"},
+ {id:"dream",label:"🌈 My dream",open:"Let's dream a little. What do you want to be when you grow up?"}
+];
+var SPEAK_FOLLOW=[
+ "That sounds interesting! Can you tell me more?",
+ "Wow, really? Why do you like it?",
+ "Nice! And what about your friends — do they like it too?",
+ "Good sentence! What did you do yesterday?",
+ "I see. What are you going to do this weekend?",
+ "Great job speaking English! What is your favourite colour?",
+ "Lovely. Do you have a pet at home?",
+ "Well done! Which subject do you find the hardest at school?"
+];
+function speakBrain(raw,u,st){
+  var text=String(raw||"").trim(),low=text.toLowerCase();
+  var fix=speakCorrect(text),reply="";
+  var name=u?u.name:"friend";
+  if(/[\u3400-\u9fff]/.test(text)){
+    reply="I can see some Chinese there. Let's try in English together! "+
+      "You can start with: \"I like …\", \"I want …\" or \"My favourite … is …\". "+
+      "What do you want to tell me?";
+  }else if(/\b(hello|hi|hey|good morning|good afternoon)\b/.test(low)){
+    reply="Hello, "+name+"! Nice to chat with you. How are you today?";
+  }else if(/how are you/.test(low)){
+    reply="I am great, thank you! I love chatting in English. And how are you?";
+  }else if(/your name|who are you/.test(low)){
+    reply="I am Sapling, your English chat friend. What is your name?";
+  }else if(/my name is/.test(low)){
+    reply="Nice to meet you! That is a lovely name. How old are you?";
+  }else if(/\bi am \d+/.test(low)||/years old/.test(low)){
+    reply="Great! And what grade are you in at school?";
+  }else if(/primary|grade|form one|p\.?\d/.test(low)){
+    reply="Wonderful. What is your favourite subject at school?";
+  }else if(/favourite (subject|food|colour|color|animal)|i like|i love/.test(low)){
+    reply=SPEAK_FOLLOW[st.chat.length%SPEAK_FOLLOW.length];
+  }else if(/\b(football|basketball|swim|drawing|reading|singing|dancing|piano|games?)\b/.test(low)){
+    reply="That is a great hobby! How often do you do it — every day or every week?";
+  }else if(/\b(cat|dog|rabbit|panda|bird|fish|hamster)\b/.test(low)){
+    reply="How cute! Can you tell me what it looks like? What colour is it?";
+  }else if(/\b(rice|noodles|pizza|burger|apple|banana|chicken|egg|milk|juice)\b/.test(low)){
+    reply="Yummy! Do you eat it at home or at school?";
+  }else if(/\b(mother|father|mum|mom|dad|sister|brother|family)\b/.test(low)){
+    reply="Family is important. What do you like doing with your family?";
+  }else if(/want to be|dream|teacher|doctor|police|firefighter|scientist|artist/.test(low)){
+    reply="That is a wonderful dream! Why do you want to do that job?";
+  }else if(/thank/.test(low)){
+    reply="You are welcome! You are speaking very well. Shall we keep chatting?";
+  }else if(/\b(bye|goodbye|see you)\b/.test(low)){
+    reply="Goodbye, "+name+"! Great chatting today. Come back and practise again soon!";
+  }else if(/\?$/.test(text)){
+    reply="Good question! I think the answer is yes — and I would love to hear your idea too. What do you think?";
+  }else if(speakWords(text).length<=2){
+    reply="Good try! Can you make a longer sentence? For example: \"I like it because it is fun.\"";
+  }else{
+    reply=SPEAK_FOLLOW[(st.chat.length+3)%SPEAK_FOLLOW.length];
+  }
+  return {reply:reply,fix:fix};
+}
+function speakHomeBannerHtml(){
+  return '<section class="card" style="padding:1rem 1.25rem;border:2px solid #0b7a55">'+
+    '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
+    '<span style="font-size:1.5rem" aria-hidden>🎧</span>'+
+    '<div class="flex1"><b>英語對話練習</b>'+
+    '<div class="dim small" style="line-height:1.7">講一句跟一句，仲可以同 App 用英文傾計，App 會回應同糾正。</div></div>'+
+    '<button type="button" class="btn" data-go-speak style="padding:.6rem 1.1rem;background:#0b7a55;color:#fff">去練習 →</button>'+
+    "</div></section>";
+}
+function speakHtml(u){
+  var st=speakState(),stats=speakStats(u);
+  var scene=SPEAK_SCENES.filter(function(s){return s.id===st.scene;})[0]||SPEAK_SCENES[0];
+  var line=scene.lines[Math.min(st.line,scene.lines.length-1)];
+  var h='<div class="stack">'+
+  '<section class="paper" style="padding:1.25rem">'+
+    '<h2 style="margin:0">🎧 英語對話練習 <span class="dim" style="font-size:.95rem">English Speaking</span></h2>'+
+    '<p class="dim small" style="line-height:1.8;margin:.6rem 0 0">兩種玩法：<b>講一句跟一句</b>跟讀評分，或者<b>同 App 傾計</b>自由講英文，App 會回應、追問，仲會糾正常見文法錯。可以用咪講，亦可以打字。已跟讀 '+stats.lines+' 句 · 傾計 '+stats.turns+' 回合'+(stats.best?' · 跟讀最佳 '+stats.best+' 分':'')+'。</p>'+
+    '<div class="grid2" style="margin-top:.9rem">'+
+      '<button type="button" class="pick" data-speak-mode="repeat" aria-pressed="'+(st.mode==="repeat")+'">🗣️ 講一句跟一句</button>'+
+      '<button type="button" class="pick" data-speak-mode="chat" aria-pressed="'+(st.mode==="chat")+'">💬 同 App 傾計</button>'+
+    '</div></section>';
+  if(st.mode==="repeat"){
+    h+='<section><h3>1. 揀情境</h3><div class="grid3" style="margin-top:.6rem">'+
+      SPEAK_SCENES.map(function(s){
+        return '<button type="button" class="pick" data-speak-scene="'+s.id+
+          '" aria-pressed="'+(st.scene===s.id)+'">'+s.icon+" "+esc(s.name)+
+          '<div class="dim" style="font-size:.8rem;font-weight:600">'+esc(s.en)+"</div></button>";
+      }).join("")+"</div></section>"+
+    '<section class="card" style="padding:1.25rem">'+
+      '<div class="dim small">第 '+(Math.min(st.line,scene.lines.length-1)+1)+" / "+scene.lines.length+" 句 · "+esc(scene.name)+"</div>"+
+      '<p style="font-size:1.45rem;font-weight:900;line-height:1.6;margin:.7rem 0 .3rem">'+esc(line.en)+"</p>"+
+      '<p class="dim" style="margin:0 0 1rem">'+esc(line.zh)+"</p>"+
+      '<div class="flex gap-s" style="flex-wrap:wrap">'+
+        '<button type="button" class="btn" id="speak-play" style="padding:.65rem 1.1rem">🔊 聽一次</button>'+
+        '<button type="button" class="btn" id="speak-slow" style="padding:.65rem 1.1rem">🐢 慢速聽</button>'+
+        '<button type="button" class="btn btn-gold" id="speak-mic" style="padding:.65rem 1.1rem">🎤 跟住讀</button>'+
+      "</div>"+
+      '<div class="flex gap-s" style="margin-top:.9rem;flex-wrap:wrap">'+
+        '<input id="speak-typed" type="text" autocomplete="off" placeholder="或者喺度打你讀嘅英文…" '+
+          'value="'+esc(st.heard)+'" style="flex:1;min-width:12rem;padding:.7rem .9rem;border-radius:.9rem;border:2px solid var(--border);font-size:1rem;background:var(--surface);color:inherit">'+
+        '<button type="button" class="btn" id="speak-check" style="padding:.65rem 1.1rem">✓ 檢查</button>'+
+      "</div>"+
+      '<div id="speak-result" aria-live="polite" style="margin-top:1rem">'+
+        (st.score==null?"":speakResultHtml(st))+"</div>"+
+      '<div class="flex gap-s" style="margin-top:1rem;flex-wrap:wrap">'+
+        '<button type="button" class="btn" id="speak-prev" style="padding:.6rem 1rem">← 上一句</button>'+
+        '<button type="button" class="btn" id="speak-next" style="padding:.6rem 1rem">下一句 →</button>'+
+      "</div></section>";
+  }else{
+    h+='<section class="card" style="padding:1.25rem">'+
+      '<div class="flex items-c gap-s" style="flex-wrap:wrap"><b class="flex1">💬 Chat with Sapling</b>'+
+      '<label class="small"><input type="checkbox" id="speak-auto" '+(st.autoSpeak?"checked":"")+'> 🔊 自動朗讀回應</label></div>'+
+      '<div class="flex gap-s" style="flex-wrap:wrap;margin:.8rem 0">'+
+        SPEAK_TOPICS.map(function(t){
+          return '<button type="button" class="btn" data-speak-topic="'+t.id+
+            '" style="padding:.5rem .9rem">'+esc(t.label)+"</button>";}).join("")+
+      "</div>"+
+      '<div id="speak-chat" style="display:flex;flex-direction:column;gap:.6rem;max-height:46vh;overflow-y:auto;padding:.4rem .1rem">'+
+        (st.chat.length?st.chat.map(speakBubbleHtml).join("")
+          :'<p class="dim small" style="line-height:1.8;margin:0">撳上面一個話題，或者直接打／講英文同我傾計啦。例如：<b>Hello! My name is …</b> / <b>I like football.</b></p>')+
+      "</div>"+
+      (st.hint?'<p class="small" style="margin:.7rem 0 0;line-height:1.7">💡 可以咁答：<b>'+esc(st.hint)+"</b></p>":"")+
+      '<div class="flex gap-s" style="margin-top:.9rem;flex-wrap:wrap">'+
+        '<input id="speak-input" type="text" autocomplete="off" placeholder="Type in English… 打英文同我傾計" '+
+          'style="flex:1;min-width:12rem;padding:.75rem .95rem;border-radius:.9rem;border:2px solid var(--border);font-size:1rem;background:var(--surface);color:inherit">'+
+        '<button type="button" class="btn btn-gold" id="speak-voice" style="padding:.65rem 1rem" aria-label="用咪講英文">🎤 講</button>'+
+        '<button type="button" class="btn" id="speak-send" style="padding:.65rem 1.2rem;background:#0b7a55;color:#fff">Send ➤</button>'+
+      "</div>"+
+      '<div class="flex gap-s" style="margin-top:.8rem;flex-wrap:wrap">'+
+        '<button type="button" class="btn" id="speak-hint" style="padding:.5rem .9rem">💡 俾提示我</button>'+
+        '<button type="button" class="btn" id="speak-clear" style="padding:.5rem .9rem">🗑️ 清除對話</button>'+
+      "</div>"+
+      (speakRecCtor()?"":'<p class="dim small" style="line-height:1.7;margin:.8rem 0 0">呢個瀏覽器唔支援語音輸入，可以打字傾計；用 Chrome／Android 開就可以撳 🎤 講英文。</p>')+
+    "</section>";
+  }
+  return h+"</div>";
+}
+function speakResultHtml(st){
+  var msg=st.score>=90?"🌟 講得好好，接近完美！":
+    st.score>=70?"👍 好叻，再練一次會更流暢！":
+    st.score>=40?"💪 有進步，聽多一次慢速再跟讀啦！":
+    "🌱 唔緊要，慢慢嚟：先慢速聽，再逐字跟讀。";
+  return '<div style="border:2px solid '+(st.score>=70?"#0b7a55":"var(--gold)")+
+    ';border-radius:1rem;padding:.9rem 1.1rem;line-height:1.8">'+
+    "<b>跟讀評分："+st.score+" 分</b> "+msg+
+    (st.heard?'<div class="small">我聽到／你打嘅係：「'+esc(st.heard)+'」</div>':"")+
+    (st.missing.length?'<div class="small">漏咗／未讀清嘅字：<b>'+esc(st.missing.join("、"))+"</b></div>"
+      :'<div class="small">全部字都讀齊晒！🎉</div>')+"</div>";
+}
+function speakBubbleHtml(m,i){
+  var mine=m.who==="me";
+  return '<div style="align-self:'+(mine?"flex-end":"flex-start")+';max-width:88%;'+
+    "background:"+(mine?"#0b7a55":"var(--surface)")+";color:"+(mine?"#fff":"inherit")+
+    ';border:1px solid var(--border);border-radius:1.1rem;padding:.65rem .95rem;line-height:1.65">'+
+    (mine?"":"🌱 ")+esc(m.text)+
+    (m.fix&&m.fix.length?'<div class="small" style="margin-top:.4rem;opacity:.92">'+
+      m.fix.map(esc).join("<br>")+"</div>":"")+
+    (mine?"":' <button type="button" data-speak-say="'+i+'" aria-label="朗讀呢句" '+
+      'style="border:0;background:transparent;cursor:pointer;font-size:1rem;padding:0 .2rem">🔊</button>')+
+    "</div>";
+}
+function speakPushChat(u,text){
+  var st=speakState(),stats=speakStats(u);
+  st.chat.push({who:"me",text:text});
+  var out=speakBrain(text,u,st);
+  st.chat.push({who:"app",text:out.reply,fix:out.fix});
+  st.hint="";stats.turns++;speakSaveStats(stats);
+  if(st.autoSpeak)speakSay(out.reply,false);
+}
+function bindSpeak(u){
+  var st=speakState();
+  app.querySelectorAll("[data-speak-mode]").forEach(function(b){
+    b.addEventListener("click",function(){
+      st.mode=b.getAttribute("data-speak-mode");render();});});
+  app.querySelectorAll("[data-speak-scene]").forEach(function(b){
+    b.addEventListener("click",function(){
+      st.scene=b.getAttribute("data-speak-scene");st.line=0;st.heard="";
+      st.score=null;st.missing=[];render();});});
+  var scene=SPEAK_SCENES.filter(function(s){return s.id===st.scene;})[0]||SPEAK_SCENES[0];
+  var line=scene.lines[Math.min(st.line,scene.lines.length-1)];
+  function grade(heard){
+    st.heard=heard;
+    var r=speakScore(line.en,heard);
+    st.score=r.score;st.missing=r.missing;
+    var stats=speakStats(u);stats.lines++;
+    if(r.score>stats.best)stats.best=r.score;
+    speakSaveStats(stats);render();
+  }
+  var play=document.getElementById("speak-play");
+  if(play)play.addEventListener("click",function(){
+    if(!speakSay(line.en,false))toast("呢個瀏覽器唔支援朗讀，請自己讀出聲啦。");});
+  var slow=document.getElementById("speak-slow");
+  if(slow)slow.addEventListener("click",function(){
+    if(!speakSay(line.en,true))toast("呢個瀏覽器唔支援朗讀，請自己慢慢讀啦。");});
+  var mic=document.getElementById("speak-mic");
+  if(mic)mic.addEventListener("click",function(){
+    mic.textContent="🎤 聽緊…請讀出嚟";
+    speakListen(function(t){grade(t);},function(err){toast(err);render();});});
+  var check=document.getElementById("speak-check");
+  if(check)check.addEventListener("click",function(){
+    var v=document.getElementById("speak-typed").value.trim();
+    if(!v){toast("先打或者讀你嘅英文啦。");return;}grade(v);});
+  var prev=document.getElementById("speak-prev");
+  if(prev)prev.addEventListener("click",function(){
+    st.line=Math.max(0,st.line-1);st.heard="";st.score=null;render();});
+  var next=document.getElementById("speak-next");
+  if(next)next.addEventListener("click",function(){
+    st.line=(st.line+1)%scene.lines.length;st.heard="";st.score=null;render();});
+  /* 自由傾計 */
+  var auto=document.getElementById("speak-auto");
+  if(auto)auto.addEventListener("change",function(){st.autoSpeak=auto.checked;});
+  app.querySelectorAll("[data-speak-topic]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var t=SPEAK_TOPICS.filter(function(x){
+        return x.id===b.getAttribute("data-speak-topic");})[0];
+      if(!t)return;
+      st.chat.push({who:"app",text:t.open});
+      if(st.autoSpeak)speakSay(t.open,false);
+      render();speakScrollChat();});});
+  app.querySelectorAll("[data-speak-say]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var m=st.chat[Number(b.getAttribute("data-speak-say"))];
+      if(m)speakSay(m.text,false);});});
+  function send(){
+    var inp=document.getElementById("speak-input"),v=inp?inp.value.trim():"";
+    if(!v){toast("先打一句英文啦，例如 Hello!");return;}
+    speakPushChat(u,v);render();speakScrollChat();
+  }
+  var sendBtn=document.getElementById("speak-send");
+  if(sendBtn)sendBtn.addEventListener("click",send);
+  var inp=document.getElementById("speak-input");
+  if(inp)inp.addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"){ev.preventDefault();send();}});
+  var voice=document.getElementById("speak-voice");
+  if(voice)voice.addEventListener("click",function(){
+    voice.textContent="🎤 聽緊…";
+    speakListen(function(t){
+      if(t&&t.trim()){speakPushChat(u,t.trim());render();speakScrollChat();}
+      else{toast("聽唔清楚，請再試一次。");render();}
+    },function(err){toast(err);render();});});
+  var hint=document.getElementById("speak-hint");
+  if(hint)hint.addEventListener("click",function(){
+    var hints=["Hello! How are you today?","My favourite subject is English.",
+      "I like playing football with my friends.","I want to be a teacher when I grow up.",
+      "Yesterday I went to the park with my family."];
+    st.hint=hints[st.chat.length%hints.length];render();});
+  var clear=document.getElementById("speak-clear");
+  if(clear)clear.addEventListener("click",function(){
+    st.chat=[];st.hint="";render();});
+  speakScrollChat();
+}
+function speakScrollChat(){
+  var box=document.getElementById("speak-chat");
+  if(box)box.scrollTop=box.scrollHeight;
+}
+
 function pastHtml(u){
   if(!ui.pastYear)ui.pastYear=2025;
   if(!ui.pastStage)ui.pastStage=(u.grade===5?"p5b":"p6a");
