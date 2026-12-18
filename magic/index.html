@@ -7786,26 +7786,37 @@ pageCode=function(){
       return false;
     });
   }
-  function walletSuccessToast(msg) {
+  function walletToast(title, msg, kind) {
+   try {
     var old = document.getElementById("wallet-success-toast");
     if (old) old.remove();
+    var color = kind === "success" ? "#43a047" :
+      (kind === "info" ? "#f9a825" : "#e53935");
+    var dark = kind === "success" ? "#2e7d32" :
+      (kind === "info" ? "#e65100" : "#c62828");
     var box = document.createElement("div");
     box.id = "wallet-success-toast";
     box.setAttribute("role", "alert");
     box.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:20px;box-sizing:border-box";
     var card = document.createElement("div");
-    card.style.cssText = "background:#fff;color:#263238;border:4px solid #43a047;border-radius:20px;padding:24px;max-width:420px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:18px;line-height:1.6";
-    var title = document.createElement("div");
-    title.textContent = "✅ 已成功購買星塵！";
-    title.style.cssText = "font-size:24px;font-weight:800;color:#2e7d32;margin-bottom:10px";
+    card.style.cssText = "background:#fff;color:#263238;border:4px solid " + color + ";border-radius:20px;padding:24px;max-width:420px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:18px;line-height:1.6";
+    var titleEl = document.createElement("div");
+    titleEl.textContent = title;
+    titleEl.style.cssText = "font-size:24px;font-weight:800;color:" + dark + ";margin-bottom:10px";
     var body = document.createElement("div"); body.textContent = msg;
     var btn = document.createElement("button");
     btn.type = "button"; btn.textContent = "知道啦";
-    btn.style.cssText = "margin-top:18px;background:#43a047;color:#fff;border:0;border-radius:999px;padding:12px 34px;font-size:18px;font-weight:700;cursor:pointer";
+    btn.style.cssText = "margin-top:18px;background:" + color + ";color:#fff;border:0;border-radius:999px;padding:12px 34px;font-size:18px;font-weight:700;cursor:pointer";
     btn.addEventListener("click", function () { box.remove(); });
     box.addEventListener("click", function (e) { if (e.target === box) box.remove(); });
-    card.appendChild(title); card.appendChild(body); card.appendChild(btn);
+    card.appendChild(titleEl); card.appendChild(body); card.appendChild(btn);
     box.appendChild(card); document.body.appendChild(box); btn.focus();
+   } catch (e) {
+     try { window.alert(title + "\n" + msg); } catch (e2) {}
+   }
+  }
+  function walletSuccessToast(msg) {
+    walletToast("✅ 已成功購買星塵！", msg, "success");
   }
   function buyStardust() {
     var a = currentAccount();
@@ -7867,30 +7878,63 @@ pageCode=function(){
   }
 
   function adminSetCoins() {
+    if (busy) {
+      walletToast("⏳ 處理緊", "雲端處理緊上一個操作，等幾秒再撳「設定金幣數量」啦。", "info");
+      return;
+    }
+    if (!cloud || normName(cloud.name) !== normName(ADMIN_NAME)) {
+      setStatus("❌ 只有登入咗衰魚合併帳戶先可以改金幣數量。");
+      walletToast("❌ 改唔到金幣", "請先用衰魚合併帳戶登入雲端，再改金幣數量。未改任何金幣。", "fail");
+      return;
+    }
     var a = currentAccount();
-    if (!a || busy || normName(cloud.name) !== normName(ADMIN_NAME)) return;
+    if (!a || normName(a.name) !== normName(cloud.name)) {
+      setStatus("❌ 目前角色唔係衰魚，或者用緊測試員，改唔到金幣。");
+      walletToast("❌ 改唔到金幣", "目前角色要係衰魚（唔可以用測試員）先改到。請切換返衰魚角色再試。未改任何金幣。", "fail");
+      return;
+    }
     var el = document.getElementById("magic-wallet-admin-coins");
-    var coins = Math.floor(Number(el && el.value));
-    if (!Number.isFinite(coins) || coins < 0 || coins > 10000000) {
-      setStatus("金幣數量要係 0 至 10000000。"); return; }
-    if (!window.confirm("👑 將共用錢包金幣改做 " + coins + "？\n魔法島同小樹苗一齊生效。")) return;
+    var raw = String((el && el.value) || "").trim();
+    var coins = Math.floor(Number(raw));
+    if (!raw || !Number.isFinite(coins) || coins < 0 || coins > 10000000) {
+      setStatus("❌ 金幣數量要係 0 至 10000000。");
+      walletToast("❌ 改唔到金幣", "金幣數量要係 0 至 10000000 之間嘅整數。未改任何金幣。", "fail");
+      return;
+    }
+    if (!window.confirm("👑 將共用錢包金幣改做 " + coins + "？\n魔法島同小樹苗一齊生效。")) {
+      setStatus("已取消改金幣，未改任何金幣。");
+      walletToast("ℹ️ 已取消", "未改任何金幣。", "info");
+      return;
+    }
     setBusy(true); setStatus("正在改共用金幣數量…");
-    syncWallet(false).then(function () {
-      api("/api/wallet/admin-set", { method: "POST",
-        body: { coins: coins, requestId: walletRequestId("adm") } }).then(function (res) {
-        setBusy(false);
-        if (!res.ok) { setStatus("❌ " + (res.error || "改唔到金幣數量。")); return; }
-        a = currentAccount();
-        if (a) { a.coins = res.coins; a.walletMigrated = true; }
-        if (res.magicVersion) { cloud.version = res.magicVersion; saveCloud(); }
-        lastSyncedHash = "";
-        try { save(); renderHeader(); } catch (e) {}
-        refreshPanel(); uploadNow(false);
-        setStatus("👑 已改共用金幣做 🪙" + res.coins + "（魔法島＋小樹苗共用）。");
-        try { go(curPage); } catch (e) {}
-      }).catch(function () { setBusy(false);
-        setStatus("❌ 暫時連唔到雲端，未改金幣。"); });
-    });
+    var requestId = walletRequestId("adm");
+    Promise.resolve().then(function () { return syncWallet(false); })
+    .catch(function () { return false; })
+    .then(function () {
+      return api("/api/wallet/admin-set", { method: "POST",
+        body: { coins: coins, requestId: requestId } });
+    }).then(function (res) {
+      if (!res || !res.ok) {
+        var failMsg = (res && res.error) || "改唔到金幣數量，請再試一次。";
+        setStatus("❌ " + failMsg);
+        walletToast("❌ 改唔到金幣", failMsg + "\n未確認改到，請睇返金幣餘額再試。", "fail");
+        return;
+      }
+      a = currentAccount();
+      if (a) { a.coins = res.coins; a.walletMigrated = true; }
+      if (res.magicVersion) { cloud.version = res.magicVersion; saveCloud(); }
+      lastSyncedHash = "";
+      try { save(); renderHeader(); } catch (e) {}
+      try { refreshPanel(); } catch (e) {}
+      try { uploadNow(false); } catch (e) {}
+      var okMsg = "共用金幣已改做 🪙" + res.coins + "，魔法島同小樹苗一齊生效。";
+      setStatus("👑 " + okMsg);
+      walletToast("✅ 已成功設定金幣數量！", okMsg, "success");
+      try { go(curPage); } catch (e) {}
+    }).catch(function () {
+      setStatus("❌ 暫時連唔到雲端，未確認改到金幣。");
+      walletToast("❌ 改唔到金幣", "暫時連唔到雲端，未確認改到未。請檢查網絡，重新整理睇金幣餘額；要改嘅話再撳一次「設定金幣數量」。", "fail");
+    }).then(function () { setBusy(false); }, function () { setBusy(false); });
   }
   function refreshPanel() {
     var a = currentAccount();
@@ -7947,8 +7991,20 @@ pageCode=function(){
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-forget\">取消記住帳戶（一撳登入）</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
     var _keepScroll = panel.scrollTop;
+    var _keepQtyEl = document.getElementById("magic-wallet-qty");
+    var _keepAdminEl = document.getElementById("magic-wallet-admin-coins");
+    var _keepQty = _keepQtyEl ? _keepQtyEl.value : null;
+    var _keepAdminCoins = _keepAdminEl ? _keepAdminEl.value : null;
     panel.innerHTML = html;
     panel.scrollTop = _keepScroll;
+    if (_keepQty != null) {
+      var _qtyEl2 = document.getElementById("magic-wallet-qty");
+      if (_qtyEl2) _qtyEl2.value = _keepQty;
+    }
+    if (_keepAdminCoins != null) {
+      var _adminEl2 = document.getElementById("magic-wallet-admin-coins");
+      if (_adminEl2) _adminEl2.value = _keepAdminCoins;
+    }
     document.getElementById("magic-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
     var nameInput = document.getElementById("magic-cloud-name");
@@ -8015,6 +8071,7 @@ pageCode=function(){
       refreshPanel();
       uploadNow(false);
     });
+    if (busy) setBusy(true);
     setStatus(statusText);
     if (typeof updateGate === "function") updateGate();
   }
