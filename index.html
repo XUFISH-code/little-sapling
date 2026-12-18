@@ -35451,8 +35451,7 @@ armStoragePersistence();
     statusText = text;
     var el = document.getElementById("sapling-cloud-status");
     if (el) el.textContent = text;
-    var panelEl = document.getElementById("sapling-cloud-panel");
-    if (panelEl && panelEl.style.display === "block") panelEl.scrollTop = 0;
+    /* 狀態更新唔好捲面板去頂：用戶睇緊邊度就留喺邊度 */
     var btn = document.getElementById("sapling-cloud-btn");
     if (btn) btn.title = "雲端同步：" + text;
     var dot = document.getElementById("sapling-cloud-dot");
@@ -35858,7 +35857,12 @@ armStoragePersistence();
       "<label for=\"sapling-wallet-qty\">買幾多粒星塵？（1–100）</label>" +
       "<input id=\"sapling-wallet-qty\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" value=\"1\">" +
       "<button type=\"button\" id=\"sapling-wallet-buy\">✨ 用金幣買星塵</button>" +
-      "<button type=\"button\" class=\"secondary\" id=\"sapling-wallet-sync\">🔄 同步共用錢包</button></div>";
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-wallet-sync\">🔄 同步共用錢包</button>" +
+      (userNameKey(cloud.name) === userNameKey("衰魚")
+        ? "<label for=\"sapling-wallet-admin-coins\">👑 衰魚專用：改共用金幣數量</label>" +
+          "<input id=\"sapling-wallet-admin-coins\" type=\"number\" min=\"0\" max=\"10000000\" step=\"1\" value=\"" + sum.coins + "\">" +
+          "<button type=\"button\" class=\"secondary\" id=\"sapling-wallet-admin-set\">👑 設定金幣數量</button>"
+        : "") + "</div>";
   }
   function syncWallet(showStatus) {
     var me = walletMe();
@@ -35959,6 +35963,29 @@ armStoragePersistence();
     });
   }
 
+  function adminSetCoins() {
+    var me = walletMe();
+    if (!me || busy || userNameKey(cloud.name) !== userNameKey("衰魚")) return;
+    var coins = Math.floor(Number(inputValue("sapling-wallet-admin-coins")));
+    if (!Number.isFinite(coins) || coins < 0 || coins > 10000000) {
+      setStatus("金幣數量要係 0 至 10000000。"); return; }
+    if (!window.confirm("👑 將共用錢包金幣改做 " + coins + "？\n小樹苗同魔法島一齊生效。")) return;
+    setBusy(true); setStatus("正在改共用金幣數量…");
+    syncWallet(false).then(function () {
+      api("/api/wallet/admin-set", { method: "POST",
+        body: { coins: coins, requestId: walletRequestId("adm") } }).then(function (res) {
+        setBusy(false);
+        if (!res.ok) { setStatus("❌ " + (res.error || "改唔到金幣數量。")); return; }
+        me = walletMe();
+        if (me) { me.wallet = { migrated: true, coins: res.coins,
+          derivedBase: summarize(me).derivedCoins };
+          try { deviceAutoSave(true); } catch (e) {} }
+        render(); refreshPanel(); uploadNow(false);
+        setStatus("👑 已改共用金幣做 🪙" + res.coins + "（小樹苗＋魔法島共用）。");
+      }).catch(function () { setBusy(false);
+        setStatus("❌ 暫時連唔到雲端，未改金幣。"); });
+    });
+  }
   function refreshPanel() {
     var me = null;
     try { me = currentUser(); } catch (e) {}
@@ -35993,7 +36020,9 @@ armStoragePersistence();
         "<div id=\"sapling-cloud-stats\"></div>";
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-forget\">取消記住帳戶（一撳登入）</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-logout\">登出雲端帳戶</button>";
+    var _keepScroll = panel.scrollTop;
     panel.innerHTML = html;
+    panel.scrollTop = _keepScroll;
     document.getElementById("sapling-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
     var nameInput = document.getElementById("sapling-cloud-name");
@@ -36014,6 +36043,8 @@ armStoragePersistence();
     var walletSyncBtn = document.getElementById("sapling-wallet-sync");
     if (walletSyncBtn) walletSyncBtn.addEventListener("click", function () {
       syncWallet(true); });
+    var walletAdminSet = document.getElementById("sapling-wallet-admin-set");
+    if (walletAdminSet) walletAdminSet.addEventListener("click", adminSetCoins);
     var statsBtn = document.getElementById("sapling-cloud-stats-btn");
     if (statsBtn) statsBtn.addEventListener("click", function () {
       var box = document.getElementById("sapling-cloud-stats");

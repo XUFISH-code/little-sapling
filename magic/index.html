@@ -7470,8 +7470,7 @@ pageCode=function(){
     statusText = text;
     var el = document.getElementById("magic-cloud-status");
     if (el) el.textContent = text;
-    var panelEl = document.getElementById("magic-cloud-panel");
-    if (panelEl && panelEl.style.display === "block") panelEl.scrollTop = 0;
+    /* 狀態更新唔好捲面板去頂：用戶睇緊邊度就留喺邊度 */
     var btn = document.getElementById("magic-cloud-btn");
     if (btn) btn.title = "雲端同步：" + text;
     var dot = document.getElementById("magic-cloud-dot");
@@ -7725,7 +7724,12 @@ pageCode=function(){
       "<label for=\"magic-wallet-qty\">買幾多粒星塵？（1–100）</label>" +
       "<input id=\"magic-wallet-qty\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" value=\"1\">" +
       "<button type=\"button\" id=\"magic-wallet-buy\">✨ 用金幣買星塵</button>" +
-      "<button type=\"button\" class=\"secondary\" id=\"magic-wallet-sync\">🔄 同步共用錢包</button></div>";
+      "<button type=\"button\" class=\"secondary\" id=\"magic-wallet-sync\">🔄 同步共用錢包</button>" +
+      (normName(cloud.name) === normName(ADMIN_NAME)
+        ? "<label for=\"magic-wallet-admin-coins\">👑 衰魚專用：改共用金幣數量</label>" +
+          "<input id=\"magic-wallet-admin-coins\" type=\"number\" min=\"0\" max=\"10000000\" step=\"1\" value=\"" + a.coins + "\">" +
+          "<button type=\"button\" class=\"secondary\" id=\"magic-wallet-admin-set\">👑 設定金幣數量</button>"
+        : "") + "</div>";
   }
   function syncWallet(showStatus, retried) {
     var a = currentAccount();
@@ -7838,6 +7842,32 @@ pageCode=function(){
     });
   }
 
+  function adminSetCoins() {
+    var a = currentAccount();
+    if (!a || busy || normName(cloud.name) !== normName(ADMIN_NAME)) return;
+    var el = document.getElementById("magic-wallet-admin-coins");
+    var coins = Math.floor(Number(el && el.value));
+    if (!Number.isFinite(coins) || coins < 0 || coins > 10000000) {
+      setStatus("金幣數量要係 0 至 10000000。"); return; }
+    if (!window.confirm("👑 將共用錢包金幣改做 " + coins + "？\n魔法島同小樹苗一齊生效。")) return;
+    setBusy(true); setStatus("正在改共用金幣數量…");
+    syncWallet(false).then(function () {
+      api("/api/wallet/admin-set", { method: "POST",
+        body: { coins: coins, requestId: walletRequestId("adm") } }).then(function (res) {
+        setBusy(false);
+        if (!res.ok) { setStatus("❌ " + (res.error || "改唔到金幣數量。")); return; }
+        a = currentAccount();
+        if (a) { a.coins = res.coins; a.walletMigrated = true; }
+        if (res.magicVersion) { cloud.version = res.magicVersion; saveCloud(); }
+        lastSyncedHash = "";
+        try { save(); renderHeader(); } catch (e) {}
+        refreshPanel(); uploadNow(false);
+        setStatus("👑 已改共用金幣做 🪙" + res.coins + "（魔法島＋小樹苗共用）。");
+        try { go(curPage); } catch (e) {}
+      }).catch(function () { setBusy(false);
+        setStatus("❌ 暫時連唔到雲端，未改金幣。"); });
+    });
+  }
   function refreshPanel() {
     var a = currentAccount();
     var defaultName = cloud ? cloud.name : (a ? a.name : "");
@@ -7892,7 +7922,9 @@ pageCode=function(){
       "<div id=\"magic-cloud-import-preview-box\"></div></div>";
     if (cloud) html += "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-forget\">取消記住帳戶（一撳登入）</button>" +
       "<button type=\"button\" class=\"secondary\" id=\"magic-cloud-logout\">登出雲端帳戶</button>";
+    var _keepScroll = panel.scrollTop;
     panel.innerHTML = html;
+    panel.scrollTop = _keepScroll;
     document.getElementById("magic-cloud-close").addEventListener("click", function () { panel.style.display = "none"; });
 
     var nameInput = document.getElementById("magic-cloud-name");
@@ -7911,6 +7943,8 @@ pageCode=function(){
     var walletSyncBtn = document.getElementById("magic-wallet-sync");
     if (walletSyncBtn) walletSyncBtn.addEventListener("click", function () {
       syncWallet(true); });
+    var walletAdminSet = document.getElementById("magic-wallet-admin-set");
+    if (walletAdminSet) walletAdminSet.addEventListener("click", adminSetCoins);
     var _b_art = document.getElementById("magic-cloud-artworks");
     if (_b_art) _b_art.addEventListener("click", loadAdminArtworks);
     var _b_imp = document.getElementById("magic-cloud-import-preview"); if (_b_imp) _b_imp.addEventListener("click", doImportPreview);

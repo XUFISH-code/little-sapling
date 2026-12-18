@@ -687,6 +687,76 @@ async function handleExchangeStardust(request, env) {
     price: STARDUST_COIN_PRICE });
 }
 
+async function handleWalletAdminSet(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account || account.name_key !== ADMIN_NAME_KEY) {
+    return err("只有衰魚可以改金幣數量。", 403);
+  }
+  const coins = Math.floor(Number(body.coins));
+  const requestId = String(body.requestId || "").trim().slice(0, 80);
+  if (!requestId || !Number.isFinite(coins) || coins < 0 || coins > 10000000) {
+    return err("金幣數量要係 0 至 10000000。", 400);
+  }
+  const key = account.name_key;
+  const prior = await env.DB.prepare(
+    "SELECT id, name_key, kind, result_coins FROM wallet_tx WHERE id = ?")
+    .bind(requestId).first();
+  if (prior) {
+    if (prior.name_key !== key || prior.kind !== "admin-set") {
+      return err("改金幣編號唔正確。", 409);
+    }
+    return walletJson(await getWallet(env.DB, key), { duplicate: true });
+  }
+  const wallet = await getWallet(env.DB, key);
+  if (!wallet) {
+    return err("共用錢包未合併：請先同步一次共用錢包再改。", 409,
+      { needsWallet: true });
+  }
+  const now = Date.now();
+  const delta = coins - wallet.coins;
+  // magic_coins baseline 跟新餘額，魔法島差額同步唔會將改動重複計；
+  // sapling_derived baseline 不變，小樹苗之後賺／使照差額入帳。
+  const upd = await env.DB.prepare(
+    "UPDATE wallets SET coins = ?, magic_coins = ?, updated_at = ? " +
+    "WHERE name_key = ? AND coins = ?")
+    .bind(coins, coins, now, key, wallet.coins).run();
+  if (!(upd && upd.meta && Number(upd.meta.changes || 0))) {
+    return err("錢包啱啱俾另一邊更新咗，請再試一次。", 409,
+      { walletConflict: true });
+  }
+  let magicVersion = wallet.magic_version;
+  const magicRow = await getAccountRow(env.DB, "magic", key);
+  if (magicRow) {
+    let magicData;
+    try { magicData = JSON.parse(magicRow.snapshot); } catch (e) { magicData = null; }
+    if (magicData && magicData.account) {
+      magicData.account.coins = coins;
+      magicData.account.savedAt = now;
+      magicData.at = now;
+      const snap = cleanSnapshot(JSON.stringify(magicData), "magic");
+      if (snap) {
+        const credit = await env.DB.prepare(
+          "UPDATE accounts_magic SET snapshot = ?, version = version + 1, updated_at = ? " +
+          "WHERE name_key = ? AND version = ?")
+          .bind(snap, now, key, magicRow.version).run();
+        if (credit && credit.meta && Number(credit.meta.changes || 0)) {
+          magicVersion = magicRow.version + 1;
+          await env.DB.prepare(
+            "UPDATE wallets SET magic_version = ? WHERE name_key = ?")
+            .bind(magicVersion, key).run();
+        }
+      }
+    }
+  }
+  await env.DB.prepare(
+    "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+    "result_stardust, created_at) VALUES (?, ?, 'admin-set', ?, 0, ?, NULL, ?)")
+    .bind(requestId, key, delta, coins, now).run();
+  return walletJson(await getWallet(env.DB, key), { delta, magicVersion });
+}
+
 async function handleCommunity(request, env, url) {
   const app = appOf(null, url);
   if (!app) return err("唔支援呢個 App。", 400);
@@ -882,6 +952,7 @@ export async function onRequest(context) {
     if (path === "/api/wallet" && request.method === "GET") return handleWalletGet(request, env);
     if (path === "/api/wallet/sync" && request.method === "POST") return handleWalletSync(request, env);
     if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
+    if (path === "/api/wallet/admin-set" && request.method === "POST") return handleWalletAdminSet(request, env);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
     if (path === "/api/artworks" && request.method === "POST") return handleArtworkSubmit(request, env);
     if (path === "/api/artworks/mine" && request.method === "GET") return handleArtworksMine(request, env);
