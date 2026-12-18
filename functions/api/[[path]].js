@@ -164,6 +164,18 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_artworks_status_created ON artworks(status, created_at)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS wallets (" +
+    "name_key TEXT PRIMARY KEY, coins INTEGER NOT NULL, " +
+    "sapling_derived INTEGER, magic_coins INTEGER, " +
+    "sapling_version INTEGER NOT NULL DEFAULT 0, " +
+    "magic_version INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS wallet_tx (" +
+    "id TEXT PRIMARY KEY, name_key TEXT NOT NULL, kind TEXT NOT NULL, " +
+    "delta INTEGER NOT NULL, qty INTEGER NOT NULL DEFAULT 0, " +
+    "result_coins INTEGER NOT NULL, result_stardust INTEGER, " +
+    "created_at INTEGER NOT NULL)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -467,6 +479,214 @@ async function handleImport(request, env) {
   return json({ ok: true, app, token, name, version: 1, updatedAt: now, unified: true });
 }
 
+
+/* ---------- 共用錢包：小樹苗金幣同魔法島金幣同一個餘額 ----------
+   小樹苗金幣係由成績／兌換記錄推算（derived），魔法島金幣係帳戶欄位；
+   兩邊 client 先上載自己 snapshot，再報目前推算／欄位值同 snapshot version，
+   後端用差額入帳（賺正數、使負數），requestId 防重試重複入帳，
+   同一 snapshot version 只入一次差額。首次由小樹苗建立錢包嗰陣，
+   將小樹苗餘額加魔法島 snapshot 入面嘅金幣合埋做共用餘額，兩邊錢都保留。
+   500 金幣買 1 星塵：由共用錢包扣，入魔法島 nutrients（唔計每日賺星塵上限）。 */
+const STARDUST_COIN_PRICE = 500;
+function magicSnapshotCoins(row) {
+  if (!row || !row.snapshot) return 0;
+  try {
+    const d = JSON.parse(row.snapshot);
+    return Math.max(0, Math.floor(Number(d && d.account && d.account.coins) || 0));
+  } catch (e) { return 0; }
+}
+async function getWallet(db, key) {
+  return db.prepare(
+    "SELECT name_key, coins, sapling_derived, magic_coins, sapling_version, " +
+    "magic_version, updated_at FROM wallets WHERE name_key = ?").bind(key).first();
+}
+function walletJson(wallet, extra = {}) {
+  return json({ ok: true, exists: !!wallet,
+    coins: wallet ? wallet.coins : null,
+    price: STARDUST_COIN_PRICE, ...extra });
+}
+async function handleWalletGet(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  return walletJson(await getWallet(env.DB, account.name_key));
+}
+async function handleWalletSync(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const app = appOf(body);
+  if (!app) return err("唔支援呢個 App。", 400);
+  const account = await authenticate(request, env.DB, app);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const requestId = String(body.requestId || "").trim().slice(0, 80);
+  const reported = Math.floor(Number(body.coins));
+  const baseVersion = Math.floor(Number(body.baseVersion));
+  if (!requestId || !Number.isFinite(reported) || Math.abs(reported) > 10000000 ||
+      !Number.isFinite(baseVersion) || baseVersion < 0) {
+    return err("錢包同步資料唔正確。", 400);
+  }
+  const key = account.name_key;
+  const prior = await env.DB.prepare(
+    "SELECT id, name_key, kind, result_coins FROM wallet_tx WHERE id = ?")
+    .bind(requestId).first();
+  if (prior) {
+    if (prior.name_key !== key) return err("錢包同步編號唔正確。", 409);
+    return walletJson(await getWallet(env.DB, key), { duplicate: true });
+  }
+  const saplingRow = await getAccountRow(env.DB, "sapling", key);
+  const magicRow = await getAccountRow(env.DB, "magic", key);
+  const thisRow = app === "sapling" ? saplingRow : magicRow;
+  if (!thisRow) return err("呢邊未有雲端進度，請先同步一次再用共用錢包。", 409);
+  if (thisRow.version !== baseVersion) {
+    return err("雲端進度已經更新，請先下載最新進度再同步錢包。", 409,
+      { conflict: true, version: thisRow.version });
+  }
+  let wallet = await getWallet(env.DB, key);
+  const now = Date.now();
+  if (!wallet) {
+    if (app === "magic" && saplingRow) {
+      // 後端讀唔到小樹苗推算餘額，要小樹苗 client 報一次先合併到兩邊錢
+      return json({ ok: true, exists: false, needsSapling: true,
+        price: STARDUST_COIN_PRICE });
+    }
+    const magicCoins = app === "magic" ? Math.max(0, reported)
+      : magicSnapshotCoins(magicRow);
+    const saplingDerived = app === "sapling" ? reported : null;
+    const coins = (app === "sapling" ? reported : 0) + magicCoins;
+    try {
+      await env.DB.prepare(
+        "INSERT INTO wallets (name_key, coins, sapling_derived, magic_coins, " +
+        "sapling_version, magic_version, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(key, coins, saplingDerived, magicCoins,
+          app === "sapling" ? baseVersion : 0,
+          app === "magic" ? baseVersion : (magicRow ? magicRow.version : 0),
+          now).run();
+    } catch (e) {
+      if (!String(e && e.message || e).match(/unique|constraint/i)) throw e;
+      wallet = await getWallet(env.DB, key);
+      return walletJson(wallet, { seeded: false });
+    }
+    await env.DB.prepare(
+      "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+      "result_stardust, created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)")
+      .bind(requestId, key, "seed-" + app, coins, coins, now).run();
+    return walletJson(await getWallet(env.DB, key), { seeded: true });
+  }
+  const versionField = app === "sapling" ? "sapling_version" : "magic_version";
+  if (wallet[versionField] === baseVersion) {
+    if (app === "magic" && wallet.magic_coins !== wallet.coins) {
+      // client 拎到共用餘額後會寫入 a.coins 再上載；baseline 跟住共用餘額，
+      // 下一次差額先唔會將小樹苗嗰份錢重複入帳
+      await env.DB.prepare(
+        "UPDATE wallets SET magic_coins = ? WHERE name_key = ?")
+        .bind(wallet.coins, key).run();
+    }
+    return walletJson(wallet, { alreadySynced: true });
+  }
+  const baseline = app === "sapling" ? wallet.sapling_derived : wallet.magic_coins;
+  // baseline 未有（例如錢包喺魔法島建立、小樹苗第一次報數）：
+  // 小樹苗推算餘額係新錢，直接加；魔法島欄位同理。
+  const delta = baseline == null ? reported : reported - baseline;
+  const coins = wallet.coins + delta;
+  const result = await env.DB.prepare(
+    "UPDATE wallets SET coins = ?, " +
+    (app === "sapling" ? "sapling_derived = ?, sapling_version = ?"
+                       : "magic_coins = ?, magic_version = ?") +
+    ", updated_at = ? WHERE name_key = ? AND coins = ?")
+    .bind(coins, app === "magic" ? coins : reported, baseVersion, now, key,
+      wallet.coins).run();
+  const changes = result && result.meta ? Number(result.meta.changes || 0) : 0;
+  if (!changes) return err("錢包啱啱俾另一邊更新咗，請再同步一次。", 409,
+    { walletConflict: true });
+  await env.DB.prepare(
+    "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+    "result_stardust, created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)")
+    .bind(requestId, key, "sync-" + app, delta, coins, now).run();
+  return walletJson(await getWallet(env.DB, key), { delta });
+}
+async function handleExchangeStardust(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const qty = Math.floor(Number(body.qty));
+  const requestId = String(body.requestId || "").trim().slice(0, 80);
+  if (!requestId || !Number.isFinite(qty) || qty < 1 || qty > 100) {
+    return err("兌換數量要係 1 至 100 粒星塵。", 400);
+  }
+  const key = account.name_key;
+  const prior = await env.DB.prepare(
+    "SELECT id, name_key, kind, qty, result_coins, result_stardust " +
+    "FROM wallet_tx WHERE id = ?").bind(requestId).first();
+  if (prior) {
+    if (prior.name_key !== key || prior.kind !== "stardust") {
+      return err("兌換編號唔正確。", 409);
+    }
+    return json({ ok: true, duplicate: true, qty: prior.qty,
+      coins: prior.result_coins, stardust: prior.result_stardust,
+      price: STARDUST_COIN_PRICE });
+  }
+  const wallet = await getWallet(env.DB, key);
+  if (!wallet) {
+    return err("共用錢包未合併：請先喺小樹苗登入合併帳戶同步一次。", 409,
+      { needsWallet: true });
+  }
+  const cost = qty * STARDUST_COIN_PRICE;
+  if (wallet.coins < cost) {
+    return err("共用金幣不足：買 " + qty + " 粒星塵要 " + cost +
+      " 金幣，而家有 " + wallet.coins + " 金幣。", 409,
+      { coins: wallet.coins, cost });
+  }
+  const magicRow = await getAccountRow(env.DB, "magic", key);
+  if (!magicRow) {
+    return err("魔法島嗰邊未有進度，請先去魔法島用同一帳戶玩一次，星塵先有地方入。", 409,
+      { needsMagic: true });
+  }
+  let magicData;
+  try { magicData = JSON.parse(magicRow.snapshot); } catch (e) { magicData = null; }
+  if (!magicData || !magicData.account) return err("讀唔到魔法島進度，未扣金幣。", 500);
+  const now = Date.now();
+  const coinsAfter = wallet.coins - cost;
+  const stardustAfter = Math.max(0,
+    Math.floor(Number(magicData.account.nut) || 0)) + qty;
+  magicData.account.nut = stardustAfter;
+  magicData.account.coins = coinsAfter;
+  magicData.account.savedAt = now;
+  magicData.at = now;
+  const magicSnapshot = cleanSnapshot(JSON.stringify(magicData), "magic");
+  if (!magicSnapshot) return err("魔法島進度唔正確，未扣金幣。", 500);
+  // 先條件扣錢包，再入星塵；入唔到就補返錢包，唔會齋扣唔俾
+  const debit = await env.DB.prepare(
+    "UPDATE wallets SET coins = ?, updated_at = ? WHERE name_key = ? AND coins = ?")
+    .bind(coinsAfter, now, key, wallet.coins).run();
+  if (!(debit && debit.meta && Number(debit.meta.changes || 0))) {
+    return err("錢包啱啱俾另一邊更新咗，請再試一次。", 409,
+      { walletConflict: true });
+  }
+  const credit = await env.DB.prepare(
+    "UPDATE accounts_magic SET snapshot = ?, version = version + 1, updated_at = ? " +
+    "WHERE name_key = ? AND version = ?")
+    .bind(magicSnapshot, now, key, magicRow.version).run();
+  if (!(credit && credit.meta && Number(credit.meta.changes || 0))) {
+    await env.DB.prepare(
+      "UPDATE wallets SET coins = ?, updated_at = ? WHERE name_key = ? AND coins = ?")
+      .bind(wallet.coins, Date.now(), key, coinsAfter).run();
+    return err("魔法島進度啱啱俾另一部裝置更新咗，未扣金幣，請再試一次。", 409,
+      { conflict: true });
+  }
+  await env.DB.prepare(
+    "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+    "result_stardust, created_at) VALUES (?, ?, 'stardust', ?, ?, ?, ?, ?)")
+    .bind(requestId, key, -cost, qty, coinsAfter, stardustAfter, now).run();
+  // 魔法島 client 之後上載新 snapshot 嗰陣，金幣欄位會變成共用餘額；
+  // magic_coins baseline 要跟住入星塵後嘅錢包，差額先唔會重複計
+  await env.DB.prepare(
+    "UPDATE wallets SET magic_coins = ?, magic_version = ? WHERE name_key = ?")
+    .bind(coinsAfter, magicRow.version + 1, key).run();
+  return json({ ok: true, qty, cost, coins: coinsAfter,
+    stardust: stardustAfter, magicVersion: magicRow.version + 1,
+    price: STARDUST_COIN_PRICE });
+}
+
 async function handleCommunity(request, env, url) {
   const app = appOf(null, url);
   if (!app) return err("唔支援呢個 App。", 400);
@@ -659,6 +879,9 @@ export async function onRequest(context) {
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
     if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
+    if (path === "/api/wallet" && request.method === "GET") return handleWalletGet(request, env);
+    if (path === "/api/wallet/sync" && request.method === "POST") return handleWalletSync(request, env);
+    if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
     if (path === "/api/artworks" && request.method === "POST") return handleArtworkSubmit(request, env);
     if (path === "/api/artworks/mine" && request.method === "GET") return handleArtworksMine(request, env);

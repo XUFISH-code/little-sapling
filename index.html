@@ -5760,6 +5760,13 @@ function badgesForUser(u,ownedRewardIds){
   u.badgesEarned=Object.keys(out);
   return out;
 }
+function ensureWallet(u){
+  if(!u.wallet||typeof u.wallet!=="object")u.wallet={migrated:false,coins:0,derivedBase:0};
+  u.wallet.migrated=!!u.wallet.migrated;
+  u.wallet.coins=Math.floor(Number(u.wallet.coins)||0);
+  u.wallet.derivedBase=Math.floor(Number(u.wallet.derivedBase)||0);
+  return u.wallet;
+}
 function summarize(u){
   var atts=attemptsOf(u.id);
   var xp=atts.reduce(function(s,a){return s+a.xp;},0);
@@ -5768,13 +5775,18 @@ function summarize(u){
   var spent=S.redemptions.filter(function(r){return r.userId===u.id&&
       !STAGE_AVATARS.some(function(i){return i.id===r.rewardId;});})
     .reduce(function(s,r){return s+r.cost;},0);
+  var derivedCoins=earned-spent+ensureLearn(u).bonusCoins;
+  var wallet=ensureWallet(u);
+  /* 共用錢包合併咗之後，顯示餘額 = 上次同步嘅共用餘額
+     ＋之後小樹苗賺／使嘅差額；未合併就照舊顯示推算餘額。 */
+  var coins=wallet.migrated?wallet.coins+(derivedCoins-wallet.derivedBase):derivedCoins;
   var lv=levelFromXp(xp);
   return {user:u,exams:atts.length,
     avgScore:atts.length?Math.round(atts.reduce(function(s,a){return s+a.score;},0)/atts.length):0,
     bestScore:atts.reduce(function(m,a){return Math.max(m,a.score);},0),
     passCount:atts.filter(function(a){return a.score>=60;}).length,
     xp:xp,level:lv.level,levelInto:lv.into,levelNeeded:lv.needed,
-    coins:earned-spent+ensureLearn(u).bonusCoins,badgeCount:Object.keys(badgesForUser(u)).length};
+    coins:coins,derivedCoins:derivedCoins,walletMigrated:wallet.migrated,badgeCount:Object.keys(badgesForUser(u)).length};
 }
 function subjectStats(uid,list){
   var atts=attemptsOf(uid);
@@ -6579,6 +6591,7 @@ var TREE_MAX_PESTS=6;
    gamesDone 等繼續係歷代累計，徽章門檻照舊。 */
 var TREE_COMPLETE_GROWTH=TREE_STAGES[TREE_STAGES.length-1].need; /* 2180 */
 var FOREST_TAIL_MAGIC=20261218; /* 存檔碼森林尾段標記 */
+var WALLET_TAIL_MAGIC=20261219; /* 共用錢包尾段：已合併旗標＋共用餘額快取＋推算基準 */
 function freshTree(){
   return {growth:0,nutrients:10,moisture:60,pests:1,waterCount:0,dewormed:0,
     fedTotal:0,gameMask:0,spellPlays:0,spellCorrect:0,idiomPlays:0,idiomCorrect:0,
@@ -8344,6 +8357,18 @@ function encodeSaveBytes(savedAt){
       }
     });
   });
+  /* 共用錢包尾段接喺森林之後：每位用戶係咪已合併共用錢包、
+     上次同步嘅共用餘額（快取，離線都顯示到）同小樹苗推算基準。
+     舊版解碼會忽略呢段；新版讀舊碼冇呢段就當未合併，
+     登入雲端後會自動合併兩邊金幣。 */
+  putVarint(WALLET_TAIL_MAGIC);
+  putVarint(1);
+  S.users.forEach(function(u){
+    var w=ensureWallet(u);
+    putVarint(w.migrated?1:0);
+    putVarint(w.coins>=0?w.coins*2:-w.coins*2-1);
+    putVarint(w.derivedBase>=0?w.derivedBase*2:-w.derivedBase*2-1);
+  });
   return bytes;
 }
 /* 統一存檔碼（HK3.，格式 5 壓縮短碼）：同一串共用——
@@ -8912,6 +8937,25 @@ function decodeSaveV2Bytes(bytes){
     }catch(e){/* 森林尾段唔完整：行舊樹遷移，其他資料照常載入 */
       forestParsed=false;}
   }
+  /* 共用錢包尾段（舊碼冇呢段就未合併；呢段壞咗都唔影響其他進度） */
+  users.forEach(function(u){u.wallet={migrated:false,coins:0,derivedBase:0};});
+  if(freeTailParsed&&peekVarintAt(pos)===WALLET_TAIL_MAGIC){
+    try{
+      getVarint();
+      var walletVer=getVarint();
+      if(walletVer===1){
+        var parsedWallet=users.map(function(){
+          var mig=getVarint()===1;
+          var c=getVarint(),d=getVarint();
+          return {migrated:mig,
+            coins:clamp(c%2===0?c/2:-(c+1)/2,-10000000,10000000),
+            derivedBase:clamp(d%2===0?d/2:-(d+1)/2,-10000000,10000000)};
+        });
+        users.forEach(function(u,i){u.wallet=parsedWallet[i];});
+      }
+    }catch(e){users.forEach(function(u){
+      u.wallet={migrated:false,coins:0,derivedBase:0};});}
+  }
   users.forEach(function(u){
     var ownedIds=redemptions.filter(function(r){return r.userId===u.id;})
       .map(function(r){return r.rewardId;});
@@ -9243,6 +9287,12 @@ function mergeSave(code){
       });
       match.essays=mergedEssays;
       ensureEssays(match);
+      /* 共用錢包快取：以推算基準較新嗰份為準，舊碼唔會令使咗嘅金幣復活 */
+      var inWallet=ensureWallet(iu),localWallet=ensureWallet(match);
+      if(inWallet.migrated&&(!localWallet.migrated||
+          inWallet.derivedBase>=localWallet.derivedBase))
+        match.wallet={migrated:true,coins:inWallet.coins,
+          derivedBase:inWallet.derivedBase};
       /* 角色密碼同步：每次用對方存檔碼更新排名，只要串碼帶有該角色
          最新嘅密碼驗證資料，就自動覆蓋更新本地嗰份，之後切換做
          呢位角色要用對方最新存檔碼／帳戶嗰個密碼（同一個密碼）。
@@ -9273,6 +9323,8 @@ function mergeSave(code){
           :{mode:2,salt:[],hash:[],hint:""},
         card:iu.card?cloneCard(iu.card):freshCard(),
         essays:ensureEssays(iu).slice(),
+        wallet:(function(){var w=ensureWallet(iu);
+          return {migrated:w.migrated,coins:w.coins,derivedBase:w.derivedBase};})(),
         badgesEarned:(iu.badgesEarned||[]).slice()};
       S.users.push(nu);idMap[iu.id]=nu.id;addedUsers++;
       if(ensureUserPw(nu).mode===1&&pwSynced.indexOf(nu.name)<0)
@@ -12050,6 +12102,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-18-shared-wallet-stardust",date:"2026年12月18日",
+   title:"🪙✨ 金幣共用錢包＋500 金幣買 1 粒星塵",
+   items:["小樹苗同魔法島嘅金幣而家共用同一個錢包：喺邊邊賺金幣、喺邊邊使金幣，都係同一個餘額。第一次開小樹苗登入合併帳戶，兩邊原有金幣會自動合埋一齊，唔會唔見。",
+     "仲可以用金幣買魔法島星塵：500 金幣 = 1 粒星塵。撳 ☁️ 雲端掣，或者去「獎勵」頁，揀數量再確認就會即刻入魔法島（買返嚟嘅星塵唔計每日賺星塵上限）。兩邊記得用同一個合併帳戶登入。"]},
   {id:"2026-12-18-horizontal-stacked-fractions",date:"2026年12月18日",
    title:"🧮 橫式分數改上下疊顯示：分子上、分母下",
    items:["橫式作答嘅分數唔再用 3/4 斜線寫法，改為真正上下疊顯示：分子喺上、橫線喺中間、分母喺下，同課本寫法一樣。撳數學鍵盤分數鍵會直接出上下疊分數框，游標入分子填，填完撳分母填；自己打 3/4 亦會自動轉做上下疊。",
@@ -29566,6 +29622,9 @@ function rewardsHtml(u){
       "</div>"+
       '<p class="dim tiny" style="margin:.8rem 0 0;line-height:1.7">賺金幣方法：答對一題 +5 金幣 · 挑戰題答對額外 +5 金幣 · 分數加成只計最高一級：60–89 分 +10 金幣 · 90–99 分 +15 金幣 · 滿分 +25 金幣。經驗值 = 分數，合格再 +20，挑戰題答對每題再 +'+CHALLENGE_XP+'；佩戴稱號仲有一種能力，而家有 '+titleAbilityTypesText()+'，每款只有其中一種，稱號跟等級進級變強。等級愈高，試卷愈長、挑戰題愈多，賺得亦愈多！</p>'+
     "</section>"+noticesHtml()+adminUnlockBannerHtml(u)+
+    '<section class="paper" style="padding:1.25rem;border:3px solid #f9a825;background:linear-gradient(135deg,#fff8e1,#fff3e0)"><h3>🪙✨ 共用錢包＋買星塵</h3>'+
+    '<p class="small" style="line-height:1.7">小樹苗同魔法島金幣共用同一個錢包，而家有 <b>🪙 '+sum.coins+'</b> 金幣。可以用 <b>500 金幣買 1 粒魔法島星塵</b>，買返嚟嘅星塵唔計每日賺星塵上限。</p>'+
+    '<button type="button" class="btn" data-open-wallet-exchange>✨ 用金幣買星塵（500：1）</button></section>'+
     xmasExchangeHtml(u)+
     roadmapHtml+
     '<section><h3>🏅 成就徽章 <span class="dim small">已解鎖 '+sum.badgeCount+" / "+BADGES.length+
@@ -29588,6 +29647,11 @@ function rewardsHtml(u){
   "</div>";
 }
 function bindRewards(u){
+  app.querySelectorAll("[data-open-wallet-exchange]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var cloudBtn=document.getElementById("sapling-cloud-btn");
+      if(cloudBtn)cloudBtn.click();
+    });});
   bindTreeButtons(u); /* data-go-tab：未驗證嗰陣去聯絡頁驗證密碼 */
   app.querySelectorAll("[data-admin-unlock-item]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -35767,6 +35831,134 @@ armStoragePersistence();
     });
   }
 
+
+  /* ---------- 🪙✨ 共用錢包：小樹苗＋魔法島同一金幣餘額，500 買 1 星塵 ---------- */
+  var walletSyncing = false, walletTimer = null;
+  function walletRequestId(prefix) {
+    return prefix + "-" + Date.now().toString(36) + "-" +
+      Math.random().toString(36).slice(2, 12);
+  }
+  function walletMe() {
+    if (!cloud || (typeof testerMode !== "undefined" && testerMode)) return null;
+    var me = null;
+    try { me = currentUser(); } catch (e) {}
+    if (!me || userNameKey(me.name) !== userNameKey(cloud.name)) return null;
+    return me;
+  }
+  function walletBoxHtml(me) {
+    if (!cloud || !me || userNameKey(me.name) !== userNameKey(cloud.name) ||
+        (typeof testerMode !== "undefined" && testerMode)) return "";
+    var sum = summarize(me);
+    return "<div style=\"background:linear-gradient(135deg,#fff8e1,#ffecb3);border:3px solid #f9a825;" +
+      "border-radius:14px;padding:12px;margin:12px 0\">" +
+      "<h3 style=\"margin:0 0 6px\">🪙✨ 共用錢包＋買星塵</h3>" +
+      "<p>小樹苗同魔法島金幣共用同一個錢包，而家有 <b>🪙 " + sum.coins + "</b> 金幣" +
+      (sum.walletMigrated ? "。" : "（同步一次就會將兩邊原有金幣合埋）。") +
+      "<br><b>500 金幣 = 1 粒魔法島星塵</b>，買返嚟嘅星塵唔計每日賺星塵上限。</p>" +
+      "<label for=\"sapling-wallet-qty\">買幾多粒星塵？（1–100）</label>" +
+      "<input id=\"sapling-wallet-qty\" type=\"number\" min=\"1\" max=\"100\" step=\"1\" value=\"1\">" +
+      "<button type=\"button\" id=\"sapling-wallet-buy\">✨ 用金幣買星塵</button>" +
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-wallet-sync\">🔄 同步共用錢包</button></div>";
+  }
+  function syncWallet(showStatus) {
+    var me = walletMe();
+    if (!me || walletSyncing || conflict) return Promise.resolve(false);
+    walletSyncing = true;
+    try { deviceAutoSave(true); } catch (e) {}
+    return uploadNow(false).then(function (uploaded) {
+      me = walletMe();
+      if (!me) { walletSyncing = false; return false; }
+      if (!uploaded && !cloud.version) { walletSyncing = false; return false; }
+      var derived = summarize(me).derivedCoins;
+      return api("/api/wallet/sync", { method: "POST", body: {
+        app: "sapling", coins: derived, baseVersion: cloud.version,
+        requestId: walletRequestId("ws") } }).then(function (res) {
+        walletSyncing = false;
+        if (!res.ok || !res.exists) {
+          if (showStatus) setStatus("❌ " + (res.error ||
+            "共用錢包同步唔到，請稍後再試。"));
+          return false;
+        }
+        var w = ensureWallet(me);
+        var changed = !w.migrated || w.coins !== res.coins ||
+          w.derivedBase !== derived;
+        me.wallet = { migrated: true, coins: res.coins, derivedBase: derived };
+        try { deviceAutoSave(true); } catch (e) {}
+        if (changed) {
+          if (panel.style.display === "block") refreshPanel();
+          try { render(); } catch (e) {}
+          uploadNow(false);
+        }
+        if (showStatus) setStatus("🪙 共用錢包已同步：而家有 " + res.coins +
+          " 金幣（小樹苗＋魔法島共用）。");
+        return true;
+      });
+    }).catch(function () {
+      walletSyncing = false;
+      if (showStatus) setStatus("❌ 暫時連唔到雲端，共用錢包未同步，稍後再試。");
+      return false;
+    });
+  }
+  function scheduleWalletSync(delay) {
+    if (!cloud) return;
+    if (walletTimer) clearTimeout(walletTimer);
+    walletTimer = setTimeout(function () { syncWallet(false); }, delay || 1200);
+  }
+  function buyStardust() {
+    var me = walletMe();
+    if (!me || busy) { setStatus("請先用合併帳戶登入，先可以用金幣買星塵。"); return; }
+    var qty = Math.floor(Number(inputValue("sapling-wallet-qty")) || 0);
+    if (qty < 1 || qty > 100) { setStatus("買星塵數量要係 1 至 100 粒。"); return; }
+    var cost = qty * 500;
+    if (!window.confirm("用 " + cost + " 共用金幣買 " + qty +
+        " 粒魔法島星塵？\n（500 金幣 = 1 粒星塵）")) return;
+    setBusy(true); setStatus("正在同步共用錢包，準備買星塵…");
+    syncWallet(false).then(function (ok) {
+      me = walletMe();
+      if (!ok || !me) {
+        setBusy(false);
+        setStatus("❌ 共用錢包同步唔到，未扣金幣。請檢查網絡再試。");
+        return;
+      }
+      var sum = summarize(me);
+      if (sum.coins < cost) {
+        setBusy(false);
+        setStatus("❌ 共用金幣不足：買 " + qty + " 粒星塵要 " + cost +
+          " 金幣，而家有 " + sum.coins + " 金幣。未扣任何金幣。");
+        return;
+      }
+      var pendingKey = "wallet-exchange-pending-" + userNameKey(cloud.name);
+      var pending = null;
+      try { pending = JSON.parse(localStorage.getItem(pendingKey) || "null"); } catch (e) {}
+      if (!pending || pending.qty !== qty)
+        pending = { id: walletRequestId("ex"), qty: qty };
+      try { localStorage.setItem(pendingKey, JSON.stringify(pending)); } catch (e) {}
+      api("/api/wallet/exchange-stardust", { method: "POST",
+        body: { qty: qty, requestId: pending.id } }).then(function (res) {
+        setBusy(false);
+        if (!res.ok) {
+          if (res.__status && res.__status < 500) {
+            try { localStorage.removeItem(pendingKey); } catch (e) {}
+          }
+          setStatus("❌ " + (res.error || "買星塵失敗，未扣金幣。"));
+          syncWallet(false);
+          return;
+        }
+        try { localStorage.removeItem(pendingKey); } catch (e) {}
+        me.wallet = { migrated: true, coins: res.coins,
+          derivedBase: summarize(me).derivedCoins };
+        try { deviceAutoSave(true); } catch (e) {}
+        render(); refreshPanel(); uploadNow(false);
+        setStatus("🎉 買到 " + res.qty + " 粒星塵！扣咗 " + res.cost +
+          " 共用金幣，而家有 🪙" + res.coins + "，魔法島星塵 ✨" +
+          res.stardust + "。去魔法島重新整理就見到。");
+      }).catch(function () {
+        setBusy(false);
+        setStatus("❌ 暫時連唔到雲端，唔知買到未。唔好重複撳，稍後再撳一次會用返同一兌換編號，唔會扣兩次。");
+      });
+    });
+  }
+
   function refreshPanel() {
     var me = null;
     try { me = currentUser(); } catch (e) {}
@@ -35783,7 +35975,8 @@ armStoragePersistence();
     }
     if (cloud) html += "<p><b>✅ 已登入雲端：「" + cesc(cloud.name) +
       "」</b><br>呢部裝置會記住登入，重開唔使再入密碼，直接玩就得，進度自動同步。</p>" +
-      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-community\">更新雲端排名</button>";
+      "<button type=\"button\" class=\"secondary\" id=\"sapling-cloud-community\">更新雲端排名</button>" +
+      walletBoxHtml(me);
     else html +=
       "<label for=\"sapling-cloud-name\">角色名</label>" +
       "<input id=\"sapling-cloud-name\" autocomplete=\"username\" value=\"" + cesc(defaultName) + "\">" +
@@ -35816,6 +36009,11 @@ armStoragePersistence();
     var _b_doLogin = document.getElementById("sapling-cloud-login"); if (_b_doLogin) _b_doLogin.addEventListener("click", doLogin);
     var _b_doRegister = document.getElementById("sapling-cloud-register"); if (_b_doRegister) _b_doRegister.addEventListener("click", doRegister);
     document.getElementById("sapling-cloud-community").addEventListener("click", doCommunity);
+    var walletBuy = document.getElementById("sapling-wallet-buy");
+    if (walletBuy) walletBuy.addEventListener("click", buyStardust);
+    var walletSyncBtn = document.getElementById("sapling-wallet-sync");
+    if (walletSyncBtn) walletSyncBtn.addEventListener("click", function () {
+      syncWallet(true); });
     var statsBtn = document.getElementById("sapling-cloud-stats-btn");
     if (statsBtn) statsBtn.addEventListener("click", function () {
       var box = document.getElementById("sapling-cloud-stats");
@@ -35916,6 +36114,8 @@ armStoragePersistence();
   function autoCommunity() { if (cloud && !document.hidden) doCommunity(true); }
   setTimeout(autoCommunity, 3000);
   setInterval(autoCommunity, 60000);
+  setTimeout(function () { syncWallet(false); }, 3500);
+  setInterval(function () { if (!document.hidden) syncWallet(false); }, 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) autoCommunity(); });
 
   function doLogin() {
@@ -36227,7 +36427,7 @@ armStoragePersistence();
     var open = panel.style.display === "block";
     panel.style.display = open ? "none" : "block";
     if (!open) positionPanel();
-    if (!open) { refreshPanel(); checkHealth(); }
+    if (!open) { refreshPanel(); checkHealth(); syncWallet(false); }
   });
   refreshPanel();
   setStatus(statusText);
