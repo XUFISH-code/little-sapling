@@ -772,6 +772,19 @@ body.xmas nav.tabs button[aria-pressed="true"]{color:#c81e2b}
 @keyframes xmas-fall{0%{transform:translate3d(0,-6vh,0) rotate(0)}50%{transform:translate3d(2.2rem,48vh,0) rotate(180deg)}
   100%{transform:translate3d(-1rem,108vh,0) rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.xmas-snow{display:none}}
+/* 元旦活動版：所有頁面新年氛圍，唔見聖誕元素 */
+.ny-atmosphere{position:fixed;inset:0;z-index:35;pointer-events:none;overflow:hidden}
+.ny-atmosphere span{position:absolute;top:-4vh;text-shadow:0 1px 6px rgba(255,209,102,.8);
+  animation:xmas-fall linear infinite}
+@media(prefers-reduced-motion:reduce){.ny-atmosphere{display:none}}
+.ny-banner{position:relative;overflow:hidden;border-radius:1.5rem;padding:1.15rem 1.25rem;color:#fff;
+  background:linear-gradient(135deg,#101a3a 0%,#24356e 52%,#b91c1c 130%);
+  border:2px solid #e5b83b;box-shadow:0 12px 28px rgba(16,26,58,.45)}
+body.ea-ny-look::before{content:"";position:fixed;top:0;left:0;right:0;height:.45rem;z-index:39;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#b91c1c 0 1.4rem,#ffd166 1.4rem 2.8rem,#ff8fab 2.8rem 4.2rem,#7ee0ff 4.2rem 5.6rem)}
+body.ea-ny-look .xmas-snow,body.ea-ny-look .xmas-banner,body.ea-ny-look .xmas-dot,
+body.ea-ny-look .xmas-music,body.ea-ny-look .xmas-music-settings{display:none!important}
+body.ea-ny-look .title-tag.xmas{background:linear-gradient(90deg,#b91c1c,#e5b83b);color:#fff}
 .xmas-banner{position:relative;overflow:hidden;border-radius:1.5rem;padding:1.15rem 1.25rem;color:#fff;
   background:linear-gradient(135deg,#0d4d2a 0%,#177245 52%,#8f1d28 130%);
   border:2px solid #f5c542;box-shadow:0 12px 28px rgba(13,77,42,.28)}
@@ -12104,10 +12117,10 @@ render();
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
   {id:"2026-12-19-ny-page-look-toggle-fix",date:"2026年12月19日",
-   title:"🎆 元旦活動版切換修正：撳活動版成頁即刻轉元旦夜空",
+   title:"🎆 元旦活動版切換修正：所有頁面變新年版，唔見聖誕元素",
    items:["之前撳「活動版」只係加咗少少金色陰影，成頁睇落冇變，已經修正。",
-     "而家撳「🎆 活動版」成頁即刻換上元旦夜空：深藍煙花背景、金邊卡片、紅金底部導航，小樹苗同森林同時換元旦造型；撳「🌳 正常版」即刻回復原貌。森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。",
-     "衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後，森林旁邊一樣可以切換活動版／正常版。"]},
+     "而家撳「🎆 活動版」所有頁面即刻變新年版：深藍煙花夜空、金邊卡片、紅金底部導航、元旦橫額同彩紙星光；聖誕雪花、聖誕橫額、聖誕音樂掣同聖誕兌換區全部唔會出現，全部新年。小樹苗同森林同時換元旦造型。",
+     "撳「🌳 正常版」即刻回復原貌；森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後一樣可以切換。"]},
   {id:"2026-12-19-chat-unread-red-dot",date:"2026年12月19日",
    title:"🔴 即時通訊未睇訊息紅點提示",
    items:["有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。",
@@ -23370,7 +23383,9 @@ function renderMain(){
     }
   }
   deviceAutoSave(false); /* 進度有變就自動存入裝置，更新頁面唔遺失 */
-  document.body.classList.toggle("xmas",xmasActive());
+  /* 撳咗元旦活動版：所有頁面新年版，聖誕 class 同元素全部收起 */
+  document.body.classList.toggle("xmas",xmasActive()&&!nyPageLookOn());
+  document.body.classList.toggle("ea-ny-look",nyPageLookOn());
   var u=currentUser();
   if(ui.lockedPick&&S.users.length){
     app.innerHTML=xmasSnowHtml()+lockedPickHtml();
@@ -23590,19 +23605,20 @@ function navHtml(){
           '" title="長按3秒拖動排序" aria-label="更多功能：'+
           layout.more.map(function(m){return NAV_LABELS[m];}).join("、")+'">'+
           ICONS.more+"更多"+
-          (layout.more.indexOf("rewards")>=0&&xmasActive()
+          (layout.more.indexOf("rewards")>=0&&xmasActive()&&!nyPageLookOn()
             ?'<span class="xmas-dot" aria-hidden></span>':"")+
           (layout.more.indexOf("notice")>=0&&unread
             ?'<span class="nav-badge" aria-hidden>'+unread+"</span>":"")+
           "</button>";
       }
       var label=NAV_LABELS[id];
-      if(id==="rewards"&&xmasActive())label="獎勵（聖誕限定兌換進行中）";
+      if(id==="rewards"&&xmasActive()&&!nyPageLookOn())label="獎勵（聖誕限定兌換進行中）";
+       if(id==="rewards"&&nyPageLookOn())label="獎勵（元旦活動進行中）";
       if(id==="notice"&&unread)label="通告（有 "+unread+" 則未讀更新）";
       return '<button type="button" data-tab="'+id+'" aria-pressed="'+
         (ui.tab===id&&!ui.finished)+'" title="長按3秒拖動排序" aria-label="'+label+'">'+
         ICONS[id]+NAV_LABELS[id]+
-        (id==="rewards"&&xmasActive()?'<span class="xmas-dot" aria-hidden></span>':"")+
+        (id==="rewards"&&xmasActive()&&!nyPageLookOn()?'<span class="xmas-dot" aria-hidden></span>':"")+
         (id==="notice"&&unread?'<span class="nav-badge" aria-hidden>'+unread+"</span>":"")+
         "</button>";
     }).join("")+"</div></nav>";
@@ -23619,13 +23635,14 @@ function moreSheetHtml(){
     '<button type="button" class="icon-btn" id="more-close" aria-label="關閉更多功能">✕</button></div>'+
     '<div class="more-grid">'+layout.more.map(function(id){
       var label=NAV_LABELS[id];
-      if(id==="rewards"&&xmasActive())label="獎勵（聖誕限定兌換進行中）";
+      if(id==="rewards"&&xmasActive()&&!nyPageLookOn())label="獎勵（聖誕限定兌換進行中）";
+       if(id==="rewards"&&nyPageLookOn())label="獎勵（元旦活動進行中）";
       if(id==="notice"&&unread)label="通告（有 "+unread+" 則未讀更新）";
       return '<button type="button" class="more-tile" data-tab="'+id+
         '" title="長按3秒拖出到底部" aria-label="'+label+'（長按3秒拖出到底部）'+
         '" aria-pressed="'+(ui.tab===id&&!ui.finished)+'">'+
         ICONS[id]+NAV_LABELS[id]+
-        (id==="rewards"&&xmasActive()?'<span class="xmas-dot" aria-hidden></span>':"")+
+        (id==="rewards"&&xmasActive()&&!nyPageLookOn()?'<span class="xmas-dot" aria-hidden></span>':"")+
         (id==="notice"&&unread?'<span class="nav-badge" aria-hidden>'+unread+"</span>":"")+
         "</button>";
     }).join("")+"</div>"+
@@ -25139,6 +25156,16 @@ function p6GeneratePdf(u,mode){
 
 /* ----- 聖誕氣氛 + 活動橫額 ----- */
 function xmasSnowHtml(){
+  if(nyPageLookOn()){
+    var ny='<div class="ny-atmosphere" aria-hidden>';
+    var icons=["✨","🎆","🧧","⭐","🎇"];
+    for(var i=0;i<30;i++){
+      ny+='<span style="left:'+((i*41+7)%100)+"%;font-size:"+(11+(i%4)*5)+
+        "px;opacity:"+(0.5+(i%5)*0.1)+";animation-duration:"+(9+(i%7)*1.7)+
+        "s;animation-delay:-"+((i*1.53)%12)+'s">'+icons[i%icons.length]+"</span>";
+    }
+    return ny+"</div>";
+  }
   if(!xmasActive())return"";
   var h='<div class="xmas-snow" aria-hidden>';
   for(var i=0;i<36;i++){
@@ -25185,6 +25212,7 @@ var xmasMusicUiState={started:false,playing:false,
     catch(e){return "piano";}})()};
 /* 聖誕音樂設定：揀歌、音量同切歌放喺聖誕活動區，浮動掣只留 ▶／⏸ */
 function xmasMusicSettingsHtml(){
+  if(nyPageLookOn())return"";
   if(!xmasActive())return"";
   var vol=90;
   try{var v=parseFloat(localStorage.getItem("xmasMusicVol"));
@@ -25222,6 +25250,13 @@ function xmasMusicSettingsHtml(){
 }
 /* 主頁／歡迎頁聖誕橫額：活動期間顯示倒數同物資，完咗就唔再霸位 */
 function xmasBannerHtml(u){
+  if(nyPageLookOn()){
+    return '<section class="ny-banner" aria-label="元旦活動">'+
+      '<p style="margin:0;font-size:1.2rem;font-weight:900">🎆🧧 元旦活動版進行中！</p>'+
+      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">12月27日至31日倒數預熱＋每日元旦禮包，1月1日雙倍金幣＋元旦挑戰卷。所有頁面已經換上新年版：煙花夜空、2027 燈飾同彩紙星光。</p>'+
+      '<p class="small" style="margin:.45rem 0 0;line-height:1.8">🎆 煙花隨小樹苗成長階段越嚟越豐富 · 🧧 每日禮包 · ⭐ 限定徽章、稱號、貼紙同頭像永久保留</p>'+
+      "</section>";
+  }
   var st=xmasState();
   if(st==="ended")return"";
   var head,sub;
@@ -25562,7 +25597,7 @@ function balancePanelHtml(balance,subject,rewardStatus){
       '<p class="dim small" style="margin:.4rem 0 0;line-height:1.8">'+
         restingList.map(function(s){return balanceRestMessage(balance,s);}).join("<br>")+
         "<br>🌈 最近 "+balance.recentTotal+" 份："+balanceCountsText(balance)+"。"+
-        (xmasActive()?"<br>🎄 其他科有唔同嘅聖誕物資等你收集，轉科仲可以儲齊物資兌換限定獎勵！":"")+
+        (nyPageLookOn()?"<br>🎆 元旦活動版：做卷迎接 2027，記得去元旦活動領每日禮包！":xmasActive()?"<br>🎄 其他科有唔同嘅聖誕物資等你收集，轉科仲可以儲齊物資兌換限定獎勵！":"")+
         (rewardStatus.switchLeftToday>0
           ?"<br>🎁 轉做較少做嘅科目，攞到 "+BALANCE_REWARD_MIN_SCORE+" 分或以上即賞 +"+
             BALANCE_SWITCH_COINS+" 金幣 +"+BALANCE_SWITCH_NUTRIENTS+" 養分（今日仲有 "+
@@ -25751,7 +25786,7 @@ function homeHtml(u){
       (planLevel>=8?"<br>已經係最高難度組合，挑戰題答對有額外金幣同經驗值！":"")+
       "<br>🎲 每次開卷都會由"+SUBJECT_META[subject].name.split(" ")[0]+"題庫（"+bankCount(subject)+
       " 題）輪流抽題，未做過優先，減少重覆。"+
-      (xmasActive()?(function(){var m=null;XMAS_MATERIALS.forEach(function(x){if(x.subject===subject)m=x;});
+      (xmasActive()&&!nyPageLookOn()?(function(){var m=null;XMAS_MATERIALS.forEach(function(x){if(x.subject===subject)m=x;});
           return m?"<br>🎄 聖誕限定：今科交卷會得到 "+m.emoji+" "+m.name+
             "，70分或以上再有 🎁 禮物盒，儲齊去「獎勵」頁兌換限定成就、稱號、徽章同貼紙（12月26日截止）。"
             :"<br>🎄 聖誕限定：70分或以上有 🎁，去「獎勵」頁兌換（12月26日截止）。";})():"")+
@@ -25762,7 +25797,7 @@ function homeHtml(u){
     (selectedBlocked?"":"box-shadow:0 10px 24px rgba(230,57,70,.3)")+'">'+
       (selectedBlocked
         ?"🌱 "+subjectShortName(subject)+"休息中，先揀其他科啦 💪"
-        :xmasActive()?"🎄 開始考試，收集聖誕物資！":"開始考試 ✏️")+"</button>"+
+        :nyPageLookOn()?"🎆 開始考試，迎接2027！":xmasActive()?"🎄 開始考試，收集聖誕物資！":"開始考試 ✏️")+"</button>"+
     '<p class="dim small center" style="font-weight:700;margin:.65rem 0 0">'+
       (selectedBlocked
         ?"再做 "+balance.needOthers[subject]+" 份其他科，就可以再揀"+
@@ -27701,7 +27736,11 @@ function resultHtml(){
       "</p>" +
       '<button type="button" class="btn btn-gold" data-go-learn style="margin-top:.8rem;padding:.6rem 1.2rem">📕 去學習頁：錯題本／弱項分析／每日任務</button></section>'
     :"") +
-  (f.xmasDrops
+  (f.xmasDrops&&nyPageLookOn()
+    ?'<section class="ny-banner" aria-label="元旦活動獎勵">'+
+      '<p style="margin:0;font-weight:900;font-size:1.1rem">🎆 元旦版：今次獎勵已入賬！</p>'+
+      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">繼續做卷迎接 2027，記得去右邊「🎆 新功能」→「🧧 元旦活動」領每日禮包同換限定收藏。</p></section>'
+    :f.xmasDrops
     ?'<section class="xmas-banner" aria-label="今次考試得到嘅聖誕物資">'+
       '<p style="margin:0;font-weight:900;font-size:1.1rem">🎄 聖誕物資到手！</p>'+
       '<p class="small" style="margin:.4rem 0 0;line-height:1.8">今次'+
@@ -29427,6 +29466,12 @@ function bindRanking(){
 /* ----- 獎勵 ----- */
 /* 聖誕兌換區：活動期間可以兌換，完咗就只展示已換到嘅收藏 */
 function xmasExchangeHtml(u){
+  if(nyPageLookOn()){
+    return '<section class="card" style="padding:1.25rem;border:2px solid #e5b83b" aria-label="元旦限定收藏">'+
+      '<div class="ny-banner" style="margin:-.35rem -.35rem 0">'+
+      '<p style="margin:0;font-size:1.25rem;font-weight:900">🎆🧧 元旦限定收藏</p>'+
+      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">元旦徽章、稱號、貼紙同頭像喺右邊「🎆 新功能」→「🧧 元旦活動」兌換，換到永久保留。12月27日至31日每日禮包，1月1日雙倍金幣。</p></div></section>';
+  }
   var st=xmasState();
   var owned={};
   S.redemptions.filter(function(r){return r.userId===u.id;})
@@ -31869,6 +31914,10 @@ function activeTreeTheme(){
    ny store.look），森林掣撳咗活動版，頁面嗰份冇跟住改，
    之後仲俾 overlay 嘅 applyNyLook 用舊值覆蓋返，所以
    「撳咗活動版頁面冇變」。而家撳邊邊都同步兩份。 */
+function nyPageLookOn(){
+  var ev=eventTreeTheme();
+  return !!(ev&&ev.id==="newyear"&&treeLookPref()==="event");
+}
 function syncNyPageLook(look){
   var ev=eventTreeTheme();
   var on=look==="event"&&!!ev&&ev.id==="newyear";
@@ -38285,7 +38334,10 @@ function injectStyle(){
     "body.ea-ny-look .lang-switch{color:#ffe9a8;border-color:#e5b83b}"+
     "body.ea-ny-look .forest-look{background:rgba(16,26,58,.97);border-color:#e5b83b}"+
     "body.ea-ny-look .forest-look button{color:#ffe9a8}"+
-    "body.ea-ny-look .forest-look button.on{background:#b91c1c;color:#fff}";
+    "body.ea-ny-look .forest-look button.on{background:#b91c1c;color:#fff}"+
+    "body.ea-ny-look .xmas-snow,body.ea-ny-look .xmas-banner,"+
+    "body.ea-ny-look .xmas-dot,body.ea-ny-look .xmas-music,"+
+    "body.ea-ny-look .xmas-music-settings{display:none!important}";
   document.head.appendChild(st);
 }
 function init(){
