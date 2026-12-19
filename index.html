@@ -37602,7 +37602,7 @@ var GRP_PHASES=[
   hints:["To sum up, ... I agree we have reached a consensus.",
          "In conclusion, ... I do not fully agree because ..."]}
 ];
-var grpRoom=null,grpPoll=null,grpRec=null,grpRetries=0,grpAiBusy=false,grpLastUtterCount=0;
+var grpRoom=null,grpPoll=null,grpRec=null,grpRetries=0,grpAiBusy=false,grpLastUtterCount=0,grpAiSubmittedKey="";
 function grpHtml(u){
   return '<h3>👥 四人英語小組討論</h3>'+
     '<p>淨係語音會話，唔畀打字。開始後自動聆聽，唔使撳住；'+
@@ -37669,7 +37669,7 @@ function grpRenderRoom(u){
           '<b>'+(i+1)+'. '+esc2(sc.name)+(isMvp?" 👑 MVP":"")+' — '+sc.score+' / 100</b>'+
           '<div style="height:10px;background:#eee;border-radius:999px;overflow:hidden;margin:.3rem 0">'+
           '<div style="height:100%;width:'+sc.score+'%;background:#e5b83b"></div></div>'+
-          '<span class="dim small">參與 '+sc.parts.participation+'・內容 '+sc.parts.content+
+          '<span class="dim small">有效發言 '+(sc.utterances||0)+' 次・參與 '+sc.parts.participation+'・內容 '+sc.parts.content+
           '・理由 '+sc.parts.reasons+'・互動 '+sc.parts.interaction+
           '・文法 '+sc.parts.grammar+'<br>'+esc2(sc.comment)+'</span></div>';
       }).join("")+
@@ -37712,6 +37712,7 @@ function grpRenderRoom(u){
     speakText(GRP_PHASES[room.phase-1].host+" "+topic.q,"en-US",false)});
   var end=$("ea-grp-end");
   if(end)end.addEventListener("click",function(){
+    if(grpRec){try{grpRec.stop()}catch(e){}grpRec=null}
     grpAction(u,"endvote",{}).catch(function(e){alert(e.message)})});
   var hints=$("ea-grp-hints");
   if(hints&&room.started&&!room.finished){
@@ -37770,16 +37771,23 @@ function grpMaybeAdvance(u){
   if(member.ai){
     grpSetStatus("🤖 "+member.name+" 發言中…");
     var isHost=grpRoom.members[0]&&grpRoom.members[0].me;
-    if(isHost&&!grpAiBusy){
+    var turnKey=grpRoom.code+":"+grpRoom.phase+":"+grpRoom.step+":"+turn;
+    if(isHost&&!grpAiBusy&&grpAiSubmittedKey!==turnKey){
       grpAiBusy=true;
       var aiIdx=grpRoom.members.slice(0,turn).filter(function(m){return m.ai}).length;
       var lines=(GRP_TOPICS[grpRoom.topic].ai[aiIdx]||GRP_TOPICS[grpRoom.topic].ai[0]);
       var text=lines[grpRoom.phase-1]||lines[0];
+      var expected={phase:grpRoom.phase,step:grpRoom.step,who:turn};
       grpRoom.speaking={name:member.name,ts:Date.now()};
       setTimeout(function(){grpRenderRoom(u)},50);
+      var submitted=false;
       speakText(text,"en-US",false,function(){
-        grpAiBusy=false;
-        grpAction(u,"utterance",{text:text}).catch(function(e){
+        if(submitted)return;submitted=true;
+        grpAiSubmittedKey=turnKey;
+        grpAction(u,"utterance",{text:text,expected:expected}).then(function(){
+          grpAiBusy=false;
+        }).catch(function(e){
+          grpAiBusy=false;
           grpSetStatus("AI 發言提交唔到："+e.message)});
       });
     }
@@ -37792,8 +37800,17 @@ function grpMaybeAdvance(u){
     grpSetStatus("等待 "+member.name+" 發言…");
   }
 }
+function grpNorm(t){return String(t||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim()}
+function grpIsEcho(text){
+  var n=grpNorm(text);if(!n)return true;
+  if(/phase (one|two|three) please|welcome to our group discussion|please share your opinion/.test(n))return true;
+  return (grpRoom.utterances||[]).some(function(x){return grpNorm(x.text)===n});
+}
 function grpListen(u,manual){
   if(!grpRoom||grpRec)return;
+  if(window.speechSynthesis&&window.speechSynthesis.speaking){
+    setTimeout(function(){grpListen(u,manual)},700);return;
+  }
   var turn=grpTurnWho(grpRoom);
   if(turn<0||!grpRoom.members[turn]||!grpRoom.members[turn].me){
     if(manual)alert("未輪到你發言。");return;
@@ -37803,6 +37820,8 @@ function grpListen(u,manual){
     grpSetStatus("⚠️ 呢個瀏覽器唔支援語音辨識，請用 Chrome／Android 開。唔畀打字，淨係語音會話。");
     return;
   }
+  var myTurnKey=grpRoom.code+":"+grpRoom.phase+":"+grpRoom.step+":"+turn;
+  var expected={phase:grpRoom.phase,step:grpRoom.step,who:turn};
   var rec=new SR();grpRec=rec;
   rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
   var finalText="",submitted=false;
@@ -37830,10 +37849,18 @@ function grpListen(u,manual){
   rec.onend=function(){
     grpRec=null;
     var text=finalText.trim();
+    var nowTurn=grpRoom?grpTurnWho(grpRoom):-1;
+    var nowKey=grpRoom?grpRoom.code+":"+grpRoom.phase+":"+grpRoom.step+":"+nowTurn:"";
+    if(text&&nowKey!==myTurnKey){grpSetStatus("已經過咗你發言回合，呢句唔會計分。");return}
+    if(text&&grpIsEcho(text)){
+      grpSetStatus("🎤 聽到嘅好似係回音／重複句子，唔會計分。請講返自己嘅意見。");
+      if(grpRetries<5){grpRetries++;setTimeout(function(){grpListen(u,false)},900)}
+      return;
+    }
     if(text&&!submitted){
       submitted=true;grpRetries=0;
       var fixes=grpCorrect(text);
-      grpAction(u,"utterance",{text:text}).then(function(){
+      grpAction(u,"utterance",{text:text,expected:expected}).then(function(){
         if(fixes.length)grpSetStatus("✏️ 主持糾正："+fixes.join("；"));
       }).catch(function(e){grpSetStatus("提交唔到："+e.message)});
     }else if(!submitted&&grpRetries<5){

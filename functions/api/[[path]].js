@@ -1007,6 +1007,9 @@ function groupGate(account) {
   return null;
 }
 function groupPublicState(st, account) {
+  // 已結束房間每次都用最新規則重計，舊嘅錯分（例如冇發言都有分）重新整理即更正
+  if (st.finished) { const r = groupComputeResults(st);
+    st = Object.assign({}, st, { scores: r.scores, mvp: r.mvp, consensus: r.consensus }); }
   return { code: st.code, topic: st.topic, host: st.host,
     members: st.members.map(m => ({ name: m.name, ai: !!m.ai, me: m.key === account.name_key })),
     started: !!st.started, phase: st.phase, step: st.step,
@@ -1026,36 +1029,100 @@ async function groupSave(db, st) {
   await db.prepare("UPDATE group_rooms SET state = ?, updated_at = ? WHERE code = ?")
     .bind(JSON.stringify(st), st.updatedAt, st.code).run();
 }
-function groupScoreMember(st, idx) {
-  const mine = st.utterances.filter(u => u.who === idx);
+function groupNormText(t) {
+  return String(t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function groupTextSimilar(a, b) {
+  const na = groupNormText(a), nb = groupNormText(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const wa = new Set(na.split(" ")), wb = new Set(nb.split(" "));
+  let common = 0;
+  for (const w of wa) if (wb.has(w)) common++;
+  // 近乎成句一樣（例如咪高峰收到 AI 朗讀回音）先當重複，正常回應唔受影響
+  return common / Math.max(wa.size, wb.size) >= 0.92 &&
+    Math.abs(wa.size - wb.size) <= 2;
+}
+function groupIsHostEcho(t) {
+  const n = groupNormText(t);
+  return /phase (one|two|three) please/.test(n) ||
+    /welcome to our group discussion/.test(n) ||
+    /do you agree or disagree with your group members/.test(n) ||
+    /please share your opinion/.test(n) ||
+    /please sum up and say if we have reached a consensus/.test(n);
+}
+// 只計真正屬於本人嘅有效發言：冇發言、重複提交、AI 回音一律唔計分
+function groupValidUtterances(st) {
+  const valid = [], seenPhase = new Set();
+  for (const u of (st.utterances || [])) {
+    const text = String(u.text || "").trim();
+    const words = groupNormText(text).split(" ").filter(Boolean);
+    if (words.length < 2) continue;
+    if (groupIsHostEcho(text)) continue;
+    const phaseKey = u.who + ":" + u.phase;
+    if (seenPhase.has(phaseKey)) continue;
+    if (valid.some(v => groupTextSimilar(v.text, text))) continue;
+    seenPhase.add(phaseKey);
+    valid.push(u);
+  }
+  return valid;
+}
+function groupScoreMember(st, idx, valid) {
+  const mine = (valid || groupValidUtterances(st)).filter(u => u.who === idx);
   if (!mine.length) return { name: st.members[idx].name, ai: !!st.members[idx].ai,
-    score: 0, parts: { participation:0, content:0, reasons:0, interaction:0, grammar:0 },
-    comment: "未有發言，下次試下講一句 I think ... because ..." };
-  let words = 0, reasons = 0, interact = 0, grammar = 100;
+    score: 0, utterances: 0, phases: 0, words: 0,
+    parts: { participation:0, content:0, reasons:0, interaction:0, grammar:0 },
+    comment: "未有有效發言，所以係 0 分。下次試下講一句 I think ... because ..." };
+  let words = 0, reasons = 0, interact = 0, grammarErrors = 0;
+  const phases = new Set();
   for (const u of mine) {
     const t = String(u.text || "");
-    words += t.split(/\s+/).filter(Boolean).length;
+    phases.add(u.phase);
+    words += groupNormText(t).split(" ").filter(Boolean).length;
     if (/\bbecause\b/i.test(t)) reasons++;
-    if (/\b(agree|disagree|good point|also|however|but)\b/i.test(t)) interact++;
-    if (/\bI is\b|\bI very like\b|\bhow many money\b/i.test(t)) grammar -= 15;
+    // 互動要喺相互討論／總結階段真係回應組員先計，首輪自己講唔算互動
+    if (u.phase >= 2 &&
+        /\b(agree|disagree|good point|also|however|but)\b/i.test(t)) interact++;
+    if (/\bI is\b|\bI very like\b|\bhow many money\b/i.test(t)) grammarErrors++;
   }
-  const participation = Math.min(25, mine.length * 9);
-  const content = Math.min(25, Math.round(words / Math.max(1, mine.length) * 1.6));
-  const reasonScore = Math.min(20, reasons * 8);
-  const interaction = Math.min(15, interact * 6);
-  const grammarScore = Math.max(0, Math.min(15, Math.round(grammar / 100 * 15)));
-  const score = Math.min(100, participation + content + reasonScore + interaction + grammarScore);
+  const phaseCount = Math.min(3, phases.size);
+  const phaseRatio = phaseCount / 3;
+  // 每一項都按實際完成階段比例計：只講一階段唔會攞到接近滿分，
+  // 文法亦唔再一開口就送滿分，要三階段都講先有機會接近 100。
+  const participation = Math.round(25 * phaseRatio);
+  const content = Math.min(25,
+    Math.round(Math.min(25, (words / mine.length) * 1.6) * phaseRatio));
+  const reasonScore = Math.round(20 * Math.min(3, reasons) / 3);
+  const interaction = Math.round(15 * Math.min(2, interact) / 2);
+  const grammarScore = Math.max(0,
+    Math.round(Math.max(0, 15 - grammarErrors * 5) * phaseRatio));
+  const score = Math.min(100,
+    participation + content + reasonScore + interaction + grammarScore);
   return { name: st.members[idx].name, ai: !!st.members[idx].ai, score,
+    utterances: mine.length, phases: phaseCount, words,
     parts: { participation, content, reasons: reasonScore, interaction, grammar: grammarScore },
     comment: reasons ? "有講原因，做得好！" : "下次加 because 講埋原因會更高分。" };
 }
-function groupFinish(st) {
-  st.finished = true;
-  st.scores = st.members.map((m, i) => groupScoreMember(st, i));
-  const best = Math.max(...st.scores.map(x => x.score));
-  st.mvp = st.scores.filter(x => x.score === best).map(x => x.name);
-  const finals = st.utterances.filter(u => u.phase === 3);
-  if (finals.length < 4) st.consensus = { reached: null, agree: 0,
+function groupComputeResults(st) {
+  const valid = groupValidUtterances(st);
+  const scores = st.members.map((m, i) => groupScoreMember(st, i, valid));
+  // MVP 只可以係真正有發言而且有分嘅人；全員冇發言就冇 MVP
+  const eligible = scores.filter(x => x.score > 0 && x.utterances > 0);
+  let mvp = [];
+  if (eligible.length) {
+    const ranked = eligible.slice().sort((a, b) =>
+      b.score - a.score || b.phases - a.phases || b.words - a.words ||
+      b.parts.interaction - a.parts.interaction ||
+      b.parts.reasons - a.parts.reasons);
+    const top = ranked[0];
+    mvp = ranked.filter(x => x.score === top.score && x.phases === top.phases &&
+      x.words === top.words && x.parts.interaction === top.parts.interaction &&
+      x.parts.reasons === top.parts.reasons).map(x => x.name);
+  }
+  const finals = valid.filter(u => u.phase === 3);
+  let consensus;
+  if (finals.length < 4) consensus = { reached: null, agree: 0,
     text: "未完成三階段，未判定共識" };
   else {
     let agree = 0;
@@ -1064,9 +1131,16 @@ function groupFinish(st) {
       if (/do not fully agree|not fully agree|disagree/i.test(t)) continue;
       if (/agree|consensus/i.test(t)) agree++;
     }
-    st.consensus = { reached: agree === 4, agree,
-      text: agree === 4 ? "✅ 達成共識！四個人都同意" : "🤔 未完全達成共識（" + agree + "/4 同意）" };
+    consensus = { reached: agree === 4, agree,
+      text: agree === 4 ? "✅ 達成共識！四個人都同意" :
+        "🤔 未完全達成共識（" + agree + "/4 同意）" };
   }
+  return { scores, mvp, consensus };
+}
+function groupFinish(st) {
+  st.finished = true;
+  const r = groupComputeResults(st);
+  st.scores = r.scores; st.mvp = r.mvp; st.consensus = r.consensus;
 }
 async function handleGroupCreate(request, env) {
   const account = await authenticate(request, env.DB, "sapling");
@@ -1151,6 +1225,15 @@ async function handleGroupAction(request, env) {
       return err("等房主推進 AI 發言。", 409);
     const text = String(body.text || "").trim().slice(0, 500);
     if (!/[A-Za-z]{2,}/.test(text)) return err("請用英文講一句完整句子。");
+    // 防重複提交：前端要講明係邊個階段／邊一步／邊位，過期請求直接拒絕，
+    // 避免 AI 同一句重複入賬、計咗落下一位真人度
+    if (body.expected && (Number(body.expected.phase) !== st.phase ||
+        Number(body.expected.step) !== st.step ||
+        Number(body.expected.who) !== who))
+      return err("呢句發言已經提交過，唔會重複計分。", 409);
+    if (groupIsHostEcho(text) ||
+        groupValidUtterances(st).some(v => groupTextSimilar(v.text, text)))
+      return err("偵測到重複或者回音發言，唔會計分。請講返自己嘅意見。", 409);
     st.utterances.push({ who, name: member.name, ai: isAiTurn,
       phase: st.phase, text, ts: Date.now() });
     st.speaking = null;
