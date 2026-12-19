@@ -882,6 +882,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a53-xmas-outfit-kept", "date": "2026-12-19", "title": "🎄【即時更新】名片聖誕毛衣／聖誕帽收藏保留：元旦版都揀得返", "body": "之前切換元旦版嗰陣，修改名片嘅衫款清單會收起「🎄 聖誕毛衣」、配件收起「🎅 聖誕帽」，著緊都會自動換走。而家修復：舊活動限定收藏唔會消失，元旦版、聖誕版、正常版都揀得返聖誕毛衣同聖誕帽，揀咗即時預覽同名片都會照顯示，唔再自動換走。元旦版頁面氛圍照舊係新年煙花，唔影響你自己名片嘅收藏造型。", "bodyEn": "Fixed: the Christmas sweater and Santa hat are kept as collection items. They are selectable again in the card editor in New Year, Christmas and normal looks, and the live preview and your card show them as chosen instead of swapping them away. The New Year page atmosphere stays festive fireworks; your own card outfit is your collection choice.", "titleEn": "🎄 Christmas sweater / Santa hat kept in card editor"},
 {"id":"a52-card-editor-preview-fix","date":"2026-12-19","title":"🪪【即時更新】修改名片預覽唔再遮住選項","body":"修改名片介面改版：即時預覽縮細固定喺上面，完整名片預覽收埋喺「睇完整名片預覽」入面，撳開先顯示，選擇喺下面清楚露出，唔會俾預覽遮住晒。改邊樣仍然即時預覽，儲存先生效。","bodyEn":"The card editor is rearranged: the live preview is compact at the top and the full card preview is folded away until tapped, so options stay clearly visible below. Changes still preview live and apply only when saved.","titleEn":"🪪 Card editor preview no longer covers the options"},
 {"id":"a51-shop-open-now","date":"2026-12-19","title":"🛍️🪪【即時更新】商店＋名片融合提前開通：所有人即刻用到","body":"唔使等 12 月 27 日：「商店」頁今日起所有人即刻用到，喺「更多 → 商店」入去。金幣買星塵（500 金幣 = 1 粒星塵，同小樹苗共用錢包）、貼紙購買、稱號／頭像解鎖、聖誕兌換全部集中喺商店。\n「獎勵」頁保留已擁有、裝備同徽章，唔再重複購買入口；舊收藏永久保留。\n🪪 帳戶同名片融合頁面亦即刻俾所有人用：去「更多 → 帳戶・名片」，撳「修改名片」先彈編輯介面，即時預覽，儲存／取消清清楚楚。元旦配件、元旦限定兌換同其他 12 月 27 日新功能照原定日期開通。","bodyEn":"No need to wait until 27 December: the Shop is open to everyone from today under More → Shop. Buy stardust with coins (500 coins = 1 stardust, shared wallet with Sapling), buy stickers, unlock titles and avatars, and redeem Christmas items, all in the Shop.\nRewards keeps owned items, equipping and badges, without duplicate buying entries. Old collections are kept forever.\n🪪 The merged Account & Card page is also open to everyone now: go to More → Account & Card, tap Edit card for the editor with live preview, then save or cancel. New Year accessories, New Year redemption and the other 27 December features still open on their original date.","titleEn":"🛍️🪪 Shop and merged profile card are open now for everyone"},
 {"id":"a50-invite-qr-rewards","date":"2026-12-19","title":"🎁【即時更新】名片加邀請 QR：朋友註冊成功，雙方有獎勵","body":"去帳戶・名片下面就有你專屬嘅「🎁 邀請朋友 QR」，亦可以複製魔法島／小樹苗邀請連結，或者用 WhatsApp／分享掣傳俾朋友；魔法島同小樹苗名片都有，邀請碼共通。\n朋友掃 QR 或者撳連結，註冊全新合併帳戶成功：你即得 🪙200 金幣＋✨2 星塵，朋友得 🪙100 金幣＋✨1 星塵。每人最多 30 次有獎邀請；已登入、舊帳戶或者自己邀請自己唔計。\n獎勵會喺名片邀請區入帳同顯示成功邀請次數、累計獎勵同最近加入嘅朋友。金幣入共用錢包，星塵入魔法島；如果錢包未同步或者魔法島未有進度，獎勵會先保留待領，齊全後撳「領取／刷新獎勵」就入到，唔會唔見。","bodyEn":"Your Account & Card page now has your own Invite friends QR, with Magic Island and Sapling invite links you can copy or share through WhatsApp. Both apps share the same invite code.\nWhen a friend scans the QR or taps the link and registers a brand-new merged account, you get 🪙200 coins + ✨2 stardust and your friend gets 🪙100 coins + ✨1 stardust. Up to 30 rewarded invites per person; existing accounts and self-invites do not count.\nRewards are credited in the invite area on your card, with your invite count, total earned and recent friends. Coins go to the shared wallet and stardust to Magic Island; if either is not ready yet, the reward stays pending until you tap Claim / refresh rewards.","titleEn":"🎁 Invite QR on your profile card: both friends get rewards"},
@@ -1082,7 +1083,6 @@ function characterSVG(a,opts){
  const uid="mk"+(++charSvgSeq)+"-";
  const skin=lk.skin,hair=lk.hairColor,oc=lk.outfitColor;
  let outfit=LOOK_OUTFITS[lk.outfit].id,acc=LOOK_ACCESSORIES[lk.accessory].id;
- try{if(typeof magicNyOn==="function"&&magicNyOn()){if(acc==="santa")acc="counthat";if(outfit==="xmas")outfit="hoodie"}}catch(e){}
  const fs=LOOK_FACES[lk.face];
  const skinLight=shadeHex(skin,36),skinDark=shadeHex(skin,-17);
  const hairLight=shadeHex(hair,44),hairDark=shadeHex(hair,-32),hairShine=shadeHex(hair,58);
@@ -3158,9 +3158,8 @@ function renderCardEditor(keepScroll){
  const mb=$("#modalBox"),st=keepScroll&&mb?mb.scrollTop:0;
  const lk=d.look;
  const accList=LOOK_ACCESSORIES.map((o,i)=>({o,i}))
-  .filter(x=>(magicFeatureOn()||!x.o.ny)&&!(magicNyOn()&&x.o.id==="santa"));
- const outfitList=LOOK_OUTFITS.map((o,i)=>({o,i}))
-  .filter(x=>!(magicNyOn()&&x.o.id==="xmas"));
+  .filter(x=>(magicFeatureOn()||!x.o.ny));
+ const outfitList=LOOK_OUTFITS.map((o,i)=>({o,i})); /* 聖誕毛衣係舊活動收藏，任何版面都保留選擇 */
  const grid=(field,list,cur)=>`<div class="look-grid" role="group">${list.map(x=>
   `<button class="look-opt ${cur===x.i?"on":""}" aria-pressed="${cur===x.i}" onclick="setCardDraft('${field}',${x.i})"><span class="emo" aria-hidden="true">${x.o.e}</span>${x.o.n}</button>`).join("")}</div>`;
  const gridAll=(field,list,cur)=>grid(field,list.map((o,i)=>({o,i})),cur);
@@ -3221,8 +3220,8 @@ function setCardDraftBg(i){const a=me(),d=window._cardDraft;if(!a||!d)return;
 function randomCardDraft(){const d=window._cardDraft;if(!d)return;
  const pick=list=>Math.floor(Math.random()*list.length);
  const pickC=list=>list[pick(list)].c;
- const accPool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny)&&!(magicNyOn()&&LOOK_ACCESSORIES[i].id==="santa"));
- const outPool=LOOK_OUTFITS.map((o,i)=>i).filter(i=>!(magicNyOn()&&LOOK_OUTFITS[i].id==="xmas"));
+ const accPool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny));
+ const outPool=LOOK_OUTFITS.map((o,i)=>i);
  d.gender=Math.random()<.5?"girl":"boy";
  const hairPool=d.gender==="girl"?[1,2,3,4,6,9]:[0,4,5,7,8];
  d.look={v:2,face:pick(LOOK_FACES),skin:pickC(LOOK_SKINS),
@@ -6722,7 +6721,7 @@ function pageProfileLegacy(){if(!requireMe())return;const a=me();const lk=ensure
   <p class="muted bold" style="margin:4px 0 0">星空斗篷同星雲裙擺有星座紋，角色拎住星星魔法棒，身邊有漂浮小星星同流星光點；已完成星座會化成細徽記圍繞角色。</p>
   <div class="look-lab">衫款</div>${optGrid("outfit",LOOK_OUTFITS,lk.outfit)}
   <div class="look-lab">衫嘅顏色</div>${swatches("outfitColor",LOOK_OUTFIT_COLORS,lk.outfitColor)}
-  <div class="look-lab">配件</div>${(()=>{const list=LOOK_ACCESSORIES.map((o,i)=>({o,i})).filter(x=>(magicFeatureOn()||!x.o.ny)&&!(magicNyOn()&&x.o.id==="santa"));
+  <div class="look-lab">配件</div>${(()=>{const list=LOOK_ACCESSORIES.map((o,i)=>({o,i})).filter(x=>(magicFeatureOn()||!x.o.ny));
    return `<div class="look-grid" role="group">${list.map(x=>`<button class="look-opt ${lk.accessory===x.i?"on":""}" aria-pressed="${lk.accessory===x.i}" onclick="setLook('accessory',${x.i})"><span class="emo" aria-hidden="true">${x.o.e}</span>${x.o.n}</button>`).join("")}</div>`})()}
  </div>
  <div class="look-sec"><h3>🎲 造型工具</h3>
@@ -6770,7 +6769,7 @@ function randomLook(){
   eye:pick(LOOK_EYES),brow:pick(LOOK_BROWS),mouth:pick(LOOK_MOUTHS),
   blush:pick(LOOK_BLUSH),expr:pick(LOOK_EXPRS),
   outfit:a.gender==="girl"?pick(LOOK_OUTFITS):pick(LOOK_OUTFITS.filter(o=>o.id!=="dress").map(o=>LOOK_OUTFITS.indexOf(o))),
-  outfitColor:pickC(LOOK_OUTFIT_COLORS),accessory:(()=>{const pool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny)&&!(magicNyOn()&&LOOK_ACCESSORIES[i].id==='santa'));return pool[pick(pool)]})()};
+  outfitColor:pickC(LOOK_OUTFIT_COLORS),accessory:(()=>{const pool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny));return pool[pick(pool)]})()};
  ensureLook(a);window._lookReset=false;touch();
  toast("🎲 新造型登場！唔鍾意可以再撳，或者逐樣自己揀。");
  pageProfile();window.scrollTo({top:0,behavior:"instant"})}
