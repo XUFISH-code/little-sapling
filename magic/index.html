@@ -13376,7 +13376,7 @@ kick();
 (function(){
 "use strict";
 if(window.__magicNumColor)return;window.__magicNumColor=1;
-const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0};
+const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",catFilter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0};
 /* ---------- 圖案：原創像素圖，用形狀函數生成格仔 ---------- */
 function grid(w,h){return{ w,h,cells:new Array(w*h).fill(0)}}
 function set(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<g.w&&y<g.h)g.cells[y*g.w+x]=c}
@@ -13396,48 +13396,48 @@ for(let i=0,j=9;i<10;j=i++){const xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[
 if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}
 if(inside)set(g,x,y,c)}}
 const PICS=[
-{id:"nc_star",zh:"閃閃星星",en:"Shiny Star",diff:"easy",grades:"小一至小二",pal:["#ffd93b","#ff9f1c","#fff3b0","#7b5ea7"],bg:"#2b2a6b",make(){const g=grid(12,12);
+{id:"nc_star",zh:"閃閃星星",en:"Shiny Star",diff:"easy",cat:"magic",grades:"小一至小二",pal:["#ffd93b","#ff9f1c","#fff3b0","#7b5ea7"],bg:"#2b2a6b",make(){const g=grid(12,12);
 starShape(g,5.5,5.8,5.6,2.6,1);starShape(g,5.5,5.8,3.9,1.9,3);
 set(g,4,4,2);set(g,5,4,2);set(g,7,4,2);set(g,5,6,2);set(g,6,6,2);
 [[1,1],[10,1],[1,10],[10,10],[0,5],[11,6]].forEach(p=>set(g,p[0],p[1],4));return g}},
-{id:"nc_apple",zh:"紅蘋果",en:"Red Apple",diff:"easy",grades:"小一至小二",pal:["#e63946","#2a9d4a","#8a5a33","#ffb3c1"],bg:"#e8f7ee",make(){const g=grid(12,12);
+{id:"nc_apple",zh:"紅蘋果",en:"Red Apple",diff:"easy",cat:"food",grades:"小一至小二",pal:["#e63946","#2a9d4a","#8a5a33","#ffb3c1"],bg:"#e8f7ee",make(){const g=grid(12,12);
 ell(g,5.5,7,4.6,4.2,1);rect(g,5,1,1,3,3);ell(g,8,2,2.2,1.2,2);ell(g,3.4,5.6,1,1.8,4);return g}},
-{id:"nc_fish",zh:"小金魚",en:"Little Fish",diff:"easy",grades:"小一至小三",pal:["#ff8c42","#ffd93b","#ffffff","#22223b","#4cc9f0"],bg:"#dff4ff",make(){const g=grid(12,12);
+{id:"nc_fish",zh:"小金魚",en:"Little Fish",diff:"easy",cat:"animal",grades:"小一至小三",pal:["#ff8c42","#ffd93b","#ffffff","#22223b","#4cc9f0"],bg:"#dff4ff",make(){const g=grid(12,12);
 tri(g,8,6,11,2,11,10,2);ell(g,5,6,4.8,3.6,1);ell(g,6.5,6,1.2,3.2,5);ell(g,4,6,1,3.4,2);
 ell(g,2.6,5,1,1,3);set(g,2,5,4);ell(g,5,9.6,2,0.9,2);return g}},
-{id:"nc_flower",zh:"小花花",en:"Little Flower",diff:"easy",grades:"小一至小二",pal:["#ff6b9d","#ffd93b","#2a9d4a","#c77dff"],bg:"#fff0f6",make(){const g=grid(12,12);
+{id:"nc_flower",zh:"小花花",en:"Little Flower",diff:"easy",cat:"nature",grades:"小一至小二",pal:["#ff6b9d","#ffd93b","#2a9d4a","#c77dff"],bg:"#fff0f6",make(){const g=grid(12,12);
 [[5.5,1.6],[2.2,4],[8.8,4],[3.4,7],[7.6,7]].forEach(p=>ell(g,p[0],p[1],2,2,1));
 ell(g,5.5,4.6,1.9,1.9,2);rect(g,5,7,1,5,3);ell(g,3.4,9.6,1.9,1,3);ell(g,7.6,10.4,1.9,1,4);return g}},
-{id:"nc_snowman",zh:"雪人",en:"Snowman",diff:"med",grades:"小三至小四",pal:["#ffffff","#e63946","#22223b","#ff8c42","#4cc9f0","#c9d6df"],bg:"#bfe6ff",make(){const g=grid(16,16);
+{id:"nc_snowman",zh:"雪人",en:"Snowman",diff:"med",cat:"festival",grades:"小三至小四",pal:["#ffffff","#e63946","#22223b","#ff8c42","#4cc9f0","#c9d6df"],bg:"#bfe6ff",make(){const g=grid(16,16);
 ell(g,7.5,11.5,4.6,3.8,1);ell(g,7.5,5.6,3.2,3,1);
 rect(g,4,1,8,1,2);rect(g,5,0,6,2,2);rect(g,5,8,6,1,2);rect(g,10,8,1,3,2);
 set(g,6,5,3);set(g,9,5,3);tri(g,7,6,11,7,7,7,4);set(g,7,10,3);set(g,7,12,3);set(g,7,14,3);
 line(g,3,10,1,8,6,0);line(g,12,10,14,8,6,0);
 [[1,2],[14,3],[2,6],[13,13],[1,13]].forEach(p=>set(g,p[0],p[1],5));return g}},
-{id:"nc_cat",zh:"小貓咪",en:"Kitten",diff:"med",grades:"小三至小四",pal:["#ffa62b","#fff3e0","#22223b","#ff6b9d","#c77dff"],bg:"#fff4e0",make(){const g=grid(16,16);
+{id:"nc_cat",zh:"小貓咪",en:"Kitten",diff:"med",cat:"animal",grades:"小三至小四",pal:["#ffa62b","#fff3e0","#22223b","#ff6b9d","#c77dff"],bg:"#fff4e0",make(){const g=grid(16,16);
 tri(g,2,6,3,1,7,4,1);tri(g,13,6,12,1,8,4,1);tri(g,3.4,4.6,3.8,2.4,5.6,4,4);tri(g,11.6,4.6,11.2,2.4,9.4,4,4);
 ell(g,7.5,8.5,6,5.6,1);ell(g,7.5,11,3.4,2.6,2);
 ell(g,5,8,1,1.4,3);ell(g,10,8,1,1.4,3);set(g,7,10,4);set(g,8,10,4);
 line(g,1,10,4,10,3,0);line(g,1,12,4,11,3,0);line(g,14,10,11,10,3,0);line(g,14,12,11,11,3,0);
 rect(g,5,14,6,1,5);set(g,7,15,5);set(g,8,15,5);return g}},
-{id:"nc_rocket",zh:"小火箭",en:"Rocket",diff:"med",grades:"小三至小五",pal:["#f1fa8c","#e63946","#ffffff","#4cc9f0","#ff8c42","#7b5ea7"],bg:"#23235f",make(){const g=grid(16,16);
+{id:"nc_rocket",zh:"小火箭",en:"Rocket",diff:"med",cat:"magic",grades:"小三至小五",pal:["#f1fa8c","#e63946","#ffffff","#4cc9f0","#ff8c42","#7b5ea7"],bg:"#23235f",make(){const g=grid(16,16);
 tri(g,7.5,0,4.5,5,10.5,5,2);rect(g,5,4,6,7,3);ell(g,7.5,6.5,1.8,1.8,4);ring(g,7.5,6.5,2.1,6,0.45);
 tri(g,5,8,2,13,5,12,2);tri(g,10,8,13,13,10,12,2);rect(g,5,10,6,1,2);
 tri(g,6,12,9,12,7.5,15.5,5);tri(g,6.8,12,8.2,12,7.5,14.2,1);
 [[1,2],[14,2],[2,6],[13,7],[1,11],[14,12]].forEach(p=>set(g,p[0],p[1],1));return g}},
-{id:"nc_rainbow",zh:"彩虹橋",en:"Rainbow",diff:"med",grades:"小二至小四",pal:["#e63946","#ff8c42","#ffd93b","#2a9d4a","#4cc9f0","#ffffff"],bg:"#dff4ff",make(){const g=grid(16,16);
+{id:"nc_rainbow",zh:"彩虹橋",en:"Rainbow",diff:"med",cat:"nature",grades:"小二至小四",pal:["#e63946","#ff8c42","#ffd93b","#2a9d4a","#4cc9f0","#ffffff"],bg:"#dff4ff",make(){const g=grid(16,16);
 [7.4,6.4,5.4,4.4,3.4].forEach((r,i)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)
 if(y<=11&&Math.abs(Math.hypot(x-7.5,y-11)-r)<=0.55)set(g,x,y,i+1)});
 ell(g,2.4,11.5,2.6,1.8,6);ell(g,12.6,11.5,2.6,1.8,6);ell(g,7.5,13.6,3,1.6,6);
 starShape(g,13.4,2.2,2,0.9,3);return g}},
-{id:"nc_tree",zh:"聖誕樹",en:"Christmas Tree",diff:"hard",grades:"小四至小六",pal:["#1e8a49","#ffd93b","#e63946","#4cc9f0","#8a5a33","#ff6b9d","#ffffff"],bg:"#173a5e",make(){const g=grid(20,20);
+{id:"nc_tree",zh:"聖誕樹",en:"Christmas Tree",diff:"hard",cat:"festival",grades:"小四至小六",pal:["#1e8a49","#ffd93b","#e63946","#4cc9f0","#8a5a33","#ff6b9d","#ffffff"],bg:"#173a5e",make(){const g=grid(20,20);
 starShape(g,9.5,1.8,2,0.9,2);
 tri(g,9.5,2,5,8,14,8,1);tri(g,9.5,5,3.5,12,15.5,12,1);tri(g,9.5,9,2,17,17,17,1);
 rect(g,8,17,4,2,5);
 [[9,6],[7,9],[12,9],[6,13],[10,12],[14,14],[8,15],[12,16],[5,16]].forEach((p,i)=>set(g,p[0],p[1],[3,4,6,2][i%4]));
 rect(g,3,18,3,2,3);rect(g,14,18,3,2,4);set(g,4,18,2);set(g,15,18,2);
 [[1,2],[18,3],[2,7],[17,8],[1,12],[18,13]].forEach(p=>set(g,p[0],p[1],7));return g}},
-{id:"nc_castle",zh:"魔法城堡",en:"Magic Castle",diff:"hard",grades:"小四至小六",pal:["#c9d6df","#7b5ea7","#ffd93b","#5a4632","#4cc9f0","#2a9d4a","#ff6b9d"],bg:"#cfe8ff",make(){const g=grid(20,20);
+{id:"nc_castle",zh:"魔法城堡",en:"Magic Castle",diff:"hard",cat:"magic",grades:"小四至小六",pal:["#c9d6df","#7b5ea7","#ffd93b","#5a4632","#4cc9f0","#2a9d4a","#ff6b9d"],bg:"#cfe8ff",make(){const g=grid(20,20);
 rect(g,0,17,20,3,6);
 rect(g,2,8,4,10,1);rect(g,14,8,4,10,1);rect(g,6,6,8,12,1);
 tri(g,1,8,3.5,3,6,8,2);tri(g,13,8,15.5,3,18,8,2);tri(g,5,6,9.5,0.5,14,6,2);
@@ -13445,7 +13445,7 @@ line(g,9,0,9,2,4,0);tri(g,9,0,12,1,9,2,7);
 rect(g,8,13,4,5,4);ell(g,9.5,13,2,1.6,4);
 [[3,10],[15,10],[9,8],[7,11],[12,11]].forEach(p=>rect(g,p[0],p[1],1,2,3));
 rect(g,6,6,8,1,5);[[4,16],[15,16],[1,16],[18,16]].forEach(p=>set(g,p[0],p[1],7));return g}},
-{id:"nc_unicorn",zh:"獨角獸",en:"Unicorn",diff:"hard",grades:"小四至小六",pal:["#ffffff","#ffd93b","#ff6b9d","#c77dff","#4cc9f0","#22223b","#ffb3c1"],bg:"#ffe6f4",make(){const g=grid(20,20);
+{id:"nc_unicorn",zh:"獨角獸",en:"Unicorn",diff:"hard",cat:"magic",grades:"小四至小六",pal:["#ffffff","#ffd93b","#ff6b9d","#c77dff","#4cc9f0","#22223b","#ffb3c1"],bg:"#ffe6f4",make(){const g=grid(20,20);
 ell(g,9.5,10.5,5.6,7,1);
 tri(g,4.6,5.6,5.4,1.4,8,4.4,1);tri(g,14.4,5.6,13.6,1.4,11,4.4,1);
 tri(g,8.1,4.8,10.9,4.8,9.5,-0.6,2);line(g,8.7,3.2,10.3,3.2,3,0);line(g,9,1.8,10,1.8,4,0);
@@ -13454,7 +13454,7 @@ ell(g,7,10,1.1,1.5,6);ell(g,12,10,1.1,1.5,6);set(g,7,9,1);set(g,12,9,1);
 ell(g,9.5,15.4,3.2,2.4,7);set(g,8,15,6);set(g,11,15,6);
 ell(g,5.6,13,1.2,1,7);ell(g,13.4,13,1.2,1,7);
 [[1,2],[18,2],[1,17],[18,17]].forEach(p=>starShape(g,p[0],p[1],1.4,0.6,2));return g}},
-{id:"nc_owl",zh:"貓頭鷹",en:"Owl",diff:"hard",grades:"小五至小六",pal:["#8a5a33","#f2d492","#ffffff","#22223b","#ff8c42","#5a3a22","#ffd93b"],bg:"#2b2a6b",make(){const g=grid(20,20);
+{id:"nc_owl",zh:"貓頭鷹",en:"Owl",diff:"hard",cat:"animal",grades:"小五至小六",pal:["#8a5a33","#f2d492","#ffffff","#22223b","#ff8c42","#5a3a22","#ffd93b"],bg:"#2b2a6b",make(){const g=grid(20,20);
 ell(g,16.6,2.8,2.3,2.3,7);ell(g,17.6,2.2,1.9,1.9,0);
 tri(g,4.6,5,6,1.6,8.4,4.4,1);tri(g,14.4,5,13,1.6,10.6,4.4,1);
 ell(g,9.5,10,6,7.6,1);ell(g,9.5,13.4,3.8,4,2);
@@ -13464,11 +13464,184 @@ ell(g,7,8,1,1.2,4);ell(g,12,8,1,1.2,4);set(g,7,7,3);set(g,12,7,3);
 tri(g,8.6,10.4,10.4,10.4,9.5,12,5);
 [[8,13],[11,13],[9,15],[10,16]].forEach(p=>set(g,p[0],p[1],6));
 line(g,2,18,17,18,6,0);ell(g,16,16.6,1.8,1,2);
-[[2,3],[4,7],[17,10]].forEach(p=>set(g,p[0],p[1],7));return g}}
+[[2,3],[4,7],[17,10]].forEach(p=>set(g,p[0],p[1],7));return g}},
+{id:"nc_dog",zh:"小狗",en:"Puppy",diff:"easy",cat:"animal",grades:"小一至小二",pal:["#c98a4b","#fff3e0","#22223b","#ff6b9d","#4cc9f0"],bg:"#e8f7ee",make(){const g=grid(12,12);
+ell(g,2.4,5,1.6,3.2,1);ell(g,9.6,5,1.6,3.2,1);ell(g,6,6,4.4,4.6,2);ell(g,6,3.4,3,1.8,1);
+ell(g,4.2,5.6,0.9,1.2,3);ell(g,7.8,5.6,0.9,1.2,3);ell(g,6,7.6,1.7,1.2,2);set(g,6,7,3);set(g,5,8,4);set(g,6,8,4);set(g,7,8,4);
+rect(g,3,10,6,1,5);set(g,6,11,5);ell(g,3.6,8.4,1,0.8,4);ell(g,8.4,8.4,1,0.8,4);return g}},
+{id:"nc_strawberry",zh:"士多啤梨",en:"Strawberry",diff:"easy",cat:"food",grades:"小一至小三",pal:["#e63946","#2a9d4a","#ffe66d","#ffb3c1"],bg:"#fff0f6",make(){const g=grid(12,12);
+ell(g,6,6.4,4.4,4.2,1);tri(g,2.4,6,9.6,6,6,11.6,1);
+tri(g,6,3.4,2.4,1.4,4.6,3.8,2);tri(g,6,3.4,9.6,1.4,7.4,3.8,2);tri(g,6,3.2,4.8,0.6,7.2,0.6,2);rect(g,5,0,1,2,2);
+[[4,5],[6,5],[8,5],[3.6,7],[5.6,7],[7.6,7],[4.8,9],[6.8,9],[6,10.4]].forEach(p=>set(g,p[0],p[1],3));
+ell(g,3.8,5.4,0.9,1.6,4);return g}},
+{id:"nc_butterfly",zh:"蝴蝶",en:"Butterfly",diff:"easy",cat:"animal",grades:"小一至小三",pal:["#9b5de5","#f15bb5","#ff9f1c","#22223b","#ffe66d"],bg:"#e0fbfc",make(){const g=grid(12,12);
+ell(g,3,3.6,2.8,2.4,1);ell(g,9,3.6,2.8,2.4,1);ell(g,3.2,8,2.6,2.4,2);ell(g,8.8,8,2.6,2.4,2);
+ell(g,3,3.6,1.4,1.1,5);ell(g,9,3.6,1.4,1.1,5);ell(g,3.4,8,1.1,1,3);ell(g,8.6,8,1.1,1,3);
+rect(g,5,3,2,7,4);ell(g,6,2.4,1.2,1.2,4);line(g,5,1.6,3,0,4,0);line(g,7,1.6,9,0,4,0);set(g,3,0,3);set(g,9,0,3);return g}},
+{id:"nc_penguin",zh:"企鵝",en:"Penguin",diff:"med",cat:"animal",grades:"小三至小四",pal:["#22223b","#ffffff","#ff9f1c","#4cc9f0","#ffb3c1"],bg:"#dff4ff",make(){const g=grid(16,16);
+ell(g,7.5,8,5.4,6.8,1);ell(g,7.5,10,3.4,4.6,2);ell(g,2.4,9,1.4,3.6,1);ell(g,12.6,9,1.4,3.6,1);
+ell(g,5.6,5,1.1,1.4,2);ell(g,9.4,5,1.1,1.4,2);set(g,5,5,1);set(g,10,5,1);
+tri(g,6.4,6.6,8.6,6.6,7.5,8,3);ell(g,4,7,1.1,0.9,5);ell(g,11,7,1.1,0.9,5);
+rect(g,4,14,3,1,3);rect(g,9,14,3,1,3);rect(g,5,3,6,1,4);rect(g,6,2,4,1,4);set(g,7,1,4);set(g,8,1,4);
+[[1,2],[14,2],[1,13],[14,13]].forEach(p=>set(g,p[0],p[1],4));return g}},
+{id:"nc_train",zh:"小火車",en:"Little Train",diff:"med",cat:"transport",grades:"小三至小五",pal:["#e63946","#4cc9f0","#22223b","#ffd93b","#2a9d4a","#ffffff"],bg:"#e8f7ee",make(){const g=grid(16,16);
+ell(g,3,2,1.8,1.4,6);ell(g,5,1.4,2,1.2,6);rect(g,2,4,2,4,3);rect(g,1,4,4,1,1);
+rect(g,2,8,8,4,1);rect(g,10,5,5,7,5);rect(g,11,6,3,3,2);rect(g,9,4,7,1,3);rect(g,2,7,8,1,4);
+rect(g,4,9,2,2,2);rect(g,7,9,2,2,4);
+[3.4,7.4,12.4].forEach(x=>{ell(g,x,13,1.7,1.7,3);ell(g,x,13,0.7,0.7,6)});
+rect(g,0,15,16,1,3);[1,4,7,10,13].forEach(x=>set(g,x,14,3));
+[[13,2],[14,3]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,4));return g}},
+{id:"nc_panda",zh:"熊貓",en:"Panda",diff:"med",cat:"animal",grades:"小三至小四",pal:["#ffffff","#22223b","#2a9d4a","#ffb3c1","#a7e8a0"],bg:"#e8f7ee",make(){const g=grid(16,16);
+ell(g,3.4,3.4,2.4,2.4,2);ell(g,12.6,3.4,2.4,2.4,2);ell(g,3.4,3.4,1.1,1.1,4);ell(g,12.6,3.4,1.1,1.1,4);
+ell(g,8,8.4,6,5.8,1);ell(g,5.2,7.4,1.7,2.1,2);ell(g,10.8,7.4,1.7,2.1,2);
+set(g,5,7,1);set(g,11,7,1);ell(g,8,10.4,1.2,0.9,2);set(g,7,11,4);set(g,8,11,4);set(g,9,11,4);
+ell(g,3.4,10.6,1.3,1,4);ell(g,12.6,10.6,1.3,1,4);
+line(g,13,15,14.4,7,3,0);[[14,8],[13,10],[14.6,11],[13.4,13]].forEach(p=>ell(g,p[0],p[1],1.4,0.8,5));
+line(g,1,15,2,10,3,0);ell(g,1.6,10,1.4,0.8,5);return g}},
+{id:"nc_dragon",zh:"小龍",en:"Little Dragon",diff:"hard",cat:"magic",grades:"小四至小六",pal:["#2a9d4a","#a7e8a0","#ffd93b","#ff8c42","#e63946","#22223b","#ffffff"],bg:"#dff4ff",make(){const g=grid(20,20);
+tri(g,3,9,0,3,8,6,4);tri(g,17,9,20,3,12,6,4);tri(g,3.4,8,1.6,4.6,7,6.4,5);tri(g,16.6,8,18.4,4.6,13,6.4,5);
+ell(g,10,12,5.4,6.4,1);ell(g,10,14.4,3.2,4.2,2);
+[11,13,15,17].forEach(y=>line(g,7.6,y,12.4,y,1,0));
+ell(g,10,5.4,4.4,3.8,1);tri(g,6.4,3.4,5,0.4,8.4,2.4,3);tri(g,13.6,3.4,15,0.4,11.6,2.4,3);
+ell(g,8,5,1.1,1.4,7);ell(g,12,5,1.1,1.4,7);set(g,8,5,6);set(g,12,5,6);
+ell(g,10,8,2.6,1.6,2);set(g,9,7,6);set(g,11,7,6);tri(g,8.4,9,9.4,9,8.9,10.4,7);tri(g,11.6,9,10.6,9,11.1,10.4,7);
+tri(g,14,8,18,9.4,14.6,10.4,5);tri(g,15,9,19,10.6,15.4,11.4,3);
+ell(g,4.8,13,1.8,3,1);ell(g,15.2,13,1.8,3,1);rect(g,5,18,4,2,3);rect(g,11,18,4,2,3);
+line(g,15,17,18.6,19,1,0);tri(g,18,17.4,19.8,19.6,16.8,19.4,3);return g}},
+{id:"nc_astronaut",zh:"太空人",en:"Astronaut",diff:"hard",cat:"magic",grades:"小四至小六",pal:["#ffffff","#4cc9f0","#e63946","#ffd93b","#22223b","#c9d6df","#7b5ea7"],bg:"#1b1b4d",make(){const g=grid(20,20);
+ell(g,10,6,5,5,1);ell(g,10,6.4,3.8,3.6,5);ell(g,10,6.8,3.2,3,2);ell(g,8.6,5.2,1.2,0.8,1);
+rect(g,5,11,10,6,1);rect(g,7,12,6,4,6);set(g,8,13,3);set(g,10,13,4);set(g,12,13,2);rect(g,8,15,4,1,5);
+ell(g,3.6,13,1.8,3.6,1);ell(g,16.4,13,1.8,3.6,1);ell(g,3.4,16.6,1.4,1.2,3);ell(g,16.6,16.6,1.4,1.2,3);
+rect(g,6,17,3,3,1);rect(g,11,17,3,3,1);rect(g,5,19,4,1,3);rect(g,11,19,4,1,3);
+rect(g,5,10,10,1,3);line(g,16,11,18.6,6,6,0);tri(g,18.6,4,19.8,6,17.6,6.4,7);
+[[2,2],[17,2],[1,8],[18,14],[3,18]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,4));
+ell(g,2.6,15,1.8,1.8,7);ring(g,2.6,15,2.3,4,0.4);return g}},
+{id:"nc_sailboat",zh:"帆船",en:"Sailboat",diff:"hard",cat:"transport",grades:"小四至小六",pal:["#ffffff","#e63946","#8a5a33","#4cc9f0","#ffd93b","#2a6fb5","#ff9f1c"],bg:"#dff4ff",make(){const g=grid(20,20);
+starShape(g,17,2.4,2.2,1,5);ell(g,3,2.6,2.6,1.2,1);ell(g,6,2,2,1,1);
+line(g,10,2,10,14,3,0);tri(g,10,2.6,10,12,16.4,12,1);tri(g,11,4,11,11,15,11,2);
+tri(g,9.4,4,9.4,12,3.6,12,7);tri(g,8.6,6,8.6,11,5,11,1);
+tri(g,10,2,13,2.8,10,3.8,2);
+tri(g,2,14,18,14,15.4,17.6,3);rect(g,2,14,16,1,2);[5,8,11,14].forEach(x=>ell(g,x,15.8,0.9,0.9,5));
+rect(g,0,18,20,2,6);[1,4,7,10,13,16].forEach((x,i)=>{line(g,x,18.4,x+2,18.4,4,0);line(g,x+1,19.4,x+3,19.4,1,0)});
+ell(g,17,10,1.2,0.8,7);tri(g,18,10,19.4,9,19.4,11,7);set(g,16.6,9.6,3);return g}},
+{id:"nc_lighthouse",zh:"燈塔",en:"Lighthouse",diff:"hard",cat:"nature",grades:"小四至小六",pal:["#e63946","#ffffff","#ffd93b","#22223b","#4cc9f0","#5a4632","#ff9f1c"],bg:"#2b3a67",make(){const g=grid(20,20);
+tri(g,10,3,19,0.6,19,6,3);tri(g,10,3,1,0.6,1,6,3);
+rect(g,7,2,6,3,4);rect(g,8,2,4,3,3);tri(g,6,2,14,2,10,0,1);set(g,10,3,7);
+for(let i=0;i<5;i++)rect(g,7-i*0.3,5+i*2.4,6+i*0.6,2.4,i%2?2:1);
+rect(g,9,13,2,4,4);ell(g,10,13,1.2,1,4);set(g,10,15,3);
+rect(g,9,8,2,2,3);rect(g,9,11,2,1,4);
+tri(g,0,20,5,16,11,20,6);tri(g,9,20,15,16.4,20,20,6);rect(g,0,19,20,1,5);
+[1,5,13,17].forEach(x=>line(g,x,19.4,x+2,19.4,2,0));
+[[2,8],[17,9],[3,12],[16,13]].forEach(p=>starShape(g,p[0],p[1],1.1,0.5,3));
+ell(g,16.8,15.4,1.6,1,7);tri(g,18.2,15.4,19.6,14.4,19.6,16.4,7);return g}},
+{id:"nc_balloon",zh:"熱氣球",en:"Hot-Air Balloon",diff:"hard",cat:"transport",grades:"小四至小六",pal:["#e63946","#ff9f1c","#ffd93b","#2a9d4a","#4cc9f0","#9b5de5","#8a5a33"],bg:"#dff4ff",make(){const g=grid(20,20);
+ell(g,10,7,7,6.6,1);
+for(let y=0;y<20;y++)for(let x=0;x<20;x++){const dx=(x-10)/7,dy=(y-7)/6.6;if(dx*dx+dy*dy<=1){
+const band=Math.floor((x-3)/2.4);set(g,x,y,[5,4,3,2,1,6][Math.max(0,Math.min(5,band))])}}
+ell(g,10,7,2.2,6.4,3);starShape(g,10,6.6,2.4,1.1,1);
+line(g,5,12,7.4,16,7,0);line(g,15,12,12.6,16,7,0);line(g,10,13.4,10,16,7,0);
+rect(g,7,16,6,3,7);rect(g,7,16,6,1,2);[8,10,12].forEach(x=>line(g,x,17,x,18.6,3,0));
+ell(g,3,16.6,2.8,1.4,5);ell(g,17,16.6,2.8,1.4,5);ell(g,3,16.6,2.8,1.4,0);ell(g,3,17,2.4,1,5);ell(g,17,17,2.4,1,5);
+[[2,3],[17,3],[1,9],[18,9]].forEach(p=>set(g,p[0],p[1],3));return g}},
+{id:"nc_octopus",zh:"章魚",en:"Octopus",diff:"hard",cat:"animal",grades:"小四至小六",pal:["#9b5de5","#f15bb5","#ffffff","#22223b","#4cc9f0","#ffd93b","#2a9d4a"],bg:"#bfe9ff",make(){const g=grid(20,20);
+ell(g,10,7,6,5.6,1);ell(g,10,4.6,4,2.6,2);
+ell(g,7.4,7.4,1.4,1.7,3);ell(g,12.6,7.4,1.4,1.7,3);set(g,7,7,4);set(g,13,7,4);set(g,7,6,3);set(g,13,6,3);
+ell(g,5.6,9.6,1.3,1,2);ell(g,14.4,9.6,1.3,1,2);line(g,8.6,10,11.4,10,4,0);set(g,9,10,2);set(g,10,10,2);set(g,11,10,2);
+[3.4,6.4,9.4,12.4,15.4].forEach((x,i)=>{ell(g,x,14.6+(i%2)*1.6,1.7,3.4,1);ell(g,x,17.6+(i%2)*1.2,1.5,1.2,2);
+[13.4,15.4].forEach(y=>set(g,x,y+(i%2),3))});
+[[2,3],[17,3],[1,8],[18,8]].forEach(p=>ell(g,p[0],p[1],1,1,5));
+ell(g,17,14,1.6,1.1,6);tri(g,18.4,14,19.8,12.8,19.8,15.2,6);set(g,16.6,13.6,4);
+line(g,1,19,4,16,7,0);line(g,3,19,4.6,15.4,7,0);ell(g,2,16,1.2,0.8,2);return g}},
+{id:"nc_spacestation",zh:"太空站",en:"Space Station",diff:"expert",cat:"magic",grades:"小五至小六",pal:["#c9d6df","#4cc9f0","#2a6fb5","#e63946","#ffd93b","#ffffff","#7b5ea7","#22223b","#ff9f1c","#2a9d4a","#f15bb5","#1b1b4d"],bg:"#101038",make(){const g=grid(28,28);
+[[2,2],[25,3],[4,8],[24,10],[2,20],[26,22],[8,2],[19,25]].forEach(p=>starShape(g,p[0],p[1],1.5,0.7,5));
+ell(g,24,24,3.4,3.4,10);ell(g,25.4,25.4,1.8,1.8,12);ring(g,24,24,4.4,9,0.5);ell(g,23,23,1.2,0.8,4);
+rect(g,1,9,8,6,3);rect(g,19,9,8,6,3);
+[2,4,6,20,22,24].forEach(x=>line(g,x,9,x,14,2,0));line(g,1,11.5,8,11.5,2,0);line(g,19,11.5,26,11.5,2,0);
+rect(g,8,11,12,2,1);rect(g,11,7,6,10,1);ell(g,14,7,3,2.4,6);ell(g,14,10,2.2,2.2,2);ring(g,14,10,2.6,4,0.5);
+set(g,13,9,6);rect(g,12,13,4,3,5);set(g,13,14,4);set(g,15,14,10);set(g,14,15,8);
+rect(g,12,17,4,4,1);tri(g,11,21,17,21,14,24.6,9);tri(g,12.6,21,15.4,21,14,23.4,5);
+line(g,14,5,14,2,1,0);ell(g,14,1.6,1.2,1.2,4);line(g,9,12,5,17,1,0);ell(g,4.6,17.6,1.6,1.6,11);ell(g,4.6,17.6,0.8,0.8,2);
+ell(g,21,19,2.6,2.6,6);ell(g,21,19.4,1.8,1.8,8);ell(g,20.4,18.6,0.9,0.7,2);rect(g,19.6,21.4,2.8,2,6);rect(g,19.6,22.4,2.8,1,4);
+[[7,20],[8,22],[6,23]].forEach(p=>set(g,p[0],p[1],9));ell(g,5,25,2.6,1.6,7);ring(g,5,25,3.2,5,0.4);return g}},
+{id:"nc_undersea",zh:"海底世界",en:"Undersea World",diff:"expert",cat:"nature",grades:"小五至小六",pal:["#ff8c42","#ffd93b","#f15bb5","#9b5de5","#2a9d4a","#4cc9f0","#ffffff","#22223b","#e63946","#a7e8a0","#8a5a33","#ffe66d"],bg:"#0f5e8c",make(){const g=grid(28,28);
+rect(g,0,25,28,3,12);[2,6,11,16,21,25].forEach(x=>set(g,x,26,11));
+ell(g,8,9,5.6,3.8,1);tri(g,13,9,17,5.4,17,12.6,2);ell(g,9.6,9,1.4,3.6,6);ell(g,6.4,9,1.2,3.8,2);
+ell(g,4.6,8,1.2,1.2,7);set(g,4,8,8);ell(g,8,12.6,2.4,1.2,2);line(g,3,10,5.4,10.6,8,0);
+ell(g,21,6,4,3,4);ell(g,21,8.6,3,1.6,3);[18.4,20.4,22.4,24].forEach(x=>line(g,x,9.6,x-0.6,13.4,4,0));
+ell(g,19.6,5.6,0.9,1.1,7);ell(g,22.4,5.6,0.9,1.1,7);set(g,19,5,8);set(g,22,5,8);
+ell(g,22,16,3.6,2.4,10);ell(g,22,16,2.2,1.5,5);ell(g,18.6,15,1.6,1,10);ell(g,25.4,15,1.6,1,10);
+ell(g,19,18.4,1.4,0.9,10);ell(g,25,18.4,1.4,0.9,10);set(g,18,14.6,8);
+ell(g,6,19,2.8,2,3);tri(g,8.6,19,11,17,11,21,9);ell(g,4.8,18.4,0.9,0.9,7);set(g,4,18,8);
+line(g,2,25,3.4,18,5,0);line(g,4.6,25,5,20,5,0);line(g,25,25,23.6,19,5,0);line(g,26.6,25,26,21,5,0);
+[[3,19],[5,21],[24,20],[26,22]].forEach(p=>ell(g,p[0],p[1],1.3,0.8,10));
+[12,14,16].forEach(x=>{line(g,x,25,x,21,9,0);ell(g,x,20.4,1.2,1.2,3);ell(g,x-1,22,1,1,9);ell(g,x+1,22.6,1,1,9)});
+starShape(g,13,15,2.2,1,2);set(g,13,15,9);
+[[15,4],[17,8],[11,14],[26,11],[2,13]].forEach(p=>ell(g,p[0],p[1],0.9,0.9,7));
+ell(g,9,23.4,2.2,1.4,7);line(g,7,23.4,11,23.4,3,0);set(g,9,23,2);return g}},
+{id:"nc_castlenight",zh:"魔法城堡夜景",en:"Magic Castle at Night",diff:"expert",cat:"magic",grades:"小五至小六",pal:["#8d99c9","#5a4a8a","#ffd93b","#ff9f1c","#4cc9f0","#2a9d4a","#f15bb5","#5a4632","#ffffff","#e63946","#c77dff","#173a5e"],bg:"#14143d",make(){const g=grid(28,28);
+ell(g,24,4,3,3,9);ell(g,25.4,3.2,2.6,2.6,12);
+[[2,2],[6,4],[12,2],[18,5],[3,9],[25,11]].forEach(p=>starShape(g,p[0],p[1],1.4,0.6,3));
+rect(g,0,24,28,4,6);line(g,13,24,11,28,9,0);line(g,15,24,17,28,9,0);rect(g,12,24,4,4,8);
+rect(g,2,11,5,14,1);rect(g,21,11,5,14,1);rect(g,8,8,12,17,1);
+tri(g,1,11,4.5,5,8,11,2);tri(g,20,11,23.5,5,27,11,2);tri(g,7,8,14,1.4,21,8,2);
+line(g,14,1.4,14,4,8,0);tri(g,14,1.4,17.4,2.6,14,3.8,10);
+rect(g,8,8,12,1,11);rect(g,2,11,5,1,11);rect(g,21,11,5,1,11);
+[[4,14],[23,14],[11,11],[16,11],[10,15],[17,15],[4,19],[23,19]].forEach(p=>{rect(g,p[0],p[1],1,2,3);set(g,p[0],p[1],4)});
+ell(g,14,18,3.4,3,8);rect(g,11,18,6,7,8);line(g,14,16,14,24,3,0);set(g,13,21,3);set(g,15,21,3);
+ell(g,14,13.6,2,2,5);ring(g,14,13.6,2.4,3,0.5);starShape(g,14,13.6,1.3,0.6,3);
+[3,6,21,24].forEach(x=>{line(g,x,24,x,21,8,0);ell(g,x,20.4,1.4,1.4,4);ell(g,x,20.4,0.7,0.7,3)});
+[[6,23],[9,25],[19,25],[22,23],[1,26],[26,26]].forEach(p=>set(g,p[0],p[1],7));
+ell(g,5,17,1.8,2.6,6);ell(g,23,17,1.8,2.6,6);return g}},
+{id:"nc_fireworkcity",zh:"煙花城市",en:"Fireworks City",diff:"expert",cat:"festival",grades:"小五至小六",pal:["#e63946","#ff9f1c","#ffd93b","#2a9d4a","#4cc9f0","#9b5de5","#f15bb5","#22223b","#3a3a6b","#ffffff","#ffe66d","#5a4a8a"],bg:"#14143d",make(){const g=grid(28,28);
+[[6,6,1],[21,5,5],[14,10,2]].forEach(f=>{for(let i=0;i<12;i++){const a=i*Math.PI/6;
+line(g,f[0],f[1],f[0]+Math.cos(a)*4.6,f[1]+Math.sin(a)*4.6,f[2],0);
+set(g,f[0]+Math.cos(a)*5.6,f[1]+Math.sin(a)*5.6,11)}ell(g,f[0],f[1],1.2,1.2,10)});
+[[3,13],[25,13],[10,3],[18,14]].forEach(p=>starShape(g,p[0],p[1],1.4,0.6,11));
+rect(g,0,17,5,11,9);rect(g,6,14,5,14,12);rect(g,12,18,5,10,9);rect(g,18,13,5,15,12);rect(g,24,16,4,12,9);
+line(g,8,14,8,11,10,0);set(g,8,10,1);line(g,20,13,20,10,10,0);set(g,20,9,7);
+for(let b=0;b<5;b++){const bx=[1,7,13,19,25][b];for(let y=0;y<4;y++)for(let x=0;x<2;x++)
+if((x+y+b)%3!==0)rect(g,bx+x*2,19+y*2-((b===1||b===3)?3:0),1,1,(x+y)%2?3:5)}
+rect(g,0,27,28,1,8);[2,7,12,17,22,26].forEach(x=>{line(g,x,27,x,25,10,0);ell(g,x,24.4,0.9,0.9,4)});
+tri(g,12,18,14.5,15.4,17,18,6);set(g,14,16.6,3);return g}},
+{id:"nc_forestparty",zh:"森林動物派對",en:"Forest Animal Party",diff:"expert",cat:"animal",grades:"小五至小六",pal:["#ff9f1c","#ffffff","#22223b","#8a5a33","#2a9d4a","#f15bb5","#ffd93b","#4cc9f0","#c9d6df","#e63946","#a7e8a0","#ffb3c1"],bg:"#dff7e3",make(){const g=grid(28,28);
+rect(g,0,24,28,4,5);[2,6,11,16,21,25].forEach(x=>set(g,x,25,11));
+tri(g,3,2,0,10,6,10,5);tri(g,3,6,0,14,6,14,5);rect(g,2,14,2,6,4);
+tri(g,25,2,22,10,28,10,5);tri(g,25,6,22,14,28,14,5);rect(g,24,14,2,6,4);
+for(let i=0;i<7;i++){const x=4+i*3.4,y=4+Math.sin(i)*1.2;set(g,x,y,3);
+tri(g,x-1,y+0.6,x+1,y+0.6,x,y+2.6,[10,7,6,8][i%4])}
+ell(g,8,17,4.4,4.6,1);tri(g,4.6,14.6,5.4,11.4,8,13.6,1);tri(g,11.4,14.6,10.6,11.4,8,13.6,1);
+ell(g,8,19.4,2.8,2.2,2);ell(g,6.4,16.6,0.9,1.2,3);ell(g,9.6,16.6,0.9,1.2,3);set(g,8,18.6,3);ell(g,5.4,18.6,1,0.8,12);ell(g,10.6,18.6,1,0.8,12);
+tri(g,7,12.6,9,12.6,8,10.4,6);set(g,8,10,7);
+ell(g,19,17.4,4.6,4.4,9);ell(g,15.8,13.6,1.8,1.8,3);ell(g,22.2,13.6,1.8,1.8,3);
+ell(g,17.2,16.6,1.3,1.7,3);ell(g,20.8,16.6,1.3,1.7,3);set(g,17,16,2);set(g,21,16,2);
+ell(g,19,19.4,1.2,0.9,3);ell(g,16,19,1.1,0.9,12);ell(g,22,19,1.1,0.9,12);
+tri(g,18,12.8,20,12.8,19,10.6,8);set(g,19,10.2,7);
+ell(g,13.6,21.6,2.6,2.2,2);ell(g,12.4,18.8,0.9,2,2);ell(g,14.8,18.8,0.9,2,2);
+ell(g,12.4,18.2,0.5,1.4,6);ell(g,14.8,18.2,0.5,1.4,6);set(g,12.8,21,3);set(g,14.4,21,3);set(g,13.6,22,6);
+rect(g,4,22,4,2,10);rect(g,4,22,4,1,2);line(g,6,22,6,20.6,7,0);ell(g,6,20.2,0.8,0.8,7);
+rect(g,20,22,4,2,8);rect(g,20,22,4,1,2);set(g,22,21,6);
+[[10,23],[17,24],[13,25]].forEach(p=>set(g,p[0],p[1],6));return g}},
+{id:"nc_dragontreasure",zh:"巨龍寶藏",en:"Dragon Treasure",diff:"expert",cat:"magic",grades:"小五至小六",pal:["#2a9d4a","#a7e8a0","#ffd93b","#ff8c42","#e63946","#22223b","#ffffff","#9b5de5","#4cc9f0","#8a5a33","#ffe66d","#f15bb5"],bg:"#2b2a6b",make(){const g=grid(28,28);
+tri(g,6,12,1,3,13,8,4);tri(g,22,12,27,3,15,8,4);tri(g,6.4,11,3,5.4,12,8.6,5);tri(g,21.6,11,25,5.4,16,8.6,5);
+ell(g,14,15,7,7.6,1);ell(g,14,18,4.2,5,2);
+[15,17,19,21].forEach(y=>line(g,10.6,y,17.4,y,1,0));
+ell(g,14,7,5.6,4.8,1);tri(g,9.4,4.6,7.6,0.6,12,3.4,3);tri(g,18.6,4.6,20.4,0.6,16,3.4,3);
+ell(g,11.4,6.6,1.4,1.8,7);ell(g,16.6,6.6,1.4,1.8,7);set(g,11,6,6);set(g,17,6,6);
+ell(g,14,10.4,3.4,2,2);set(g,12.6,9.6,6);set(g,15.4,9.6,6);
+tri(g,11.6,11.6,12.8,11.6,12.2,13.4,7);tri(g,16.4,11.6,15.2,11.6,15.8,13.4,7);
+tri(g,19,10,25,12,19.8,13.4,5);tri(g,20.4,11.4,26,13.8,20.8,14.6,4);ell(g,24,11,1.6,1.2,11);
+ell(g,6.6,16,2.2,4,1);ell(g,21.4,16,2.2,4,1);
+rect(g,4,24,20,4,10);rect(g,4,24,20,1,3);[6,10,14,18,22].forEach(x=>ell(g,x,26,1.4,1.2,11));
+[[8,23],[13,22.4],[18,23],[11,24],[16,24]].forEach(p=>ell(g,p[0],p[1],1.6,1.1,3));
+[[7,22.6],[14,21.6],[21,22.6]].forEach((p,i)=>starShape(g,p[0],p[1],1.6,0.7,[8,12,9][i]));
+rect(g,12.6,25,2.8,2,8);set(g,14,26,3);
+[[2,14],[25,17],[3,20]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,11));return g}}
+
 ];
 PICS.forEach(p=>{p.g=p.make();p.total=p.g.cells.filter(c=>c>0).length;
 p.counts={};p.g.cells.forEach(c=>{if(c>0)p.counts[c]=(p.counts[c]||0)+1})});
-const DIFF={easy:{zh:"簡單",en:"Easy",dust:4,xp:12,coins:8},med:{zh:"中等",en:"Medium",dust:6,xp:20,coins:12},hard:{zh:"進階",en:"Hard",dust:8,xp:30,coins:18}};
+const DIFF={easy:{zh:"簡單",en:"Easy",dust:4,xp:12,coins:8},med:{zh:"中等",en:"Medium",dust:6,xp:20,coins:12},hard:{zh:"進階",en:"Hard",dust:8,xp:30,coins:18},expert:{zh:"專家",en:"Expert",dust:10,xp:40,coins:24}};
+const CATS={animal:{zh:"🐾 動物",en:"🐾 Animals"},food:{zh:"🍓 食物",en:"🍓 Food"},transport:{zh:"🚀 交通",en:"🚀 Transport"},nature:{zh:"🌿 自然",en:"🌿 Nature"},festival:{zh:"🎆 節日",en:"🎆 Festivals"},magic:{zh:"✨ 太空魔法",en:"✨ Space & Magic"}};
 const picById=id=>PICS.find(p=>p.id===id);
 function store(a){if(!a.numColor||typeof a.numColor!=="object"||Array.isArray(a.numColor))a.numColor={};return a.numColor}
 function progOf(a,p){const s=store(a);if(!s[p.id]||typeof s[p.id]!=="object")s[p.id]={filled:[],done:false,rewarded:false};
@@ -13541,22 +13714,26 @@ if(drawEntry)drawEntry.addEventListener("click",()=>{NC.view="free"},{once:true}
 }catch(e){}};
 /* ---------- 圖庫 ---------- */
 function renderGallery(){const a=me();if(!a)return;
-const list=PICS.filter(p=>NC.filter==="all"||p.diff===NC.filter);
+const list=PICS.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
+const doneCount=PICS.filter(p=>progOf(a,p).done).length;
 $("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+
-'<p class="bold">'+L("揀一幅圖，照顏色編號滑動填色。進度會自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture and slide to fill by colour number. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
-'<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"]]
+'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("揀一幅圖，照顏色編號滑動填色。進度會自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture and slide to fill by colour number. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+'<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"],["expert","👑 "+L("專家","Expert")+" 28×28"]]
 .map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
-'<div class="nc-grid">'+list.map(p=>{const pr=progOf(a,p),pct=pctOf(a,p);
+'<div class="nc-filters">'+[["all",L("全部分類","All categories")]].concat(Object.keys(CATS).map(k=>[k,L(CATS[k].zh,CATS[k].en)]))
+.map(f=>'<button type="button" class="'+(NC.catFilter===f[0]?"on":"")+'" onclick="ncCatFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
+(list.length?'<div class="nc-grid">'+list.map(p=>{const pr=progOf(a,p),pct=pctOf(a,p);
 const st=pr.done?"✅ "+L("已完成","Completed"):pct>0?"▶️ "+L("進行中","In progress")+" "+pct+"%":"🌟 "+L("未開始","Not started");
 return '<div class="nc-card" role="button" tabindex="0" onclick="ncPlay(\''+p.id+'\')" onkeydown="if(event.key===\'Enter\')ncPlay(\''+p.id+'\')">'+
 '<canvas data-nc-thumb="'+p.id+'" width="120" height="120" aria-label="'+esc(L(p.zh,p.en))+'"></canvas><b>'+esc(L(p.zh,p.en))+'</b>'+
 '<span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+'・'+p.g.w+'×'+p.g.h+'</span><div class="small muted bold">'+L("適合","For")+" "+p.grades+'・✨'+DIFF[p.diff].dust+'</div>'+
-'<div class="st">'+st+'</div></div>'}).join("")+'</div></section>';
+'<div class="st">'+st+'</div></div>'}).join("")+'</div>':'<p class="bold">'+L("呢個篩選暫時冇圖，試吓其他難度／分類啦。","No pictures in this filter yet. Try another difficulty or category.")+'</p>')+'</section>';
 list.forEach(p=>{const cv=document.querySelector('[data-nc-thumb="'+p.id+'"]');
 if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:false})});
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
-window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.zoom=1;
+window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
+window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
@@ -13592,7 +13769,7 @@ return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":""
 'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":c)+
 (left>0?'<span class="left">'+left+'</span>':"")+'</button>'}).join("")}
 window.ncPick=function(c){NC.sel=c;drawBoard();renderPal()};
-window.ncZoom=function(d){NC.zoom=Math.min(3,Math.max(0.6,NC.zoom+d));
+window.ncZoom=function(d){NC.zoom=Math.min(5,Math.max(0.6,NC.zoom+d));
 const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
 window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
 window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
@@ -13695,6 +13872,12 @@ title:"🔢 新玩法：數字填色（滑動著色）",
 body:"繪畫工坊加咗「🔢 數字填色」：12 幅原創像素圖（簡單 12×12／中等 16×16／進階 20×20），揀顏色編號，用手指滑動填色，填錯唔會入，某隻色填完會打勾並自動跳下一隻。進度自動保存，中途離開返嚟繼續；可以放大縮小、開關數字。首次完成有星塵（簡單 ✨4／中等 ✨6／進階 ✨8，每日上限不變），重玩冇星塵。完成品可以下載 PNG 同分享 WhatsApp，唔會入作品簿。主頁都有入口，時數照計。",
 titleEn:"🔢 New: Color by Number",
 bodyEn:"Drawing Studio now has Color by Number: 12 original pixel pictures (Easy 12x12 / Medium 16x16 / Hard 20x20). Pick a colour number and slide to fill; wrong colours will not fill, finished colours get a tick and jump to the next. Progress saves automatically, with zoom and number toggle. First completion earns stardust (Easy 4 / Medium 6 / Hard 8, daily cap applies); replays earn none. Finished pictures can be downloaded as PNG and shared on WhatsApp; they are not added to the album. There is also a home-page entry, and play time still counts."})}}catch(e){}
+try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a42-numcolor-more")){
+ANNOUNCEMENTS.unshift({id:"a42-numcolor-more",date:"2026-12-19",
+title:"🔢 數字填色新增 18 幅，仲有專家級！",
+body:"數字填色圖庫由 12 幅加到 30 幅：新增簡單小狗／士多啤梨／蝴蝶，中等企鵝／小火車／熊貓，進階小龍／太空人／帆船／燈塔／熱氣球／章魚，仲有全新「👑 專家」級 28×28 大圖 6 幅（太空站、海底世界、魔法城堡夜景、煙花城市、森林動物派對、巨龍寶藏），10–14 隻顏色，首次完成 ✨10 星塵（每日上限不變）。圖庫加咗分類篩選（動物／食物／交通／自然／節日／太空魔法）同已完成數量，放大最高去到 500% 方便填細格。舊圖進度保留；完成品一樣唔入作品簿，可以下載同分享。",
+titleEn:"🔢 Color by Number: 18 new pictures + Expert level!",
+bodyEn:"The Color by Number gallery grows from 12 to 30 pictures: new Easy Puppy/Strawberry/Butterfly, Medium Penguin/Train/Panda, Hard Dragon/Astronaut/Sailboat/Lighthouse/Balloon/Octopus, plus a brand-new Expert level with six 28x28 pictures (Space Station, Undersea World, Magic Castle at Night, Fireworks City, Forest Animal Party, Dragon Treasure) using 10-14 colours. First Expert completion earns 10 stardust (daily cap applies). The gallery now has category filters and a completed count, and zoom goes up to 500% for tiny cells. Old progress is kept; finished pictures are still not added to the album."})}}catch(e){}
 window.__ncPics=PICS;window.__ncState=NC;
 })();
 
