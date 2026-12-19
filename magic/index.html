@@ -10941,6 +10941,337 @@ kick();
 })();
 
 </script>
+<script>
+/* ===== 🔢 數字填色（Color by Number）=====
+像素格數字圖 + 滑動著色。完成品唔入作品簿／排名／發佈（用戶指示）；
+只保留進度自動保存、完成慶祝、下載 PNG、WhatsApp 分享、首次完成星塵。
+由 build-index.mjs 注入；以 live 版為基準包裝 pageDraw/pageHome。 */
+(function(){
+"use strict";
+if(window.__magicNumColor)return;window.__magicNumColor=1;
+const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0};
+/* ---------- 圖案：原創像素圖，用形狀函數生成格仔 ---------- */
+function grid(w,h){return{ w,h,cells:new Array(w*h).fill(0)}}
+function set(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<g.w&&y<g.h)g.cells[y*g.w+x]=c}
+function rect(g,x,y,w,h,c){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)set(g,i,j,c)}
+function ell(g,cx,cy,rx,ry,c){for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry;if(dx*dx+dy*dy<=1)set(g,x,y,c)}}
+function tri(g,x1,y1,x2,y2,x3,y3,c){const minx=Math.floor(Math.min(x1,x2,x3)),maxx=Math.ceil(Math.max(x1,x2,x3)),miny=Math.floor(Math.min(y1,y2,y3)),maxy=Math.ceil(Math.max(y1,y2,y3));
+const s=(ax,ay,bx,by,px,py)=>(px-ax)*(by-ay)-(py-ay)*(bx-ax);
+for(let y=miny;y<=maxy;y++)for(let x=minx;x<=maxx;x++){const d1=s(x1,y1,x2,y2,x,y),d2=s(x2,y2,x3,y3,x,y),d3=s(x3,y3,x1,y1,x,y);
+if(!((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0)))set(g,x,y,c)}}
+function line(g,x1,y1,x2,y2,c,th){th=th||0;const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);
+for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,y=y1+(y2-y1)*i/n;
+for(let dy=-th;dy<=th;dy++)for(let dx=-th;dx<=th;dx++)set(g,x+dx,y+dy,c)}}
+function ring(g,cx,cy,r,c,th){for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){const d=Math.hypot(x-cx,y-cy);if(Math.abs(d-r)<=th)set(g,x,y,c)}}
+function starShape(g,cx,cy,R,r,c,rot){const pts=[];for(let i=0;i<10;i++){const a=(rot||-Math.PI/2)+i*Math.PI/5,rad=i%2?r:R;pts.push([cx+Math.cos(a)*rad,cy+Math.sin(a)*rad])}
+for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){let inside=false;
+for(let i=0,j=9;i<10;j=i++){const xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
+if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}
+if(inside)set(g,x,y,c)}}
+const PICS=[
+{id:"nc_star",zh:"閃閃星星",en:"Shiny Star",diff:"easy",grades:"小一至小二",pal:["#ffd93b","#ff9f1c","#fff3b0","#7b5ea7"],bg:"#2b2a6b",make(){const g=grid(12,12);
+starShape(g,5.5,5.8,5.6,2.6,1);starShape(g,5.5,5.8,3.9,1.9,3);
+set(g,4,4,2);set(g,5,4,2);set(g,7,4,2);set(g,5,6,2);set(g,6,6,2);
+[[1,1],[10,1],[1,10],[10,10],[0,5],[11,6]].forEach(p=>set(g,p[0],p[1],4));return g}},
+{id:"nc_apple",zh:"紅蘋果",en:"Red Apple",diff:"easy",grades:"小一至小二",pal:["#e63946","#2a9d4a","#8a5a33","#ffb3c1"],bg:"#e8f7ee",make(){const g=grid(12,12);
+ell(g,5.5,7,4.6,4.2,1);rect(g,5,1,1,3,3);ell(g,8,2,2.2,1.2,2);ell(g,3.4,5.6,1,1.8,4);return g}},
+{id:"nc_fish",zh:"小金魚",en:"Little Fish",diff:"easy",grades:"小一至小三",pal:["#ff8c42","#ffd93b","#ffffff","#22223b","#4cc9f0"],bg:"#dff4ff",make(){const g=grid(12,12);
+tri(g,8,6,11,2,11,10,2);ell(g,5,6,4.8,3.6,1);ell(g,6.5,6,1.2,3.2,5);ell(g,4,6,1,3.4,2);
+ell(g,2.6,5,1,1,3);set(g,2,5,4);ell(g,5,9.6,2,0.9,2);return g}},
+{id:"nc_flower",zh:"小花花",en:"Little Flower",diff:"easy",grades:"小一至小二",pal:["#ff6b9d","#ffd93b","#2a9d4a","#c77dff"],bg:"#fff0f6",make(){const g=grid(12,12);
+[[5.5,1.6],[2.2,4],[8.8,4],[3.4,7],[7.6,7]].forEach(p=>ell(g,p[0],p[1],2,2,1));
+ell(g,5.5,4.6,1.9,1.9,2);rect(g,5,7,1,5,3);ell(g,3.4,9.6,1.9,1,3);ell(g,7.6,10.4,1.9,1,4);return g}},
+{id:"nc_snowman",zh:"雪人",en:"Snowman",diff:"med",grades:"小三至小四",pal:["#ffffff","#e63946","#22223b","#ff8c42","#4cc9f0","#c9d6df"],bg:"#bfe6ff",make(){const g=grid(16,16);
+ell(g,7.5,11.5,4.6,3.8,1);ell(g,7.5,5.6,3.2,3,1);
+rect(g,4,1,8,1,2);rect(g,5,0,6,2,2);rect(g,5,8,6,1,2);rect(g,10,8,1,3,2);
+set(g,6,5,3);set(g,9,5,3);tri(g,7,6,11,7,7,7,4);set(g,7,10,3);set(g,7,12,3);set(g,7,14,3);
+line(g,3,10,1,8,6,0);line(g,12,10,14,8,6,0);
+[[1,2],[14,3],[2,6],[13,13],[1,13]].forEach(p=>set(g,p[0],p[1],5));return g}},
+{id:"nc_cat",zh:"小貓咪",en:"Kitten",diff:"med",grades:"小三至小四",pal:["#ffa62b","#fff3e0","#22223b","#ff6b9d","#c77dff"],bg:"#fff4e0",make(){const g=grid(16,16);
+tri(g,2,6,3,1,7,4,1);tri(g,13,6,12,1,8,4,1);tri(g,3.4,4.6,3.8,2.4,5.6,4,4);tri(g,11.6,4.6,11.2,2.4,9.4,4,4);
+ell(g,7.5,8.5,6,5.6,1);ell(g,7.5,11,3.4,2.6,2);
+ell(g,5,8,1,1.4,3);ell(g,10,8,1,1.4,3);set(g,7,10,4);set(g,8,10,4);
+line(g,1,10,4,10,3,0);line(g,1,12,4,11,3,0);line(g,14,10,11,10,3,0);line(g,14,12,11,11,3,0);
+rect(g,5,14,6,1,5);set(g,7,15,5);set(g,8,15,5);return g}},
+{id:"nc_rocket",zh:"小火箭",en:"Rocket",diff:"med",grades:"小三至小五",pal:["#f1fa8c","#e63946","#ffffff","#4cc9f0","#ff8c42","#7b5ea7"],bg:"#23235f",make(){const g=grid(16,16);
+tri(g,7.5,0,4.5,5,10.5,5,2);rect(g,5,4,6,7,3);ell(g,7.5,6.5,1.8,1.8,4);ring(g,7.5,6.5,2.1,6,0.45);
+tri(g,5,8,2,13,5,12,2);tri(g,10,8,13,13,10,12,2);rect(g,5,10,6,1,2);
+tri(g,6,12,9,12,7.5,15.5,5);tri(g,6.8,12,8.2,12,7.5,14.2,1);
+[[1,2],[14,2],[2,6],[13,7],[1,11],[14,12]].forEach(p=>set(g,p[0],p[1],1));return g}},
+{id:"nc_rainbow",zh:"彩虹橋",en:"Rainbow",diff:"med",grades:"小二至小四",pal:["#e63946","#ff8c42","#ffd93b","#2a9d4a","#4cc9f0","#ffffff"],bg:"#dff4ff",make(){const g=grid(16,16);
+[7.4,6.4,5.4,4.4,3.4].forEach((r,i)=>{for(let y=0;y<16;y++)for(let x=0;x<16;x++)
+if(y<=11&&Math.abs(Math.hypot(x-7.5,y-11)-r)<=0.55)set(g,x,y,i+1)});
+ell(g,2.4,11.5,2.6,1.8,6);ell(g,12.6,11.5,2.6,1.8,6);ell(g,7.5,13.6,3,1.6,6);
+starShape(g,13.4,2.2,2,0.9,3);return g}},
+{id:"nc_tree",zh:"聖誕樹",en:"Christmas Tree",diff:"hard",grades:"小四至小六",pal:["#1e8a49","#ffd93b","#e63946","#4cc9f0","#8a5a33","#ff6b9d","#ffffff"],bg:"#173a5e",make(){const g=grid(20,20);
+starShape(g,9.5,1.8,2,0.9,2);
+tri(g,9.5,2,5,8,14,8,1);tri(g,9.5,5,3.5,12,15.5,12,1);tri(g,9.5,9,2,17,17,17,1);
+rect(g,8,17,4,2,5);
+[[9,6],[7,9],[12,9],[6,13],[10,12],[14,14],[8,15],[12,16],[5,16]].forEach((p,i)=>set(g,p[0],p[1],[3,4,6,2][i%4]));
+rect(g,3,18,3,2,3);rect(g,14,18,3,2,4);set(g,4,18,2);set(g,15,18,2);
+[[1,2],[18,3],[2,7],[17,8],[1,12],[18,13]].forEach(p=>set(g,p[0],p[1],7));return g}},
+{id:"nc_castle",zh:"魔法城堡",en:"Magic Castle",diff:"hard",grades:"小四至小六",pal:["#c9d6df","#7b5ea7","#ffd93b","#5a4632","#4cc9f0","#2a9d4a","#ff6b9d"],bg:"#cfe8ff",make(){const g=grid(20,20);
+rect(g,0,17,20,3,6);
+rect(g,2,8,4,10,1);rect(g,14,8,4,10,1);rect(g,6,6,8,12,1);
+tri(g,1,8,3.5,3,6,8,2);tri(g,13,8,15.5,3,18,8,2);tri(g,5,6,9.5,0.5,14,6,2);
+line(g,9,0,9,2,4,0);tri(g,9,0,12,1,9,2,7);
+rect(g,8,13,4,5,4);ell(g,9.5,13,2,1.6,4);
+[[3,10],[15,10],[9,8],[7,11],[12,11]].forEach(p=>rect(g,p[0],p[1],1,2,3));
+rect(g,6,6,8,1,5);[[4,16],[15,16],[1,16],[18,16]].forEach(p=>set(g,p[0],p[1],7));return g}},
+{id:"nc_unicorn",zh:"獨角獸",en:"Unicorn",diff:"hard",grades:"小四至小六",pal:["#ffffff","#ffd93b","#ff6b9d","#c77dff","#4cc9f0","#22223b","#ffb3c1"],bg:"#ffe6f4",make(){const g=grid(20,20);
+ell(g,9.5,10.5,5.6,7,1);
+tri(g,4.6,5.6,5.4,1.4,8,4.4,1);tri(g,14.4,5.6,13.6,1.4,11,4.4,1);
+tri(g,8.1,4.8,10.9,4.8,9.5,-0.6,2);line(g,8.7,3.2,10.3,3.2,3,0);line(g,9,1.8,10,1.8,4,0);
+ell(g,4.6,9,1.8,5,3);ell(g,14.4,9,1.8,5,4);ell(g,5.4,14,1.5,3.6,5);ell(g,13.6,14,1.5,3.6,3);
+ell(g,7,10,1.1,1.5,6);ell(g,12,10,1.1,1.5,6);set(g,7,9,1);set(g,12,9,1);
+ell(g,9.5,15.4,3.2,2.4,7);set(g,8,15,6);set(g,11,15,6);
+ell(g,5.6,13,1.2,1,7);ell(g,13.4,13,1.2,1,7);
+[[1,2],[18,2],[1,17],[18,17]].forEach(p=>starShape(g,p[0],p[1],1.4,0.6,2));return g}},
+{id:"nc_owl",zh:"貓頭鷹",en:"Owl",diff:"hard",grades:"小五至小六",pal:["#8a5a33","#f2d492","#ffffff","#22223b","#ff8c42","#5a3a22","#ffd93b"],bg:"#2b2a6b",make(){const g=grid(20,20);
+ell(g,16.6,2.8,2.3,2.3,7);ell(g,17.6,2.2,1.9,1.9,0);
+tri(g,4.6,5,6,1.6,8.4,4.4,1);tri(g,14.4,5,13,1.6,10.6,4.4,1);
+ell(g,9.5,10,6,7.6,1);ell(g,9.5,13.4,3.8,4,2);
+ell(g,4.2,11,1.9,4.6,6);ell(g,14.8,11,1.9,4.6,6);
+ell(g,7,8,2.2,2.2,3);ell(g,12,8,2.2,2.2,3);
+ell(g,7,8,1,1.2,4);ell(g,12,8,1,1.2,4);set(g,7,7,3);set(g,12,7,3);
+tri(g,8.6,10.4,10.4,10.4,9.5,12,5);
+[[8,13],[11,13],[9,15],[10,16]].forEach(p=>set(g,p[0],p[1],6));
+line(g,2,18,17,18,6,0);ell(g,16,16.6,1.8,1,2);
+[[2,3],[4,7],[17,10]].forEach(p=>set(g,p[0],p[1],7));return g}}
+];
+PICS.forEach(p=>{p.g=p.make();p.total=p.g.cells.filter(c=>c>0).length;
+p.counts={};p.g.cells.forEach(c=>{if(c>0)p.counts[c]=(p.counts[c]||0)+1})});
+const DIFF={easy:{zh:"簡單",en:"Easy",dust:4,xp:12,coins:8},med:{zh:"中等",en:"Medium",dust:6,xp:20,coins:12},hard:{zh:"進階",en:"Hard",dust:8,xp:30,coins:18}};
+const picById=id=>PICS.find(p=>p.id===id);
+function store(a){if(!a.numColor||typeof a.numColor!=="object"||Array.isArray(a.numColor))a.numColor={};return a.numColor}
+function progOf(a,p){const s=store(a);if(!s[p.id]||typeof s[p.id]!=="object")s[p.id]={filled:[],done:false,rewarded:false};
+if(!Array.isArray(s[p.id].filled))s[p.id].filled=[];
+s[p.id].filled=[...new Set(s[p.id].filled.filter(i=>Number.isInteger(i)&&i>=0&&i<p.g.cells.length&&p.g.cells[i]>0))];
+return s[p.id]}
+const pctOf=(a,p)=>Math.round(progOf(a,p).filled.length/p.total*100);
+/* ---------- 畫圖工具 ---------- */
+function drawPic(cv,p,filledSet,opts){opts=opts||{};const cell=opts.cell||24;
+cv.width=p.g.w*cell;cv.height=p.g.h*cell;const ctx=cv.getContext("2d");
+ctx.fillStyle=p.bg;ctx.fillRect(0,0,cv.width,cv.height);
+for(let y=0;y<p.g.h;y++)for(let x=0;x<p.g.w;x++){const i=y*p.g.w+x,c=p.g.cells[i];if(!c)continue;
+const done=opts.full||(filledSet&&filledSet.has(i));
+if(done){ctx.fillStyle=p.pal[c-1];ctx.fillRect(x*cell,y*cell,cell,cell)}
+else{ctx.fillStyle=(opts.sel===c)?"#fff7d6":"#ffffff";ctx.fillRect(x*cell,y*cell,cell,cell);
+if(opts.nums){ctx.fillStyle="#8a8aa3";ctx.font="bold "+Math.max(9,cell*0.52)+"px sans-serif";
+ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(c),x*cell+cell/2,y*cell+cell/2+1)}}
+if(opts.grid){ctx.strokeStyle="rgba(60,60,90,.28)";ctx.lineWidth=1;ctx.strokeRect(x*cell+0.5,y*cell+0.5,cell-1,cell-1)}}}
+function finishedDataURL(p){const cv=document.createElement("canvas");drawPic(cv,p,null,{cell:36,full:true});return cv.toDataURL("image/png")}
+/* ---------- CSS ---------- */
+const css=document.createElement("style");css.textContent=
+".nc-modes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}"+
+".nc-modes button{flex:1;min-width:140px;padding:12px;border-radius:14px;border:3px solid #d8d2f0;background:#fff;font-weight:900;font-size:1rem;cursor:pointer}"+
+".nc-modes button.on{border-color:#7b5ea7;background:#efe9ff}"+
+".nc-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}"+
+".nc-filters button{padding:8px 14px;border-radius:999px;border:2px solid #d8d2f0;background:#fff;font-weight:800;cursor:pointer}"+
+".nc-filters button.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7}"+
+".nc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}"+
+".nc-card{border:3px solid #e3ddf7;border-radius:16px;padding:8px;background:#fff;cursor:pointer;text-align:center}"+
+".nc-card canvas{width:100%;height:auto;border-radius:10px;image-rendering:pixelated}"+
+".nc-card b{display:block;margin-top:6px}.nc-card.st{font-size:.82rem;font-weight:800;color:#7b5ea7}"+
+".nc-boardwrap{overflow:auto;border:3px solid #d8d2f0;border-radius:16px;background:#fff;max-height:62vh;-webkit-overflow-scrolling:touch}"+
+"#ncBoard{display:block;margin:0 auto;touch-action:none;image-rendering:pixelated;cursor:crosshair}"+
+".nc-pal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;position:sticky;bottom:64px;background:rgba(255,255,255,.94);padding:8px;border-radius:16px;box-shadow:0 4px 18px rgba(60,40,120,.18);z-index:5}"+
+".nc-pal button{width:52px;height:52px;border-radius:12px;border:3px solid rgba(0,0,0,.18);font-weight:900;font-size:1.05rem;cursor:pointer;position:relative;color:#222;text-shadow:0 1px 0 rgba(255,255,255,.7)}"+
+".nc-pal button.on{border-color:#222;transform:scale(1.14);box-shadow:0 4px 14px rgba(0,0,0,.3)}"+
+".nc-pal button.done{opacity:.55}.nc-pal button.left{position:absolute;right:2px;bottom:0;font-size:.62rem;font-weight:900}"+
+".nc-pal.shake{animation:ncShake.3s}@keyframes ncShake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}"+
+".nc-bar{height:14px;background:#eee7ff;border-radius:999px;overflow:hidden}.nc-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff6b9d,#ffd93b,#2a9d4a);transition:width.25s}"+
+".nc-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}"+
+".nc-confetti{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}"+
+".nc-confetti i{position:absolute;top:-14px;width:9px;height:14px;animation:ncFall 2.6s ease-in forwards}"+
+"@keyframes ncFall{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}"+
+"@media(prefers-reduced-motion:reduce){.nc-confetti{display:none}.nc-pal.shake{animation:none}}";
+document.head.appendChild(css);
+/* ---------- 入口包裝 ---------- */
+function modesHTML(){return '<div class="nc-modes" role="tablist">'+
+'<button type="button" class="'+(NC.view==="free"?"on":"")+'" onclick="ncSetView(\'free\')">🎨 '+L("自由畫／挑戰","Free Draw / Challenges")+'</button>'+
+'<button type="button" class="'+(NC.view!=="free"?"on":"")+'" onclick="ncSetView(\'gallery\')">🔢 '+L("數字填色","Color by Number")+'</button></div>'}
+window.ncSetView=function(v){NC.view=v;if(v==="gallery")NC.pic=null;pageDraw()};
+window.ncOpen=function(){NC.view="gallery";NC.pic=null;if(typeof curPage!=="undefined"&&curPage==="draw")pageDraw();else go("draw")};
+const origPageDraw=pageDraw;
+pageDraw=function(){
+if(NC.view!=="free"){if(!requireMe())return;
+if(NC.view==="game"&&NC.pic)renderGame();else renderGallery();
+return}
+origPageDraw();
+try{const box=document.querySelector("#topicBox");
+if(box&&!document.querySelector(".nc-modes"))box.insertAdjacentHTML("beforebegin",modesHTML())}catch(e){}};
+const origPageHome=pageHome;
+pageHome=function(){origPageHome();
+try{const entries=document.querySelector(".big-entries");
+if(entries&&me()&&!document.querySelector("#ncHomeBtn")){
+const d=document.createElement("div");d.style.margin="10px 0";
+d.innerHTML='<button type="button" id="ncHomeBtn" class="btn grape" style="width:100%;padding:14px;font-size:1.05rem" onclick="ncOpen()">🔢 '+
+L("數字填色：揀顏色編號，滑動填滿像素圖","Color by Number: pick a colour number and slide to fill")+'</button>';
+entries.insertAdjacentElement("afterend",d)}
+const drawEntry=document.querySelector(".entry.draw");
+if(drawEntry)drawEntry.addEventListener("click",()=>{NC.view="free"},{once:true});
+}catch(e){}};
+/* ---------- 圖庫 ---------- */
+function renderGallery(){const a=me();if(!a)return;
+const list=PICS.filter(p=>NC.filter==="all"||p.diff===NC.filter);
+$("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+
+'<p class="bold">'+L("揀一幅圖，照顏色編號滑動填色。進度會自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture and slide to fill by colour number. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+'<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"]]
+.map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
+'<div class="nc-grid">'+list.map(p=>{const pr=progOf(a,p),pct=pctOf(a,p);
+const st=pr.done?"✅ "+L("已完成","Completed"):pct>0?"▶️ "+L("進行中","In progress")+" "+pct+"%":"🌟 "+L("未開始","Not started");
+return '<div class="nc-card" role="button" tabindex="0" onclick="ncPlay(\''+p.id+'\')" onkeydown="if(event.key===\'Enter\')ncPlay(\''+p.id+'\')">'+
+'<canvas data-nc-thumb="'+p.id+'" width="120" height="120" aria-label="'+esc(L(p.zh,p.en))+'"></canvas><b>'+esc(L(p.zh,p.en))+'</b>'+
+'<span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+'・'+p.g.w+'×'+p.g.h+'</span><div class="small muted bold">'+L("適合","For")+" "+p.grades+'・✨'+DIFF[p.diff].dust+'</div>'+
+'<div class="st">'+st+'</div></div>'}).join("")+'</div></section>';
+list.forEach(p=>{const cv=document.querySelector('[data-nc-thumb="'+p.id+'"]');
+if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:false})});
+}
+window.ncFilter=function(f){NC.filter=f;renderGallery()};
+window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.zoom=1;
+const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
+NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
+if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
+renderGame();window.scrollTo({top:0})};
+/* ---------- 遊戲 ---------- */
+function remaining(a,p,c){const filled=new Set(progOf(a,p).filled);
+return p.g.cells.filter((v,i)=>v===c&&!filled.has(i)).length}
+function renderGame(){const a=me(),p=NC.pic;if(!a||!p){renderGallery();return}
+const pct=pctOf(a,p);
+$("#app").innerHTML='<section class="card">'+
+'<div class="row"><button class="btn sm ghost" onclick="ncSetView(\'gallery\')">⬅️ '+L("圖庫","Gallery")+'</button>'+
+'<h2 style="margin:0">🔢 '+esc(L(p.zh,p.en))+'</h2><span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+' '+p.g.w+'×'+p.g.h+'</span>'+
+'<div class="spacer"></div><b id="ncPct">'+pct+'%</b></div>'+modesHTML()+
+'<div class="nc-bar" style="margin:8px 0"><i id="ncBarFill" style="width:'+pct+'%"></i></div>'+
+'<p class="small bold" id="ncHint">'+L("揀下面顏色編號，用手指／滑鼠撳住滑動填色；填錯色唔會填入。","Pick a colour number below, then press and slide to fill. Wrong colours will not fill.")+'</p>'+
+'<div class="nc-tools"><button class="btn sm ghost" onclick="ncZoom(-0.5)">➖</button>'+
+'<b id="ncZoomTxt">'+Math.round(NC.zoom*100)+'%</b><button class="btn sm ghost" onclick="ncZoom(0.5)">➕</button>'+
+'<button class="btn sm ghost" onclick="ncToggleNums()">🔢 '+L(NC.showNums?"隱藏數字":"顯示數字",NC.showNums?"Hide numbers":"Show numbers")+'</button>'+
+'<button class="btn sm ghost" onclick="ncReset()">🗑️ '+L("重新填過","Restart")+'</button>'+
+(progOf(a,p).done?'<button class="btn sm sun" onclick="ncCelebrate(false)">🎉 '+L("完成圖","Finished picture")+'</button>':"")+'</div>'+
+'<div class="nc-boardwrap" id="ncWrap"><canvas id="ncBoard" aria-label="'+esc(L(p.zh,p.en))+'"></canvas></div>'+
+'<div class="nc-pal" id="ncPal"></div></section>';
+drawBoard();renderPal();bindBoard()}
+function boardCellPx(){const p=NC.pic;const wrap=$("#ncWrap");
+const avail=Math.min((wrap?wrap.clientWidth:360)-8,560);
+return Math.max(14,Math.floor(avail/p.g.w*NC.zoom))}
+function drawBoard(){const a=me(),p=NC.pic,cv=$("#ncBoard");if(!a||!p||!cv)return;
+const cell=boardCellPx();drawPic(cv,p,new Set(progOf(a,p).filled),{cell,grid:true,nums:NC.showNums,sel:NC.sel});
+cv.style.width=(p.g.w*cell)+"px";cv.style.height=(p.g.h*cell)+"px"}
+function renderPal(){const a=me(),p=NC.pic,el=$("#ncPal");if(!a||!p||!el)return;
+el.innerHTML=p.pal.map((col,i)=>{const c=i+1,left=remaining(a,p,c);
+return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+'" style="background:'+col+'" '+
+'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":c)+
+(left>0?'<span class="left">'+left+'</span>':"")+'</button>'}).join("")}
+window.ncPick=function(c){NC.sel=c;drawBoard();renderPal()};
+window.ncZoom=function(d){NC.zoom=Math.min(3,Math.max(0.6,NC.zoom+d));
+const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
+window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
+window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
+const doIt=()=>{const pr=progOf(a,p);pr.filled=[];pr.done=false;touch();ncPlay(p.id)};
+if(typeof confirmModal==="function")confirmModal("🗑️ "+L("重新填過？","Restart?"),
+L("呢幅圖嘅填色進度會清除（已攞嘅首次獎勵唔會重複俾）。","This picture's progress will be cleared. The first-completion reward will not be given again."),
+L("確定重新填","Restart"),doIt,true);else doIt()};
+function updateProgressUI(){const a=me(),p=NC.pic,pct=pctOf(a,p);
+const t=$("#ncPct"),b=$("#ncBarFill");if(t)t.textContent=pct+"%";if(b)b.style.width=pct+"%"}
+function hintWrong(c){const now=Date.now();if(now-NC.wrongAt<900)return;NC.wrongAt=now;
+const h=$("#ncHint");if(h)h.textContent="🙈 "+L("呢格係 "+c+" 號色，而家揀緊 "+NC.sel+" 號，揀返啱色先填啦！","That cell is colour "+c+"; you picked "+NC.sel+". Pick the matching colour!");
+const pal=$("#ncPal");if(pal){pal.classList.remove("shake");void pal.offsetWidth;pal.classList.add("shake")}
+try{if(navigator.vibrate)navigator.vibrate(30)}catch(e){}}
+function fillCell(i){const a=me(),p=NC.pic;if(!a||!p)return false;
+const c=p.g.cells[i];if(!c)return false;
+const pr=progOf(a,p);if(pr.filled.includes(i))return false;
+if(c!==NC.sel){hintWrong(c);return false}
+pr.filled.push(i);return true}
+function afterFill(){const a=me(),p=NC.pic;if(!a||!p)return;
+drawBoard();renderPal();updateProgressUI();save();
+const leftSel=remaining(a,p,NC.sel);
+if(leftSel===0&&progOf(a,p).filled.length<p.total){
+toast("✓ "+NC.sel+" "+L("號色填完啦！","done!"));
+for(let c=1;c<=p.pal.length;c++)if(remaining(a,p,c)>0){NC.sel=c;break}
+drawBoard();renderPal()}
+if(progOf(a,p).filled.length>=p.total&&!progOf(a,p).done)completePic()}
+function completePic(){const a=me(),p=NC.pic,pr=progOf(a,p);pr.done=true;
+const first=!pr.rewarded;pr.rewarded=true;touch();
+if(first){try{markDaily("draw")}catch(e){}
+addReward({xp:DIFF[p.diff].xp,coins:DIFF[p.diff].coins,stars:1,nutrients:DIFF[p.diff].dust,challenge:true},"draw")}
+ncCelebrate(first)}
+window.ncCelebrate=function(first){const p=NC.pic;if(!p)return;confetti();
+openModal('<div style="text-align:center"><div style="font-size:3rem">🎉🔢🎊</div>'+
+'<h2>'+L("完成啦！","Finished!")+"「"+esc(L(p.zh,p.en))+'」</h2>'+
+'<img src="'+finishedDataURL(p)+'" alt="'+esc(L(p.zh,p.en))+'" style="width:min(320px,90%);border-radius:14px;image-rendering:pixelated">'+
+'<p class="bold">'+(first?L("首次完成獎勵已入帳 ✨"+DIFF[p.diff].dust+" 星塵（受每日上限）。","First-completion reward added: ✨"+DIFF[p.diff].dust+" stardust (daily cap applies).")
+:L("好靚！可以下載或者分享俾朋友睇。","Lovely! Download it or share it with friends."))+'</p>'+
+'<div class="row" style="justify-content:center;flex-wrap:wrap">'+
+'<button class="btn coral" onclick="ncDownload()">⬇️ '+L("下載 PNG","Download PNG")+'</button>'+
+'<button class="btn record" onclick="ncShare()">💚 '+L("分享 WhatsApp","Share on WhatsApp")+'</button>'+
+'<button class="btn sun" onclick="closeModal();ncSetView(\'gallery\')">🔢 '+L("再揀一幅","Pick another")+'</button>'+
+'<button class="btn ghost" onclick="closeModal()">'+L("返去睇圖","Back")+'</button></div></div>')};
+function confetti(){try{const box=document.createElement("div");box.className="nc-confetti";
+const cols=["#ff6b9d","#ffd93b","#4cc9f0","#2a9d4a","#c77dff","#ff8c42"];
+for(let i=0;i<70;i++){const s=document.createElement("i");
+s.style.left=Math.random()*100+"%";s.style.background=cols[i%cols.length];
+s.style.animationDelay=(Math.random()*0.7)+"s";s.style.transform="rotate("+(Math.random()*360)+"deg)";
+box.appendChild(s)}
+document.body.appendChild(box);setTimeout(()=>box.remove(),3800)}catch(e){}}
+window.ncDownload=function(){const p=NC.pic;if(!p)return;const url=finishedDataURL(p);
+const fname=L(p.zh,p.en)+"-"+L("數字填色","color-by-number")+".png";
+try{const aEl=document.createElement("a");aEl.href=url;aEl.download=fname;
+document.body.appendChild(aEl);aEl.click();aEl.remove();
+toast("⬇️ "+L("下載緊 PNG…","Downloading PNG…"))}
+catch(e){openModal('<h2>⬇️ '+L("下載 PNG","Download PNG")+'</h2><img src="'+url+'" style="width:100%;image-rendering:pixelated"><p class="bold">'+L("長按張圖儲存啦。","Long-press the picture to save it.")+'</p><button class="btn" onclick="closeModal()">'+L("關閉","Close")+'</button>')}};
+window.ncShare=async function(){const p=NC.pic,a=me();if(!p)return;
+const url=finishedDataURL(p);
+const text="🔢"+(a?a.name:"")+" "+L("完成咗數字填色「","finished Color by Number \"")+L(p.zh,p.en)+L("」！","\"!");
+try{const blob=await(await fetch(url)).blob();
+const file=new File([blob],"numcolor-"+p.id+".png",{type:"image/png"});
+if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+await navigator.share({files:[file],text});return}
+}catch(e){if(e&&e.name==="AbortError")return}
+openModal('<h2>💚 '+L("分享 WhatsApp","Share on WhatsApp")+'</h2>'+
+'<img src="'+url+'" style="width:min(320px,90%);display:block;margin:auto;border-radius:14px;image-rendering:pixelated">'+
+'<p class="bold">'+L("呢部裝置唔支援直接分享圖片檔：長按張圖儲存，再去 WhatsApp 用附件傳送；或者撳下面開 WhatsApp 傳文字。","This device cannot share the image file directly: long-press to save, then attach it in WhatsApp; or open WhatsApp below to send the text.")+'</p>'+
+'<div class="row" style="justify-content:center"><a class="btn record" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(text)+'">💚 WhatsApp</a>'+
+'<button class="btn ghost" onclick="closeModal()">'+L("關閉","Close")+'</button></div>')};
+function bindBoard(){const cv=$("#ncBoard");if(!cv)return;
+const cellAt=e=>{const r=cv.getBoundingClientRect(),p=NC.pic;
+const x=Math.floor((e.clientX-r.left)/r.width*p.g.w),y=Math.floor((e.clientY-r.top)/r.height*p.g.h);
+if(x<0||y<0||x>=p.g.w||y>=p.g.h)return -1;return y*p.g.w+x};
+const paintTo=i=>{if(i<0)return;const p=NC.pic;let changed=false;
+if(NC.lastCell==null||NC.lastCell<0){changed=fillCell(i)}
+else{const x1=NC.lastCell%p.g.w,y1=Math.floor(NC.lastCell/p.g.w),x2=i%p.g.w,y2=Math.floor(i/p.g.w);
+const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);
+for(let k=0;k<=n;k++){const x=Math.round(x1+(x2-x1)*k/n),y=Math.round(y1+(y2-y1)*k/n);
+if(fillCell(y*p.g.w+x))changed=true}}
+NC.lastCell=i;if(changed)afterFill()};
+cv.addEventListener("pointerdown",e=>{e.preventDefault();
+NC.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+try{cv.setPointerCapture(e.pointerId)}catch(err){}
+if(NC.pointers.size===2){const pts=[...NC.pointers.values()];
+NC.pinchD=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);NC.painting=false;NC.lastCell=null;return}
+NC.painting=true;NC.lastCell=null;paintTo(cellAt(e))});
+cv.addEventListener("pointermove",e=>{if(!NC.pointers.has(e.pointerId))return;
+NC.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+if(NC.pointers.size===2){const pts=[...NC.pointers.values()];
+const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+if(NC.pinchD>0&&Math.abs(d-NC.pinchD)>24){ncZoom(d>NC.pinchD?0.5:-0.5);NC.pinchD=d}return}
+if(NC.painting){e.preventDefault();paintTo(cellAt(e))}});
+const end=e=>{NC.pointers.delete(e.pointerId);
+if(NC.pointers.size<2)NC.pinchD=0;
+if(NC.pointers.size===0){NC.painting=false;NC.lastCell=null;touch()}};
+cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end)}
+/* ---------- 通告 ---------- */
+try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a41-numcolor")){
+ANNOUNCEMENTS.unshift({id:"a41-numcolor",date:"2026-12-19",
+title:"🔢 新玩法：數字填色（滑動著色）",
+body:"繪畫工坊加咗「🔢 數字填色」：12 幅原創像素圖（簡單 12×12／中等 16×16／進階 20×20），揀顏色編號，用手指滑動填色，填錯唔會入，某隻色填完會打勾並自動跳下一隻。進度自動保存，中途離開返嚟繼續；可以放大縮小、開關數字。首次完成有星塵（簡單 ✨4／中等 ✨6／進階 ✨8，每日上限不變），重玩冇星塵。完成品可以下載 PNG 同分享 WhatsApp，唔會入作品簿。主頁都有入口，時數照計。",
+titleEn:"🔢 New: Color by Number",
+bodyEn:"Drawing Studio now has Color by Number: 12 original pixel pictures (Easy 12x12 / Medium 16x16 / Hard 20x20). Pick a colour number and slide to fill; wrong colours will not fill, finished colours get a tick and jump to the next. Progress saves automatically, with zoom and number toggle. First completion earns stardust (Easy 4 / Medium 6 / Hard 8, daily cap applies); replays earn none. Finished pictures can be downloaded as PNG and shared on WhatsApp; they are not added to the album. There is also a home-page entry, and play time still counts."})}}catch(e){}
+window.__ncPics=PICS;window.__ncState=NC;
+})();
+
+</script>
 </body>
 </html>
 
