@@ -12135,6 +12135,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-card-me-one-entry",date:"2026年12月19日",
+   title:"🪪【即時更新】名片同「我的」正式融合做一個入口",
+   titleEn:"🪪 Profile card and Me are now one entry",
+   items:["「更多」入面唔再同時有「名片」同「我的」兩個入口，而家只有一個「我的・名片」：入去就見到名片、帳戶同進度，撳「修改名片」彈編輯介面即時預覽。舊自訂排序會自動合併，唔使自己再排。"],
+   itemsEn:["More no longer shows separate Profile Card and Me entries. There is now one Me · Profile Card entry with your card, account and progress, and Edit card opens the editor with live preview. Your custom layout merges automatically."]},
   {id:"2026-12-19-shop-open-now",date:"2026年12月19日",
    title:"🛍️🪪【即時更新】商店＋名片融合提前開通：所有人即刻用到",
    titleEn:"🛍️🪪 Shop and merged profile card are open now for everyone",
@@ -23525,9 +23530,9 @@ var NAV_ALL_PAGES=["exam","learn","rank","rewards","notice",
   "speak","past","p6","bank","card","tree","music","save","contact","guide","me","wrong","shop"];
 var NAV_LABELS={exam:"考試",learn:"學習",rank:"排名",rewards:"獎勵",notice:"通告",
   past:"呈分試",speak:"小組討論",p6:"升中",bank:"題庫",card:"名片",tree:"樹苗",music:"編曲",save:"存檔",contact:"聯絡",guide:"教學",
-  me:"我的",wrong:"錯題本",essay:"小作文",more:"更多",shop:"商店"};
+  me:"我的・名片",wrong:"錯題本",essay:"小作文",more:"更多",shop:"商店"};
 var NAV_DEFAULT_BOTTOM=["exam","learn","rank","rewards","notice","more"];
-var NAV_DEFAULT_MORE=["speak","shop","past","wrong","p6","bank","card","tree","music","save","contact","guide","me"];
+var NAV_DEFAULT_MORE=["speak","shop","past","wrong","p6","bank","tree","music","save","contact","guide","me"];
 var NAV_ORDER_KEY="hk-exam-share-nav-order-v1";
 var NAV_LAYOUT_KEY="hk-exam-share-nav-layout-v2";
 /* 每位用戶各自自定頁面選擇：底部同「更多」嘅組成同次序按用戶
@@ -23571,6 +23576,10 @@ function legacyNavLayout(){
 function cleanNavLayout(saved){
   var bottom=saved&&Array.isArray(saved.bottom)?saved.bottom.slice():[];
   var more=saved&&Array.isArray(saved.more)?saved.more.slice():[];
+  /* 名片同「我的」已融合：舊自訂排序入面嘅「名片」入口自動變成
+     「我的・名片」，同原本「我的」去重，唔再同時出現兩個入口 */
+  bottom=bottom.map(function(id){return id==="card"?"me":id;});
+  more=more.map(function(id){return id==="card"?"me":id;});
   var cleanBottom=[];
   bottom.forEach(function(id){
     if((id==="more"||NAV_ALL_PAGES.indexOf(id)>=0)&&
@@ -23659,7 +23668,7 @@ function navIsCustomOrder(){
 function navVisiblePages(list){
   /* 商店 2026-12-19 已提前開通俾所有人：入口即刻顯示，
      但用戶自訂佈局入面嘅位置保留，到期自動出現返。 */
-  return list.filter(function(id){return id!=="shop"||shopFeatureOn();});
+  return list.filter(function(id){return id!=="card"&&(id!=="shop"||shopFeatureOn());});
 }
 function navHtml(){
   var layout=navLayout();
