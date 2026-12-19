@@ -12102,6 +12102,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-chat-friends",date:"2026年12月19日",
+   title:"👥 即時通訊加好友：接受咗先可以私訊",
+   items:["撳 💬 小圓圈，再撳「👥 朋友」，輸入朋友嘅角色名（例如：豆豆）送好友申請。",
+     "對方喺「📩 好友申請」撳「接受」之後，你哋先會互相出現喺朋友列表，綠點係在線，撳朋友名就可以私訊；未接受之前唔可以私訊。",
+     "朋友列表只顯示已接受嘅好友，唔會列出所有帳戶；大堂照舊所有登入朋友一齊傾。"]},
   {id:"2026-12-19-instant-chat",date:"2026年12月19日",
    title:"💬 即時通訊登場：浮動小圓圈，大堂＋私訊",
    items:["登入後畫面會有一個 💬 小圓圈，好似雲端掣咁可以拖去任何位置，位置會記住，小樹苗同魔法島共用同一位置。",
@@ -38092,21 +38097,36 @@ else init();
 if(window.__unifiedChatOverlay)return;window.__unifiedChatOverlay=true;
 var APP=location.pathname.indexOf("/magic")===0?"magic":"sapling";
 var POS_KEY="unified-chat-pos-v1";
-var state={open:false,room:"lobby",to:null,toName:"",users:[],unread:{},total:0,lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:false};
+var state={open:false,room:"lobby",to:null,toName:"",users:[],incoming:[],outgoing:[],unread:{},total:0,lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:false,error:"",credKey:""};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function cred(){
-  try{
-    var keys=["unified-cloud-v1",APP==="magic"?"magic-cloud-v1":"sapling-cloud-v1","magic-cloud-v1","sapling-cloud-v1"];
-    for(var i=0;i<keys.length;i++){var v=JSON.parse(localStorage.getItem(keys[i])||"null");if(v&&v.token)return v}
-  }catch(e){}
-  return null;
+function creds(){
+  var keys=[APP==="magic"?"magic-cloud-v1":"sapling-cloud-v1","unified-cloud-v1",
+            APP==="magic"?"sapling-cloud-v1":"magic-cloud-v1","unified-remember-v1"];
+  var out=[],seen={};
+  for(var i=0;i<keys.length;i++){
+    try{var v=JSON.parse(localStorage.getItem(keys[i])||"null");
+      if(v&&v.token&&!seen[v.token]){seen[v.token]=1;out.push({key:keys[i],name:v.name||"",token:v.token})}}catch(e){}
+  }
+  if(state.credKey)out.sort(function(a,b){return (b.key===state.credKey)-(a.key===state.credKey)});
+  return out;
 }
+function cred(){var c=creds();return c.length?c[0]:null}
 function api(path,opts){
-  opts=opts||{};var c=cred();if(!c)return Promise.reject(new Error("未登入"));
-  var headers={"authorization":"Bearer "+c.token};
-  if(opts.body)headers["content-type"]="application/json";
-  return fetch(path,{method:opts.method||"GET",headers:headers,body:opts.body?JSON.stringify(opts.body):undefined})
-    .then(function(r){return r.json().then(function(d){if(!r.ok||d.ok===false)throw new Error(d.error||"通訊出錯");return d})});
+  opts=opts||{};var list=creds();
+  if(!list.length)return Promise.reject(new Error("未登入雲端帳戶"));
+  function attempt(i){
+    var c=list[i];
+    var headers={"authorization":"Bearer "+c.token};
+    if(opts.body)headers["content-type"]="application/json";
+    return fetch(path,{method:opts.method||"GET",headers:headers,body:opts.body?JSON.stringify(opts.body):undefined})
+      .then(function(r){return r.json().catch(function(){return{ok:false,error:"伺服器回應唔正確"}})
+        .then(function(d){
+          if(r.status===401&&i+1<list.length)return attempt(i+1);
+          if(!r.ok||d.ok===false){var e=new Error(d.error||"通訊出錯");e.status=r.status;throw e}
+          state.credKey=c.key;return d;
+        })});
+  }
+  return attempt(0);
 }
 var css=document.createElement("style");
 css.textContent=
@@ -38131,7 +38151,13 @@ css.textContent=
 "#uchat-form{display:flex;gap:8px;padding:10px;border-top:1px solid #e3ddf5;background:#fff}"+
 "#uchat-input{flex:1;border:2px solid #b39ddb;border-radius:999px;padding:10px 14px;font-size:16px;min-width:0}"+
 "#uchat-send{background:#7e57c2;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:16px;cursor:pointer}"+
-"#uchat-note{font-size:12px;color:#777;padding:0 12px 8px;background:#fff}";
+"#uchat-note{font-size:12px;color:#777;padding:0 12px 8px;background:#fff}"+
+".uchat-sec{font-weight:800;margin:14px 2px 8px;color:#4527a0}"+
+".uchat-add{display:flex;gap:8px}.uchat-add input{flex:1;min-width:0;border:2px solid #b39ddb;border-radius:999px;padding:10px 14px;font-size:16px}"+
+".uchat-add button,.uchat-act{border:0;border-radius:999px;padding:9px 14px;background:#7e57c2;color:#fff;font-size:15px;cursor:pointer;white-space:nowrap}"+
+".uchat-act.grey{background:#ece7fa;color:#4527a0}.uchat-act.red{background:#ffebee;color:#c62828}"+
+".uchat-row{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e3ddf5;border-radius:14px;padding:10px 12px;margin-bottom:8px}"+
+".uchat-row .grow{flex:1;min-width:0}.uchat-empty{text-align:center;color:#888;padding:16px 8px;line-height:1.7}";
 document.head.appendChild(css);
 
 var btn=document.createElement("button");
@@ -38142,7 +38168,7 @@ panel.id="uchat-panel";
 panel.innerHTML="<div id='uchat-head'><b id='uchat-title'>💬 即時通訊</b><button id='uchat-friends' type='button'>👥 朋友</button><button id='uchat-close' type='button'>✕</button></div>"+
 "<div id='uchat-tabs'><button type='button' data-room='lobby' class='on'>🏠 大堂</button></div>"+
 "<div id='uchat-users'></div><div id='uchat-msgs'></div>"+
-"<div id='uchat-note'>大堂所有登入朋友都睇到；撳「朋友」可以私訊。唔好傳密碼或私人資料。</div>"+
+"<div id='uchat-note'>大堂所有登入朋友都睇到；私訊要先加好友、對方接受咗先用到。唔好傳密碼或私人資料。</div>"+
 "<form id='uchat-form'><input id='uchat-input' maxlength='500' autocomplete='off' placeholder='打訊息…'><button id='uchat-send' type='submit'>傳送</button></form>";
 document.body.appendChild(btn);document.body.appendChild(panel);
 
@@ -38187,7 +38213,7 @@ btn.addEventListener("click",function(){
 function refreshVisibility(){btn.style.display=cred()?"flex":"none";if(!cred()&&state.open)togglePanel(false)}
 function badge(){
   var b=document.getElementById("uchat-badge");
-  var n=state.open?0:state.total;
+  var n=state.open?0:state.total+state.incoming.length;
   b.textContent=n>99?"99+":String(n);b.style.display=n>0?"inline-flex":"none";
 }
 function roomLabel(){
@@ -38200,6 +38226,7 @@ function renderTabs(){
   tabs.innerHTML=html;
   tabs.querySelector("[data-room='lobby']").addEventListener("click",function(){openRoom("lobby",null,"")});
   document.getElementById("uchat-title").textContent="💬 即時通訊 · "+roomLabel();
+  document.getElementById("uchat-friends").textContent="👥 朋友"+(state.incoming.length?" ("+state.incoming.length+")":"");
 }
 function fmtTime(at){
   var d=new Date(at),now=new Date();
@@ -38242,32 +38269,88 @@ function loadMsgs(reset){
     .then(function(d){appendMsgs(d.messages,reset);return refreshState()})
     .catch(function(e){
       if(reset)document.getElementById("uchat-msgs").innerHTML="<div style='text-align:center;color:#c62828;padding:20px'>"+esc(e.message)+"</div>";
+      refreshState();
     });
+}
+function userMeta(u){
+  return u.online?"🟢 在線":(u.lastSeen?"離線":"未開過通訊");
 }
 function renderUsers(){
   var box=document.getElementById("uchat-users");
-  if(!state.users.length){box.innerHTML="<div style='text-align:center;color:#888;padding:20px'>未有其他朋友帳戶</div>";return}
-  box.innerHTML=state.users.map(function(u){
-    var room="dm:"+[state.me.key,u.key].sort().join("|");
-    var n=state.unread[room]||0;
-    return "<button type='button' class='uchat-user' data-key='"+esc(u.key)+"' data-name='"+esc(u.name)+"'>"+
-      "<span class='uchat-dot"+(u.online?" on":"")+"'></span><span>"+esc(u.name)+"</span>"+
-      "<small style='color:#888'>"+(u.online?"在線":(u.app==="magic"?"🏝️魔法島":"🌱小樹苗"))+"</small>"+
-      (n?"<span class='uchat-unread'>"+n+"</span>":"")+"</button>";
-  }).join("");
-  box.querySelectorAll(".uchat-user").forEach(function(b){
+  var html="";
+  if(state.me)html+="<div style='color:#666;font-size:13px;margin:2px 2px 8px'>我係：<b>"+esc(state.me.name)+"</b>（朋友加你嗰陣輸入呢個角色名）</div>";
+  if(state.error)html+="<div class='uchat-empty' style='color:#c62828'>"+esc(state.error)+"<br><button type='button' class='uchat-act' data-action='retry'>再試一次</button></div>";
+  html+="<div class='uchat-sec'>➕ 加好友</div>"+
+    "<form class='uchat-add' id='uchat-add-form'><input id='uchat-add-name' maxlength='12' autocomplete='off' placeholder='輸入朋友角色名，例如：豆豆'>"+
+    "<button type='submit'>送申請</button></form>"+
+    "<div style='color:#888;font-size:13px;margin:6px 2px'>對方接受申請後，先會出現喺朋友列表同可以私訊。</div>";
+  if(state.incoming.length){
+    html+="<div class='uchat-sec'>📩 好友申請（"+state.incoming.length+"）</div>";
+    html+=state.incoming.map(function(u){
+      return "<div class='uchat-row'><span class='uchat-dot"+(u.online?" on":"")+"'></span>"+
+        "<span class='grow'><b>"+esc(u.name)+"</b><br><small style='color:#888'>想加你做朋友 · "+userMeta(u)+"</small></span>"+
+        "<button type='button' class='uchat-act' data-action='accept' data-key='"+esc(u.key)+"'>接受</button>"+
+        "<button type='button' class='uchat-act grey' data-action='reject' data-key='"+esc(u.key)+"'>拒絕</button></div>";
+    }).join("");
+  }
+  html+="<div class='uchat-sec'>👥 我的朋友（"+state.users.length+"）</div>";
+  if(!state.users.length){
+    html+="<div class='uchat-empty'>未有朋友住。<br>喺上面輸入朋友角色名送申請，<br>對方接受咗就會喺度出現。</div>";
+  }else{
+    html+=state.users.map(function(u){
+      var room="dm:"+[state.me.key,u.key].sort().join("|");
+      var n=state.unread[room]||0;
+      return "<div class='uchat-row'><span class='uchat-dot"+(u.online?" on":"")+"'></span>"+
+        "<button type='button' class='grow' data-action='dm' data-key='"+esc(u.key)+"' data-name='"+esc(u.name)+"' style='background:none;border:0;text-align:left;font-size:16px;cursor:pointer;padding:0'>"+
+        "<b>"+esc(u.name)+"</b>"+(n?" <span class='uchat-unread'>"+n+"</span>":"")+
+        "<br><small style='color:#888'>"+userMeta(u)+(u.app==="magic"?" · 🏝️魔法島":u.app==="sapling"?" · 🌱小樹苗":"")+" · 撳入私訊</small></button>"+
+        "<button type='button' class='uchat-act red' data-action='remove' data-key='"+esc(u.key)+"' data-name='"+esc(u.name)+"'>移除</button></div>";
+    }).join("");
+  }
+  if(state.outgoing.length){
+    html+="<div class='uchat-sec'>⏳ 等緊對方接受</div>";
+    html+=state.outgoing.map(function(u){
+      return "<div class='uchat-row'><span class='uchat-dot"+(u.online?" on":"")+"'></span>"+
+        "<span class='grow'><b>"+esc(u.name)+"</b><br><small style='color:#888'>已送申請 · "+userMeta(u)+"</small></span>"+
+        "<button type='button' class='uchat-act grey' data-action='cancel' data-key='"+esc(u.key)+"'>取消</button></div>";
+    }).join("");
+  }
+  box.innerHTML=html;
+  var form=document.getElementById("uchat-add-form");
+  if(form)form.addEventListener("submit",function(e){
+    e.preventDefault();
+    var input=document.getElementById("uchat-add-name"),name=input.value.trim();
+    if(!name){alert("請輸入朋友嘅角色名。");return}
+    api("/api/chat/friend/request",{method:"POST",body:{app:APP,to:name}})
+      .then(function(d){
+        alert(d.status==="accepted"?"🎉 你哋已經係朋友，可以私訊啦！":"📩 已送好友申請俾「"+name+"」，等對方接受。");
+        return refreshState();
+      }).then(renderUsers)
+      .catch(function(err){alert(err.message)});
+  });
+  box.querySelectorAll("[data-action]").forEach(function(b){
     b.addEventListener("click",function(){
-      var key=b.getAttribute("data-key"),name=b.getAttribute("data-name");
-      openRoom("dm:"+[state.me.key,key].sort().join("|"),key,name);
+      var action=b.getAttribute("data-action"),key=b.getAttribute("data-key"),name=b.getAttribute("data-name")||"";
+      if(action==="retry"){refreshState().then(renderUsers);return}
+      if(action==="dm"){openRoom("dm:"+[state.me.key,key].sort().join("|"),key,name);return}
+      if(action==="remove"&&!confirm("移除朋友「"+name+"」？之後唔可以再私訊，要重新加好友。"))return;
+      api("/api/chat/friend/respond",{method:"POST",body:{app:APP,to:key,action:action}})
+        .then(function(){return refreshState()}).then(renderUsers)
+        .catch(function(err){alert(err.message)});
     });
   });
 }
 function refreshState(){
   if(!cred())return Promise.resolve();
   return api("/api/chat/state?app="+APP).then(function(d){
-    state.me=d.me;state.users=d.users;state.unread=d.unread||{};state.total=d.totalUnread||0;
+    state.me=d.me;state.users=d.users||[];state.incoming=d.incoming||[];
+    state.outgoing=d.outgoing||[];state.unread=d.unread||{};state.total=d.totalUnread||0;
+    state.error="";
     badge();if(state.open){renderTabs();if(document.getElementById("uchat-users").style.display==="block")renderUsers()}
-  }).catch(function(){});
+  }).catch(function(e){
+    state.error="朋友列表載入唔到："+(e.message||"請檢查網絡")+"（請確認已登入雲端帳戶）";
+    if(state.open&&document.getElementById("uchat-users").style.display==="block")renderUsers();
+  });
 }
 function openRoom(room,to,toName){
   state.room=room;state.to=to;state.toName=toName||"";state.lastId=0;
@@ -38292,7 +38375,7 @@ document.getElementById("uchat-friends").addEventListener("click",function(){
   var users=document.getElementById("uchat-users"),msgs=document.getElementById("uchat-msgs"),form=document.getElementById("uchat-form");
   var show=users.style.display!=="block";
   users.style.display=show?"block":"none";msgs.style.display=show?"none":"flex";form.style.display=show?"none":"flex";
-  if(show)refreshState().then(renderUsers);
+  if(show){renderUsers();refreshState().then(renderUsers)}
 });
 document.getElementById("uchat-form").addEventListener("submit",function(e){
   e.preventDefault();

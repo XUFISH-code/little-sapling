@@ -204,6 +204,15 @@ async function ensureTables(db) {
     "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, app TEXT NOT NULL, " +
     "last_seen INTEGER NOT NULL)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_friendships (" +
+    "user_a TEXT NOT NULL, user_b TEXT NOT NULL, requester TEXT NOT NULL, " +
+    "status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, " +
+    "updated_at INTEGER NOT NULL, PRIMARY KEY (user_a, user_b))").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_friendships_a ON chat_friendships(user_a, status)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_friendships_b ON chat_friendships(user_b, status)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -1325,25 +1334,64 @@ async function chatAuth(request, env, body, url) {
   await chatTouchPresence(env.DB, account, app);
   return { app, account };
 }
+function chatPair(meKey, otherKey) {
+  return [meKey, otherKey].sort();
+}
+async function chatAccountByKey(db, key) {
+  return db.prepare(
+    "SELECT name_key, name FROM accounts WHERE name_key = ? " +
+    "UNION SELECT name_key, name FROM accounts_magic WHERE name_key = ?")
+    .bind(key, key).first();
+}
+async function chatFriendship(db, meKey, otherKey) {
+  const [a, b] = chatPair(meKey, otherKey);
+  return db.prepare(
+    "SELECT user_a, user_b, requester, status, created_at, updated_at " +
+    "FROM chat_friendships WHERE user_a = ? AND user_b = ?").bind(a, b).first();
+}
+async function chatAreFriends(db, meKey, otherKey) {
+  if (!otherKey || otherKey === meKey) return false;
+  const row = await chatFriendship(db, meKey, otherKey);
+  return !!(row && row.status === "accepted");
+}
 async function handleChatState(request, env, url) {
   const a = await chatAuth(request, env, null, url);
   if (a.error) return a.error;
   const db = env.DB, me = a.account;
   const now = Date.now();
-  const usersRes = await db.prepare(
-    "SELECT name_key, name FROM accounts UNION SELECT name_key, name FROM accounts_magic").all();
+  // 朋友列表只顯示已接受好友；申請分開回 incoming/outgoing，唔會列出所有帳戶。
+  const relRes = await db.prepare(
+    "SELECT user_a, user_b, requester, status, updated_at FROM chat_friendships " +
+    "WHERE user_a = ? OR user_b = ?").bind(me.name_key, me.name_key).all();
+  const rels = relRes.results || [];
+  const otherKeys = [...new Set(rels.map((r) => r.user_a === me.name_key ? r.user_b : r.user_a))];
+  const names = {};
+  if (otherKeys.length) {
+    const marks = otherKeys.map(() => "?").join(",");
+    const usersRes = await db.prepare(
+      "SELECT name_key, name FROM accounts WHERE name_key IN (" + marks + ") " +
+      "UNION SELECT name_key, name FROM accounts_magic WHERE name_key IN (" + marks + ")")
+      .bind(...otherKeys, ...otherKeys).all();
+    for (const u of usersRes.results || []) names[u.name_key] = u.name;
+  }
   const presRes = await db.prepare("SELECT name_key, app, last_seen FROM chat_presence").all();
   const pres = {};
   for (const r of presRes.results || []) pres[r.name_key] = r;
-  const users = (usersRes.results || [])
-    .filter((u) => u.name_key !== me.name_key)
-    .map((u) => {
-      const pr = pres[u.name_key];
-      return { key: u.name_key, name: u.name, app: pr ? pr.app : null,
-               online: !!(pr && now - pr.last_seen < 45000),
-               lastSeen: pr ? pr.last_seen : 0 };
-    })
-    .sort((x, y) => (y.online - x.online) || (y.lastSeen - x.lastSeen) || x.name.localeCompare(y.name));
+  const decorate = (r) => {
+    const key = r.user_a === me.name_key ? r.user_b : r.user_a;
+    const pr = pres[key];
+    return { key, name: names[key] || key, app: pr ? pr.app : null,
+             online: !!(pr && now - pr.last_seen < 45000),
+             lastSeen: pr ? pr.last_seen : 0, updatedAt: r.updated_at };
+  };
+  const byPresence = (x, y) =>
+    (y.online - x.online) || (y.lastSeen - x.lastSeen) || x.name.localeCompare(y.name);
+  const users = rels.filter((r) => r.status === "accepted").map(decorate).sort(byPresence);
+  const incoming = rels.filter((r) => r.status === "pending" && r.requester !== me.name_key)
+    .map(decorate).sort((x, y) => y.updatedAt - x.updatedAt);
+  const outgoing = rels.filter((r) => r.status === "pending" && r.requester === me.name_key)
+    .map(decorate).sort((x, y) => y.updatedAt - x.updatedAt);
+  const friendKeys = new Set(users.map((u) => u.key));
   const unreadRes = await db.prepare(
     "SELECT m.room AS room, COUNT(*) AS n FROM chat_messages m " +
     "LEFT JOIN chat_reads r ON r.name_key = ? AND r.room = m.room " +
@@ -1354,9 +1402,82 @@ async function handleChatState(request, env, url) {
   let total = 0;
   for (const r of unreadRes.results || []) {
     if (!chatRoomAllowed(r.room, me.name_key)) continue;
+    if (r.room.startsWith("dm:")) {
+      const other = r.room.slice(3).split("|").find((k) => k !== me.name_key);
+      if (!friendKeys.has(other)) continue;
+    }
     unread[r.room] = r.n; total += r.n;
   }
-  return json({ ok: true, me: { key: me.name_key, name: me.name }, users, unread, totalUnread: total });
+  return json({ ok: true, me: { key: me.name_key, name: me.name }, users,
+                friends: users, incoming, outgoing,
+                pendingRequests: incoming.length,
+                unread, totalUnread: total });
+}
+async function handleChatFriendRequest(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const db = env.DB, me = a.account;
+  const toKey = nameKey(body.to || body.name || "");
+  if (!toKey) return err("請輸入朋友嘅角色名。", 400);
+  if (toKey === me.name_key) return err("唔可以加自己做朋友。", 400);
+  const target = await chatAccountByKey(db, toKey);
+  if (!target) return err("搵唔到呢位朋友，請核對角色名係咪打啱。", 404);
+  const now = Date.now();
+  const existing = await chatFriendship(db, me.name_key, toKey);
+  if (existing && existing.status === "accepted")
+    return json({ ok: true, status: "accepted", alreadyFriends: true,
+                  friend: { key: target.name_key, name: target.name } });
+  if (existing && existing.status === "pending") {
+    if (existing.requester === me.name_key)
+      return json({ ok: true, status: "pending", alreadyRequested: true,
+                    friend: { key: target.name_key, name: target.name } });
+    // 對方已經申請咗：我再申請即係接受，唔使兩邊重覆等。
+    const [ua, ub] = chatPair(me.name_key, toKey);
+    await db.prepare(
+      "UPDATE chat_friendships SET status = 'accepted', updated_at = ? " +
+      "WHERE user_a = ? AND user_b = ?").bind(now, ua, ub).run();
+    return json({ ok: true, status: "accepted", acceptedIncoming: true,
+                  friend: { key: target.name_key, name: target.name } });
+  }
+  const [ua, ub] = chatPair(me.name_key, toKey);
+  await db.prepare(
+    "INSERT INTO chat_friendships (user_a, user_b, requester, status, created_at, updated_at) " +
+    "VALUES (?, ?, ?, 'pending', ?, ?)").bind(ua, ub, me.name_key, now, now).run();
+  return json({ ok: true, status: "pending",
+                friend: { key: target.name_key, name: target.name } });
+}
+async function handleChatFriendRespond(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const db = env.DB, me = a.account;
+  const toKey = nameKey(body.to || body.name || "");
+  const action = String(body.action || "");
+  if (!toKey || toKey === me.name_key) return err("朋友資料唔正確。", 400);
+  if (!["accept", "reject", "cancel", "remove"].includes(action))
+    return err("操作唔正確。", 400);
+  const existing = await chatFriendship(db, me.name_key, toKey);
+  if (!existing) return err("搵唔到呢段朋友關係。", 404);
+  const [ua, ub] = chatPair(me.name_key, toKey);
+  if (action === "accept") {
+    if (existing.status === "accepted") return json({ ok: true, status: "accepted" });
+    if (existing.requester === me.name_key)
+      return err("要等對方接受你嘅申請，唔可以自己接受自己。", 403);
+    await db.prepare(
+      "UPDATE chat_friendships SET status = 'accepted', updated_at = ? " +
+      "WHERE user_a = ? AND user_b = ?").bind(Date.now(), ua, ub).run();
+    return json({ ok: true, status: "accepted" });
+  }
+  if (action === "reject" && existing.status === "pending" && existing.requester === me.name_key)
+    return err("呢個係你送出嘅申請，請用取消申請。", 403);
+  if (action === "cancel" && !(existing.status === "pending" && existing.requester === me.name_key))
+    return err("只有送出申請嘅人先可以取消申請。", 403);
+  await db.prepare("DELETE FROM chat_friendships WHERE user_a = ? AND user_b = ?")
+    .bind(ua, ub).run();
+  return json({ ok: true, status: action === "remove" ? "removed" : "rejected" });
 }
 async function handleChatMessages(request, env, url) {
   const a = await chatAuth(request, env, null, url);
@@ -1364,6 +1485,11 @@ async function handleChatMessages(request, env, url) {
   const db = env.DB, me = a.account;
   const room = String(url.searchParams.get("room") || "lobby");
   if (!chatRoomAllowed(room, me.name_key)) return err("唔可以睇呢個對話。", 403);
+  if (room.startsWith("dm:")) {
+    const other = room.slice(3).split("|").find((k) => k !== me.name_key);
+    if (!(await chatAreFriends(db, me.name_key, other)))
+      return err("要先加好友、對方接受咗，先可以私訊。", 403);
+  }
   const after = Math.max(0, parseInt(url.searchParams.get("after") || "0", 10) || 0);
   const res = after > 0
     ? await db.prepare(
@@ -1397,10 +1523,10 @@ async function handleChatSend(request, env) {
   const toKey = body.to ? nameKey(body.to) : "lobby";
   if (toKey !== "lobby" && toKey === me.name_key) return err("唔可以傳訊息俾自己。", 400);
   if (toKey !== "lobby") {
-    const target = await db.prepare(
-      "SELECT name_key FROM accounts WHERE name_key = ? UNION SELECT name_key FROM accounts_magic WHERE name_key = ?")
-      .bind(toKey, toKey).first();
+    const target = await chatAccountByKey(db, toKey);
     if (!target) return err("搵唔到呢位朋友。", 404);
+    if (!(await chatAreFriends(db, me.name_key, toKey)))
+      return err("要先加好友、對方接受咗，先可以私訊。", 403);
   }
   const room = chatRoomFor(me.name_key, toKey);
   const now = Date.now();
@@ -1483,6 +1609,8 @@ export async function onRequest(context) {
     if (path === "/api/chat/messages" && request.method === "GET") return handleChatMessages(request, env, url);
     if (path === "/api/chat/send" && request.method === "POST") return handleChatSend(request, env);
     if (path === "/api/chat/delete" && request.method === "POST") return handleChatDelete(request, env);
+    if (path === "/api/chat/friend/request" && request.method === "POST") return handleChatFriendRequest(request, env);
+    if (path === "/api/chat/friend/respond" && request.method === "POST") return handleChatFriendRespond(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
