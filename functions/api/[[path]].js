@@ -264,46 +264,6 @@ async function ensureTablesOnce(db) {
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
-  // 一次性管理員協助重置忘記密碼（2026-12-19，用戶經管理員要求）：
-  // 只存新密碼嘅 PBKDF2 salt/hash，明文唔入 code；marker 表保證只執行一次，
-  // 執行後呢段 code 會即刻移除。兩邊帳戶表一齊改，舊 session 全部失效。
-  await db.prepare(
-    "CREATE TABLE IF NOT EXISTS password_reset_once (" +
-    "id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)").run();
-  const resetMark = await db.prepare(
-    "INSERT OR IGNORE INTO password_reset_once (id, applied_at) VALUES (?, ?)")
-    .bind("2026-12-19-ye-lan-v3", Date.now()).run();
-  if (resetMark && resetMark.meta && resetMark.meta.changes === 1) {
-    // 截圖名【夜*闌】精確 key 未必對得上（括號／星號寫法可能唔同），
-    // 用「夜…闌」搵候選；只有唯一一個帳戶先重置，唔會誤改其他人。
-    const candidates = new Map();
-    for (const table of Object.values(APP_TABLES)) {
-      const found = await db.prepare(
-        "SELECT name_key, name FROM " + table + " WHERE name LIKE ?")
-        .bind("%夜%阑%").all();
-      for (const r of (found && found.results ? found.results : [])) {
-        if (!candidates.has(r.name_key)) candidates.set(r.name_key, r.name);
-      }
-    }
-    await db.prepare(
-      "CREATE TABLE IF NOT EXISTS password_reset_diag (" +
-      "id TEXT PRIMARY KEY, info TEXT NOT NULL, applied_at INTEGER NOT NULL)").run();
-    await db.prepare(
-      "INSERT OR REPLACE INTO password_reset_diag (id, info, applied_at) VALUES (?, ?, ?)")
-      .bind("2026-12-19-ye-lan-v3",
-            JSON.stringify([...candidates].map(([k, n]) => ({ key: k, name: n }))),
-            Date.now()).run();
-    if (candidates.size === 1) {
-      const resetKey = [...candidates.keys()][0];
-      for (const table of Object.values(APP_TABLES)) {
-        await db.prepare(
-          "UPDATE " + table + " SET pass_salt = ?, pass_hash = ? WHERE name_key = ?")
-          .bind("BlnqQq9M6M2PK2kyJCU5TA==",
-                "K7gT9tRyqqUW8MPtSajd2nIYvE6i/oQG5RH9PSGvJm4=", resetKey).run();
-      }
-      await db.prepare("DELETE FROM sessions WHERE name_key = ?").bind(resetKey).run();
-    }
-  }
 }
 let ensureTablesPromise = null;
 async function ensureTables(db) {
@@ -2623,35 +2583,6 @@ async function handleAdminPlayerProgress(request, env, url) {
   return json({ ok: true, players: list, total: list.length, now });
 }
 
-// 臨時診斷（2026-12-19 重置忘記密碼）：token hash 保護，只回候選帳戶名/key，
-// 唔回密碼、hash 或 snapshot；重置完成後連同一次性重置 code 一齊移除。
-async function handleResetDiag(request, env) {
-  const token = request.headers.get("x-diag-token") || "";
-  const digest = await sha256Hex(token);
-  if (!timingSafeEqualText(digest,
-      "cfe2c208bd00d27a0cfff60ed705d187771795d8fd5c6272825ecd9cf87c22be")) {
-    return err("唔正確。", 403);
-  }
-  const out = { ok: true, tables: {}, diag: null, markers: [] };
-  for (const [app, table] of Object.entries(APP_TABLES)) {
-    const found = await env.DB.prepare(
-      "SELECT name_key, name, version, updated_at FROM " + table +
-      " WHERE name LIKE ? OR name LIKE ? OR name LIKE ?")
-      .bind("%夜%", "%闌%", "%蘭%").all();
-    out.tables[app] = (found && found.results ? found.results : []);
-  }
-  try {
-    const d = await env.DB.prepare(
-      "SELECT info, applied_at FROM password_reset_diag WHERE id = ?")
-      .bind("2026-12-19-ye-lan-v3").first();
-    out.diag = d || null;
-    const m = await env.DB.prepare(
-      "SELECT id, applied_at FROM password_reset_once ORDER BY applied_at").all();
-    out.markers = (m && m.results ? m.results : []);
-  } catch (e) { /* 表未建立 */ }
-  return json(out);
-}
-
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -2710,7 +2641,6 @@ export async function onRequest(context) {
     if (path === "/api/admin/reports" && request.method === "GET") return handleAdminReports(request, env, url);
     if (path === "/api/admin/reports/review" && request.method === "POST") return handleAdminReportReview(request, env);
     if (path === "/api/admin/player-progress" && request.method === "GET") return handleAdminPlayerProgress(request, env, url);
-    if (path === "/api/reset-diag" && request.method === "GET") return handleResetDiag(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
