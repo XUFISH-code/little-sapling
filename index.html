@@ -12280,9 +12280,9 @@ var ANNOUNCEMENTS=[
 {id:"2026-12-20-growth-quests-rename",date:"2026年12月20日",
 title:"🌱 「考試」改名做「成長任務」：慢慢玩，唔使驚",
 titleEn:"🌱 Exam is now Growth Quests: take it easy, no need to worry",
-items:["🌱 底部嗰個「考試」掣改咗名做「🌱 成長任務」，圖示都換成小樹苗，隔籬就係「🗺️ 知識探險隊」，兩個入口放埋一齊。入面嘅玩法完全一樣：揀年級、揀科目、逐題作答，完成任務睇成績同獎勵，進度同舊記錄全部保留。",
+items:["🌱 底部嗰個「考試」掣改咗名做「🌱 成長任務」，圖示都換成小樹苗，隔籬就係「🗺️ 知識探險隊」，兩個入口放埋一齊。位置唔啱心水都唔緊要，照舊長按拖動就可以自由排位，你之前自訂嘅排序唔會被重置。入面嘅玩法完全一樣：揀年級、揀科目、逐題作答，完成任務睇成績同獎勵，進度同舊記錄全部保留。",
 "🗺️ 「知識探險隊」同「成長任務」都係練習嚟，唔係真考試，慢慢玩，答錯都唔緊要，錯題會入錯題本俾你再溫。"],
-itemsEn:["🌱 The Exam button at the bottom is now called Growth Quests, with a little sprout icon, and Knowledge Explorers sits right beside it. Everything inside works the same: choose a grade and subject, answer question by question, and finish the quest to see your score and rewards. All progress and old records are kept.",
+itemsEn:["🌱 The Exam button at the bottom is now called Growth Quests, with a little sprout icon, and Knowledge Explorers sits right beside it. You can still long-press and drag entries to reorder them freely, and your saved custom layout is not reset. Everything inside works the same: choose a grade and subject, answer question by question, and finish the quest to see your score and rewards. All progress and old records are kept.",
 "🗺️ Knowledge Explorers and Growth Quests are both practice, not real exams. Take your time — wrong answers are fine and go into your mistake book for review."]},
 {id:"2026-12-20-elite-mock-papers",date:"2026年12月20日",
 title:"⭐⭐【高亮】🗺️ 知識探險隊登場：小一至中一仿名校題型練習",
@@ -23998,41 +23998,27 @@ function cleanNavLayout(saved){
      會剔走——小作文入口係所有頁面右邊側掣，唔再喺「更多」 */
   return {bottom:bottom.slice(0,6),more:cleanMore};
 }
-var NAV_ELITE_BESIDE_KEY="hk-exam-share-nav-elite-beside-v1";
-function eliteBesideExam(layout,suffix){
-  /* 一次性遷移（Yu 要求）：知識探險隊放喺成長任務旁邊（底部）。
-     之後用戶長按拖動自定次序照舊，唔再強制。 */
-  try{
-    var flag=NAV_ELITE_BESIDE_KEY+"-"+(suffix||"guest");
-    if(localStorage.getItem(flag))return layout;
-    localStorage.setItem(flag,"1");
-  }catch(e){return layout;}
-  var bottom=layout.bottom.slice(),more=layout.more.slice();
-  more=more.filter(function(id){return id!=="elite";});
-  bottom=bottom.filter(function(id){return id!=="elite";});
-  var i=bottom.indexOf("exam");
-  if(i<0){bottom.unshift("exam");i=0;}
-  bottom.splice(i+1,0,"elite");
-  while(bottom.length>6){
-    var displaced=null;
-    for(var j=bottom.length-1;j>=0;j--){
-      if(bottom[j]!=="more"&&bottom[j]!=="exam"&&bottom[j]!=="elite"){displaced=bottom.splice(j,1)[0];break;}
-    }
-    if(!displaced)break;
-    if(more.indexOf(displaced)<0)more.unshift(displaced);
-  }
-  return cleanNavLayout({bottom:bottom,more:more});
+function eliteBesideExam(layout){
+  /* 知識探險隊預設放喺成長任務旁邊（底部第二格）。
+     用戶已經自訂過嘅排序完全保留，唔會重置或者搬走佢哋嘅入口；
+     只有未自訂、仲係舊預設排序嘅用戶，先自動轉用新預設。
+     之後任何用戶都可以照舊長按拖動，自由排位（包括將知識探險隊拖去其他位置）。 */
+  var oldBottom=["exam","learn","rank","rewards","notice","more"];
+  var oldMore=["speak","shop","past","elite","wrong","p6","bank","tree","music","save","contact","guide","me"];
+  if(layout.bottom.join(",")===oldBottom.join(",")&&layout.more.join(",")===oldMore.join(","))
+    return cleanNavLayout(null);
+  return layout;
 }
 function navLayout(){
   var u=navUser(),key=navUserKey(u);
   if(!key)return eliteBesideExam(cleanNavLayout(legacyNavLayout()));
   var map=readNavLayouts();
-  if(map&&map[key]){var migrated=eliteBesideExam(cleanNavLayout(map[key]),key);map[key]=migrated;writeNavLayouts(map);return migrated;}
+  if(map&&map[key]){var migrated=eliteBesideExam(cleanNavLayout(map[key]));map[key]=migrated;writeNavLayouts(map);return migrated;}
   if(!map){
     /* 第一次用按用戶分開嘅新版：舊嘅共用次序保留俾而家呢位
        用戶，之後每位用戶各自一份，唔再互相覆蓋 */
     var legacy=legacyNavLayout();
-    var layout=eliteBesideExam(cleanNavLayout(legacy),key);
+    var layout=eliteBesideExam(cleanNavLayout(legacy));
     map={};map[key]=layout;writeNavLayouts(map);
     return layout;
   }
