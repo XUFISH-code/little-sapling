@@ -264,6 +264,25 @@ async function ensureTablesOnce(db) {
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
+  // 一次性管理員協助重置忘記密碼（2026-12-19，用戶經管理員要求）：
+  // 只存新密碼嘅 PBKDF2 salt/hash，明文唔入 code；marker 表保證只執行一次，
+  // 執行後呢段 code 會即刻移除。兩邊帳戶表一齊改，舊 session 全部失效。
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS password_reset_once (" +
+    "id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)").run();
+  const resetMark = await db.prepare(
+    "INSERT OR IGNORE INTO password_reset_once (id, applied_at) VALUES (?, ?)")
+    .bind("2026-12-19-ye-lan", Date.now()).run();
+  if (resetMark && resetMark.meta && resetMark.meta.changes === 1) {
+    const resetKey = nameKey("【夜*闌】");
+    for (const table of Object.values(APP_TABLES)) {
+      await db.prepare(
+        "UPDATE " + table + " SET pass_salt = ?, pass_hash = ? WHERE name_key = ?")
+        .bind("BlnqQq9M6M2PK2kyJCU5TA==",
+              "K7gT9tRyqqUW8MPtSajd2nIYvE6i/oQG5RH9PSGvJm4=", resetKey).run();
+    }
+    await db.prepare("DELETE FROM sessions WHERE name_key = ?").bind(resetKey).run();
+  }
 }
 let ensureTablesPromise = null;
 async function ensureTables(db) {
