@@ -818,6 +818,76 @@ async function handleExchangeStardust(request, env) {
     price: STARDUST_COIN_PRICE });
 }
 
+
+async function handleSpendStardust(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const account = await authenticate(request, env.DB, "sapling");
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const qty = Math.floor(Number(body.qty));
+  const itemId = String(body.itemId || "").trim().slice(0, 80);
+  const requestId = String(body.requestId || "").trim().slice(0, 80);
+  if (!requestId || !itemId || !Number.isFinite(qty) || qty < 1 || qty > 50) {
+    return err("星塵兌換資料唔正確。", 400);
+  }
+  const key = account.name_key;
+  const prior = await env.DB.prepare(
+    "SELECT id, name_key, kind, qty, result_coins, result_stardust " +
+    "FROM wallet_tx WHERE id = ?").bind(requestId).first();
+  if (prior) {
+    if (prior.name_key !== key || prior.kind !== "spend-stardust" ||
+        prior.qty !== qty) {
+      return err("星塵兌換編號唔正確。", 409);
+    }
+    return json({ ok: true, duplicate: true, itemId, qty: prior.qty,
+      coins: prior.result_coins, stardust: prior.result_stardust });
+  }
+  await flushPendingRewards(env.DB, key);
+  const magicRow = await getAccountRow(env.DB, "magic", key);
+  if (!magicRow) {
+    return err("魔法島嗰邊未有進度，星塵未有記錄，請先去魔法島用同一帳戶玩一次再兌換，未扣星塵。", 409,
+      { needsMagic: true });
+  }
+  let magicData;
+  try { magicData = JSON.parse(magicRow.snapshot); } catch (e) { magicData = null; }
+  if (!magicData || !magicData.account) return err("讀唔到魔法島進度，未扣星塵。", 500);
+  const stardustBefore = Math.max(0,
+    Math.floor(Number(magicData.account.nut) || 0));
+  if (stardustBefore < qty) {
+    return err("星塵不足：兌換要 ✨ " + qty + " 粒，而家有 ✨ " +
+      stardustBefore + " 粒，未扣星塵。", 409,
+      { stardust: stardustBefore, qty });
+  }
+  const now = Date.now();
+  const stardustAfter = stardustBefore - qty;
+  magicData.account.nut = stardustAfter;
+  magicData.account.savedAt = now;
+  magicData.at = now;
+  const magicSnapshot = cleanSnapshot(JSON.stringify(magicData), "magic");
+  if (!magicSnapshot) return err("魔法島進度唔正確，未扣星塵。", 500);
+  const debit = await env.DB.prepare(
+    "UPDATE accounts_magic SET snapshot = ?, version = version + 1, updated_at = ? " +
+    "WHERE name_key = ? AND version = ?")
+    .bind(magicSnapshot, now, key, magicRow.version).run();
+  if (!(debit && debit.meta && Number(debit.meta.changes || 0))) {
+    return err("魔法島進度啱啱俾另一部裝置更新咗，未扣星塵，請再試一次。", 409,
+      { conflict: true });
+  }
+  const wallet = await getWallet(env.DB, key);
+  await env.DB.prepare(
+    "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+    "result_stardust, created_at) VALUES (?, ?, 'spend-stardust', 0, ?, ?, ?, ?)")
+    .bind(requestId, key, qty, wallet ? wallet.coins : 0, stardustAfter, now).run();
+  if (wallet) {
+    await env.DB.prepare(
+      "UPDATE wallets SET magic_coins = ?, magic_version = ? WHERE name_key = ?")
+      .bind(wallet.coins, magicRow.version + 1, key).run();
+  }
+  return json({ ok: true, itemId, qty, stardust: stardustAfter,
+    coins: wallet ? wallet.coins : null,
+    magicVersion: magicRow.version + 1 });
+}
+
 async function handleWalletAdminSet(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
@@ -2706,6 +2776,7 @@ export async function onRequest(context) {
     if (path === "/api/wallet" && request.method === "GET") return handleWalletGet(request, env);
     if (path === "/api/wallet/sync" && request.method === "POST") return handleWalletSync(request, env);
     if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
+    if (path === "/api/wallet/spend-stardust" && request.method === "POST") return handleSpendStardust(request, env);
     if (path === "/api/wallet/admin-set" && request.method === "POST") return handleWalletAdminSet(request, env);
     if (path === "/api/invite/me" && request.method === "GET") return handleInviteMe(request, env, url);
     if (path === "/api/invite/claim" && request.method === "POST") return handleInviteMe(request, env, url);
