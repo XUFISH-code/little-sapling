@@ -418,7 +418,12 @@ async function handleRegister(request, env) {
     try {
       invite = await redeemInvite(env.DB, body.inviteCode, key, name, app, now);
     } catch (e) {
-      invite = { status: "error" };
+      // 一時性資料庫錯誤自動再試一次，唔好令朋友白白冇咗邀請獎勵
+      try {
+        invite = await redeemInvite(env.DB, body.inviteCode, key, name, app, now);
+      } catch (e2) {
+        invite = { status: "error" };
+      }
     }
   }
   const token = await createSession(env.DB, key, app);
@@ -1078,7 +1083,10 @@ async function handleInviteMe(request, env, url) {
   const account = await authenticate(request, env.DB, app);
   if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
   const now = Date.now();
-  const applied = await flushPendingRewards(env.DB, account.name_key, now);
+  // 獎勵入帳一時失敗唔可以令成個邀請 QR 出錯：照回邀請碼，獎勵留返 pending 下次再入
+  let applied = { coinsApplied: 0, stardustApplied: 0, magicVersion: null, stardust: null };
+  try { applied = await flushPendingRewards(env.DB, account.name_key, now); }
+  catch (e) { /* 下次開邀請區會再試 */ }
   const code = await getOrCreateInviteCode(env.DB, account.name_key, now);
   const stats = await env.DB.prepare(
     "SELECT COUNT(*) AS n, COALESCE(SUM(inviter_coins), 0) AS coins, " +
