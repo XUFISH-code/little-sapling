@@ -882,6 +882,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a56-chat-auto-report-appeal", "date": "2026-12-19", "title": "🚨【即時更新】舉報自動處理＋可反駁俾衰魚", "body": "所有即時通訊舉報改由 App 即刻自動處理，唔使等管理員確認：被舉報訊息即刻刪除，發送者即刻禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。\n防刷舉報：同一句訊息只處理一次；同一人 7 日內重複舉報同一玩家只刪訊息、唔再加禁言；管理員衰魚唔會被自動禁言。\n被罰玩家可以撳 💬 即時通訊入面「🙋 反駁」，寫理由俾衰魚。等衰魚處理期間禁言暫時維持；衰魚接受反駁就會解除禁言，駁回就維持懲罰。", "bodyEn": "All instant-chat reports are now handled automatically at once, without waiting for admin confirmation: the reported message is deleted and the sender is muted (24 hours the first time, 3 days the second, and 7 days from the third time).\nAnti-spam safeguards: each message is handled only once; repeat reports by the same person against the same player within 7 days only delete the message without adding another mute; the admin cannot be auto-muted.\nA muted player can tap Appeals in instant chat and send their reasons to the admin. The mute stays while the admin reviews it; if the appeal is accepted the mute is lifted, and if it is rejected the mute stays.", "titleEn": "🚨 Reports are now handled automatically, with appeals to the admin"},
 {"id":"a55-chat-fast-clean-mute","date":"2026-12-19","title":"💬【即時更新】即時通訊更快＋禁粗口／色情＋舉報成立禁言","body":"即時通訊反應加快：撳 💬 即刻彈出同顯示已載入訊息，傳送即刻見到，唔使等伺服器逐樣載入；新訊息更新亦更快。\n大堂同私訊都禁止粗口同色情內容，包含拆字同符號變體；唔合規訊息唔會傳送，舊嘅不適當訊息亦會被過濾遮住。\n舉報經管理員衰魚確認成立後，會刪除訊息並禁言懲罰：第一次 24 小時、第二次 3 日、第三次或以後 7 日。亂舉報唔會即刻封到人。","bodyEn":"Instant chat is faster: tap 💬 to open immediately with cached messages, sent messages appear at once, and new messages refresh more quickly.\nProfanity and sexual content are banned in both the lobby and private messages, including spaced-out and symbol variants. Blocked messages are not sent, and old inappropriate messages are masked.\nWhen the admin upholds a report, the message is deleted and the sender is muted: 24 hours the first time, 3 days the second, and 7 days from the third time. A report alone does not instantly mute anyone.","titleEn":"💬 Faster chat, no profanity or sexual content, upheld reports mute"},
 {"id":"a54-chat-lobby-two-days","date":"2026-12-19","title":"💬【即時更新】即時通訊大堂內容只保留兩天","body":"即時通訊「🏠 大堂」嘅訊息只保留兩天（48 小時），到期會自動刪除，唔會再顯示，亦唔會計入未睇紅點。朋友私訊不受影響，照舊保留。魔法島同小樹苗大堂共通，規則一樣。","bodyEn":"Messages in the instant-chat lobby are now kept for two days (48 hours) only, then automatically deleted. They will no longer appear or count as unread. Private messages are unaffected. The same shared lobby rule applies in Magic Island and Sapling.","titleEn":"💬 Lobby chat now keeps messages for two days only"},
 {"id": "a53-xmas-outfit-kept", "date": "2026-12-19", "title": "🎄【即時更新】名片聖誕毛衣／聖誕帽收藏保留：元旦版都揀得返", "body": "之前切換元旦版嗰陣，修改名片嘅衫款清單會收起「🎄 聖誕毛衣」、配件收起「🎅 聖誕帽」，著緊都會自動換走。而家修復：舊活動限定收藏唔會消失，元旦版、聖誕版、正常版都揀得返聖誕毛衣同聖誕帽，揀咗即時預覽同名片都會照顯示，唔再自動換走。元旦版頁面氛圍照舊係新年煙花，唔影響你自己名片嘅收藏造型。", "bodyEn": "Fixed: the Christmas sweater and Santa hat are kept as collection items. They are selectable again in the card editor in New Year, Christmas and normal looks, and the live preview and your card show them as chosen instead of swapping them away. The New Year page atmosphere stays festive fireworks; your own card outfit is your collection choice.", "titleEn": "🎄 Christmas sweater / Santa hat kept in card editor"},
@@ -9873,7 +9874,7 @@ else init();
 if(window.__unifiedChatOverlay)return;window.__unifiedChatOverlay=true;
 var APP=location.pathname.indexOf("/magic")===0?"magic":"sapling";
 var POS_KEY="unified-chat-pos-v1";
-var state={open:false,room:"lobby",to:null,toName:"",users:[],online:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:0,error:"",credKey:"",cache:{},seen:{},msgLoading:{},stateLoading:null,lastStateAt:0,tempSeq:0,mutedUntil:0,muteLevel:0};
+var state={open:false,room:"lobby",to:null,toName:"",users:[],online:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,myReports:[],appealable:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:0,error:"",credKey:"",cache:{},seen:{},msgLoading:{},stateLoading:null,lastStateAt:0,tempSeq:0,mutedUntil:0,muteLevel:0};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function creds(){
   var keys=[APP==="magic"?"magic-cloud-v1":"sapling-cloud-v1","unified-cloud-v1",
@@ -9967,7 +9968,7 @@ panel.id="uchat-panel";
 panel.innerHTML="<div id='uchat-head'><b id='uchat-title'>💬 即時通訊</b><button id='uchat-friends' type='button'>👥 朋友</button><button id='uchat-close' type='button'>✕</button></div>"+
 "<div id='uchat-tabs'><button type='button' data-room='lobby' class='on'>🏠 大堂</button></div>"+
 "<div id='uchat-users'></div><div id='uchat-msgs'></div>"+
-"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。禁粗口同色情內容；舉報經管理員確認成立會禁言懲罰。</div>"+
+"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。禁粗口同色情內容；舉報會由 App 即刻自動處理（刪訊息＋禁言），被罰玩家可以撳「🙋 反駁」向衰魚提出理由。</div>"+
 "<form id='uchat-form'><input id='uchat-input' maxlength='500' autocomplete='off' placeholder='打訊息…'><button id='uchat-send' type='submit'>傳送</button></form>";
 document.body.appendChild(btn);document.body.appendChild(panel);
 
@@ -10020,7 +10021,7 @@ function dmUnreadTotal(){
 }
 function badge(){
   var b=document.getElementById("uchat-badge");
-  var n=state.total+state.incoming.length+state.pendingReports;
+  var n=state.total+state.incoming.length+state.pendingReports+(state.appealable||0);
   /* 面板開住但未睇緊嗰個對話，一樣要有紅點；睇完歸零先消失 */
   b.textContent=n>99?"99+":String(n);b.style.display=n>0?"inline-flex":"none";
   btn.title=n>0?"即時通訊：有 "+n+" 項未睇（可拖動）":"即時通訊（可拖動）";
@@ -10033,6 +10034,9 @@ function renderTabs(){
   var tabs=document.getElementById("uchat-tabs");
   var html="<button type='button' data-room='lobby' class='"+(state.room==="lobby"&&state.view==="chat"?"on":"")+"'>🏠 大堂"+(state.unread.lobby?" ("+state.unread.lobby+")":"")+redDot(state.unread.lobby||0)+"</button>";
   if(state.room!=="lobby"&&state.view==="chat")html+="<button type='button' class='on'>💬 "+esc(state.toName)+"</button>";
+  if(state.myReports&&state.myReports.length){
+    html+="<button type='button' data-admin='appeals' class='"+(state.view==="appeals"?"on":"")+"'>🙋 反駁"+(state.appealable?" ("+state.appealable+")":"")+redDot(state.appealable||0)+"</button>";
+  }
   if(state.me&&state.me.isAdmin){
     html+="<button type='button' data-admin='reports' class='"+(state.view==="reports"?"on":"")+"'>🚨 舉報"+(state.pendingReports?" ("+state.pendingReports+")":"")+redDot(state.pendingReports)+"</button>";
     html+="<button type='button' data-admin='progress' class='"+(state.view==="progress"?"on":"")+"'>👑 玩家進度</button>";
@@ -10077,11 +10081,11 @@ panel.addEventListener("click",function(e){
     return;
   }
   if(repBtn){
-    var reason=prompt("🚨 舉報呢句訊息俾管理員衰魚？\n可以寫原因（唔寫都得），只有被舉報嗰句會俾管理員睇。管理員確認成立會刪除訊息並禁言懲罰。","");
+    var reason=prompt("🚨 舉報呢句訊息？\nApp 會即刻自動處理：刪除訊息並禁言發送者（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。對方可以反駁向衰魚提出理由。\n可以寫原因（唔寫都得），只有被舉報嗰句會俾衰魚睇。","");
     if(reason===null)return;
     if(contentViolation(reason)){alert("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。");return}
     api("/api/chat/report",{method:"POST",body:{app:APP,id:Number(repBtn.getAttribute("data-report")),reason:reason}})
-      .then(function(d){alert(d.message||"已舉報，管理員確認成立後會禁言懲罰。");refreshState(true)})
+      .then(function(d){alert(d.message||"🤖 已自動處理舉報。");refreshState(true)})
       .catch(function(err){alert(err.message)});
   }
 });
@@ -10244,11 +10248,11 @@ function refreshState(force){
   state.lastStateAt=now;
   var p=api("/api/chat/state?app="+APP).then(function(d){
     state.me=d.me;state.users=d.users||[];state.online=d.online||[];state.incoming=d.incoming||[];
-    state.outgoing=d.outgoing||[];state.unread=d.unread||{};state.total=d.totalUnread||0;state.pendingReports=d.pendingReports||0;
+    state.outgoing=d.outgoing||[];state.unread=d.unread||{};state.total=d.totalUnread||0;state.pendingReports=d.pendingReports||0;state.myReports=d.myReports||[];state.appealable=d.appealable||0;
     state.mutedUntil=d.mutedUntil||0;state.muteLevel=d.muteLevel||0;
     state.error="";
     badge();updateMuteUI();
-    if(state.open){renderTabs();if(state.view==="friends")renderUsers()}
+    if(state.open){renderTabs();if(state.view==="friends")renderUsers();else if(state.view==="appeals")renderAppeals()}
     else if((state.unread.lobby||0)>0)prefetchLobby();
   }).catch(function(e){
     state.error="朋友列表載入唔到："+(e.message||"請檢查網絡")+"（請確認已登入雲端帳戶）";
@@ -10277,7 +10281,10 @@ function showAdminView(kind){
   users.style.display="block";msgs.style.display="none";form.style.display="none";
   renderTabs();
   users.innerHTML="<div class='uchat-empty'>載入緊…</div>";
-  if(kind==="reports"){
+  if(kind==="appeals"){
+    refreshState(true).then(function(){if(state.view==="appeals")renderAppeals()});
+    renderAppeals();
+  }else if(kind==="reports"){
     api("/api/admin/reports?app="+APP).then(function(d){
       state.reports=d.reports||[];state.pendingReports=d.pending||0;badge();renderTabs();renderReports();
     }).catch(function(e){users.innerHTML="<div class='uchat-empty' style='color:#c62828'>"+esc(e.message)+"</div>"});
@@ -10287,19 +10294,59 @@ function showAdminView(kind){
     }).catch(function(e){users.innerHTML="<div class='uchat-empty' style='color:#c62828'>"+esc(e.message)+"</div>"});
   }
 }
+
+function renderAppeals(){
+  var box=document.getElementById("uchat-users");
+  var html="<div class='uchat-sec'>🙋 反駁（向衰魚提出理由）</div>"+
+    "<div style='color:#888;font-size:13px;margin:0 2px 10px'>舉報由 App 自動處理。如果你覺得唔公平，撳「🙋 反駁」寫理由俾衰魚；等衰魚處理期間禁言暫時維持，衰魚接受反駁就會解除禁言。呢度唔會顯示舉報者係邊個。</div>";
+  if(!state.myReports.length)html+="<div class='uchat-empty'>未有被舉報記錄 🎉</div>";
+  html+=state.myReports.map(function(r){
+    var st=r.status==="overturned"?"✅ 反駁成功，懲罰已取消":
+      r.appealStatus==="pending"?"⏳ 已反駁，等衰魚處理":
+      r.appealStatus==="rejected"?"❌ 衰魚駁回反駁，維持懲罰":
+      r.appealStatus==="accepted"?"✅ 反駁成功":
+      (r.muteLevel?"🔇 已自動禁言懲罰":"🤖 已自動處理（冇加禁言）");
+    return "<div class='uchat-card'><b>"+st+"</b> · "+(r.roomType==="lobby"?"🏠大堂":"💬私訊")+"<br>"+
+      "<small style='color:#888'>"+fmtDate(r.createdAt)+"</small>"+
+      "<div style='background:#fff8e1;border-radius:10px;padding:8px;margin-top:6px'>"+esc(r.body)+"</div>"+
+      (r.muteLevel?"<div style='color:#c62828;font-weight:800'>🔇 禁言（第 "+r.muteLevel+" 次）至 "+fmtDate(r.mutedUntil)+"</div>":"")+
+      (r.appealText?"<div>🙋 你嘅反駁理由："+esc(r.appealText)+"</div>":"")+
+      (r.canAppeal?"<div class='acts'><button type='button' class='uchat-act' data-appeal='"+r.id+"'>🙋 反駁（向衰魚提出理由）</button></div>":"")+
+      "</div>";
+  }).join("");
+  box.innerHTML=html;
+  box.querySelectorAll("[data-appeal]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var reason=prompt("🙋 反駁理由（會俾衰魚睇）\n請寫點解你覺得呢次禁言唔公平，或者當時發生咩事。等衰魚處理期間，禁言會暫時維持。","");
+      if(reason===null)return;
+      reason=String(reason||"").trim();
+      if(reason.length<2){alert("請寫低反駁理由，俾衰魚睇。");return}
+      if(contentViolation(reason)){alert("🚫 反駁理由唔可以包含粗口或色情內容，請禮貌咁寫。");return}
+      api("/api/chat/appeal",{method:"POST",body:{app:APP,id:Number(b.getAttribute("data-appeal")),reason:reason}})
+        .then(function(d){alert(d.message||"🙋 已提出反駁，等衰魚處理。");return refreshState(true)})
+        .then(function(){renderTabs();renderAppeals()})
+        .catch(function(e){alert(e.message)});
+    });
+  });
+}
 function renderReports(){
   var box=document.getElementById("uchat-users");
-  var html="<div class='uchat-sec'>🚨 舉報處理（待處理 "+state.pendingReports+"）</div>"+
-    "<div style='color:#888;font-size:13px;margin:0 2px 10px'>只顯示被舉報嗰句，唔會公開其他私訊。</div>";
+  var html="<div class='uchat-sec'>🚨 舉報自動處理記錄（待處理反駁 "+state.pendingReports+"）</div>"+
+    "<div style='color:#888;font-size:13px;margin:0 2px 10px'>所有舉報已由 App 自動刪訊息＋禁言，你只需要處理玩家反駁。只顯示被舉報嗰句，唔會公開其他私訊。</div>";
   if(!state.reports.length)html+="<div class='uchat-empty'>未有舉報 🎉</div>";
   html+=state.reports.map(function(r){
-    var status=r.status==="pending"?"⏳ 待處理":r.status==="resolved"?"✅ 已處理":"🙈 已略過";
+    var status=r.appealStatus==="pending"?"🙋 待處理反駁":r.status==="overturned"?"✅ 反駁成功，懲罰取消":r.status==="pending"?"⏳ 待自動處理":r.status==="resolved"?"🤖 已自動處理":"🙈 已略過";
     return "<div class='uchat-card'><b>"+esc(r.reportedName)+"</b> 俾 <b>"+esc(r.reporterName)+"</b> 舉報 · "+
       (r.roomType==="lobby"?"🏠大堂":"💬私訊")+" · "+status+"<br>"+
       "<small style='color:#888'>"+fmtDate(r.createdAt)+"</small>"+
       "<div style='background:#fff8e1;border-radius:10px;padding:8px;margin-top:6px'>"+esc(r.body)+"</div>"+
       (r.reason?"<div>原因："+esc(r.reason)+"</div>":"")+
       (r.muteLevel?"<div style='color:#c62828;font-weight:800'>🔇 已禁言懲罰（第 "+r.muteLevel+" 次）至 "+fmtDate(r.mutedUntil)+"</div>":"")+
+      (r.appealText?"<div style='background:#e8f5e9;border-radius:10px;padding:8px;margin-top:6px'>🙋 反駁理由："+esc(r.appealText)+"<br><small style='color:#666'>"+fmtDate(r.appealAt)+"</small></div>":"")+
+      (r.appealStatus==="accepted"?"<div style='color:#2e7d32;font-weight:800'>✅ 已接受反駁，解除禁言</div>":r.appealStatus==="rejected"?"<div style='color:#888;font-weight:800'>❌ 已駁回反駁，維持懲罰</div>":"")+
+      (r.appealStatus==="pending"?"<div class='acts'>"+
+        "<button type='button' class='uchat-act' data-review='appeal-accept' data-id='"+r.id+"'>✅ 接受反駁＋解除禁言</button>"+
+        "<button type='button' class='uchat-act red' data-review='appeal-reject' data-id='"+r.id+"'>❌ 駁回反駁（維持禁言）</button></div>":"")+
       (r.status==="pending"?"<div class='acts'>"+
         "<button type='button' class='uchat-act red' data-review='uphold' data-id='"+r.id+"'>✅ 確認成立＋禁言＋刪訊息</button>"+
         "<button type='button' class='uchat-act grey' data-review='delete-message' data-id='"+r.id+"'>只刪訊息</button>"+
@@ -10311,11 +10358,15 @@ function renderReports(){
   box.querySelectorAll("[data-review]").forEach(function(b){
     b.addEventListener("click",function(){
       var action=b.getAttribute("data-review");
+      if(action==="appeal-accept"&&!confirm("接受反駁？會取消呢次懲罰同解除禁言（其他未到期禁言除外），亦唔計入累犯次數。"))return;
+      if(action==="appeal-reject"&&!confirm("駁回反駁？禁言懲罰會維持。"))return;
       if(action==="uphold"&&!confirm("確認舉報成立？會刪除訊息並禁言懲罰：第一次 24 小時、第二次 3 日、第三次或以後 7 日。"))return;
       if(action==="delete-message"&&!confirm("只刪除被舉報嗰句訊息，唔禁言？"))return;
       api("/api/admin/reports/review",{method:"POST",body:{app:APP,id:Number(b.getAttribute("data-id")),action:action}})
         .then(function(d){
-          if(d.mutedUntil)alert("🔇 已確認舉報成立，「"+(d.reportedName||"該玩家")+"」禁言至 "+new Date(d.mutedUntil).toLocaleString()+"（第 "+d.muteLevel+" 次）。");
+          if(d.appealStatus==="accepted")alert("✅ 已接受反駁，「"+(d.reportedName||"該玩家")+"」呢次禁言已解除"+(d.mutedUntil?"（仍有其他禁言至 "+new Date(d.mutedUntil).toLocaleString()+"）":"")+"。");
+          else if(d.appealStatus==="rejected")alert("❌ 已駁回反駁，維持禁言懲罰。");
+          else if(d.mutedUntil)alert("🔇 已確認舉報成立，「"+(d.reportedName||"該玩家")+"」禁言至 "+new Date(d.mutedUntil).toLocaleString()+"（第 "+d.muteLevel+" 次）。");
           showAdminView("reports");refreshState(true);
         })
         .catch(function(e){alert(e.message)});

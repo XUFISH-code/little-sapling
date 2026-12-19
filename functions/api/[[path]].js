@@ -229,7 +229,11 @@ async function ensureTablesOnce(db) {
     "CREATE TABLE IF NOT EXISTS chat_mutes (" +
     "name_key TEXT PRIMARY KEY, muted_until INTEGER NOT NULL, " +
     "level INTEGER NOT NULL DEFAULT 1, report_id INTEGER, updated_at INTEGER NOT NULL)").run();
-  for (const col of ["mute_level INTEGER NOT NULL DEFAULT 0", "muted_until INTEGER"]) {
+  for (const col of ["mute_level INTEGER NOT NULL DEFAULT 0", "muted_until INTEGER",
+    "auto_action TEXT NOT NULL DEFAULT ''",
+    "appeal_text TEXT NOT NULL DEFAULT ''",
+    "appeal_status TEXT NOT NULL DEFAULT 'none'",
+    "appeal_at INTEGER", "appeal_reviewed_at INTEGER"]) {
     try { await db.prepare("ALTER TABLE chat_reports ADD COLUMN " + col).run(); }
     catch (e) { /* 欄位已存在 */ }
   }
@@ -1627,8 +1631,10 @@ async function pruneExpiredLobbyMessages(db, now = Date.now()) {
   const cutoff = chatLobbyCutoff(now);
   await db.prepare(
     "DELETE FROM chat_reports WHERE room = 'lobby' AND message_id IN " +
-    "(SELECT id FROM chat_messages WHERE room = 'lobby' AND created_at < ?)")
-    .bind(cutoff).run();
+    "(SELECT id FROM chat_messages WHERE room = 'lobby' AND created_at < ?) " +
+    "AND COALESCE(appeal_status, 'none') != 'pending' " +
+    "AND (muted_until IS NULL OR muted_until < ?)")
+    .bind(cutoff, now).run();
   await db.prepare(
     "DELETE FROM chat_messages WHERE room = 'lobby' AND created_at < ?")
     .bind(cutoff).run();
@@ -1759,8 +1765,9 @@ async function handleChatState(request, env, url) {
   if (a.error) return a.error;
   const db = env.DB, me = a.account;
   const now = Date.now();
-  // 朋友、在線、待處理舉報、自己禁言狀態互不依賴，並行查，唔逐樣等。
-  const [relRes, presRes, reportCountRes, muteRes] = await Promise.all([
+  await autoProcessPendingReports(db, now);
+  // 朋友、在線、待處理反駁、自己禁言／被舉報記錄互不依賴，並行查，唔逐樣等。
+  const [relRes, presRes, reportCountRes, muteRes, myReportsRes] = await Promise.all([
     db.prepare(
       "SELECT user_a, user_b, requester, status, updated_at FROM chat_friendships " +
       "WHERE user_a = ? OR user_b = ?").bind(me.name_key, me.name_key).all(),
@@ -1771,10 +1778,15 @@ async function handleChatState(request, env, url) {
       "(f.user_b = ? AND f.user_a = chat_presence.name_key))")
       .bind(now - 45000, me.name_key, me.name_key).all(),
     me.name_key === ADMIN_NAME_KEY
-      ? db.prepare("SELECT COUNT(*) AS n FROM chat_reports WHERE status = 'pending'").first()
+      ? db.prepare("SELECT COUNT(*) AS n FROM chat_reports WHERE appeal_status = 'pending'").first()
       : Promise.resolve(null),
     db.prepare("SELECT muted_until, level FROM chat_mutes WHERE name_key = ?")
       .bind(me.name_key).first(),
+    db.prepare(
+      "SELECT id, room, body, reason, status, created_at, reviewed_at, mute_level, muted_until, " +
+      "auto_action, appeal_text, appeal_status, appeal_at, appeal_reviewed_at " +
+      "FROM chat_reports WHERE reported_key = ? ORDER BY created_at DESC LIMIT 20")
+      .bind(me.name_key).all(),
   ]);
   const rels = relRes.results || [];
   const otherKeys = [...new Set(rels.map((r) => r.user_a === me.name_key ? r.user_b : r.user_a))];
@@ -1837,10 +1849,24 @@ async function handleChatState(request, env, url) {
   }
   const pendingReports = reportCountRes ? Number(reportCountRes.n || 0) : 0;
   const mutedUntil = muteRes && muteRes.muted_until > now ? muteRes.muted_until : 0;
+  const myReports = (myReportsRes.results || []).map((r) => {
+    const appealStatus = r.appeal_status || "none";
+    const canAppeal = r.status === "resolved" && Number(r.mute_level || 0) > 0 &&
+      appealStatus === "none" &&
+      (Number(r.muted_until || 0) > now || now - Number(r.created_at || 0) < 14 * 24 * 60 * 60 * 1000);
+    return { id: r.id, roomType: r.room === "lobby" ? "lobby" : "dm",
+      body: r.body, status: r.status, createdAt: r.created_at,
+      muteLevel: Number(r.mute_level || 0), mutedUntil: r.muted_until || 0,
+      autoAction: r.auto_action || "", appealText: r.appeal_text || "",
+      appealStatus, appealAt: r.appeal_at || 0,
+      appealReviewedAt: r.appeal_reviewed_at || 0, canAppeal };
+  });
+  const appealable = myReports.filter((r) => r.canAppeal && r.mutedUntil > now).length;
   return json({ ok: true, me: { key: me.name_key, name: me.name,
                 isAdmin: me.name_key === ADMIN_NAME_KEY }, users,
                 friends: users, incoming, outgoing,
                 pendingRequests: incoming.length, pendingReports,
+                pendingAppeals: pendingReports, myReports, appealable,
                 online, onlineCount: online.length,
                 mutedUntil, muteLevel: mutedUntil ? Number(muteRes.level || 1) : 0,
                 unread, totalUnread: total });
@@ -2015,7 +2041,90 @@ async function handleChatDelete(request, env) {
 }
 
 
-/* ---------- 舉報訊息（只有被舉報嗰句俾衰魚睇，唔公開私訊） ---------- */
+/* ---------- 舉報自動處理＋反駁（申訴） ----------
+   所有舉報由 App 即刻自動處理，唔使等衰魚確認：
+   - 被舉報訊息即刻刪除，發送者即刻禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。
+   - 防刷：同一舉報者 7 日內再次舉報同一人，只刪訊息、唔再加禁言；
+     同一舉報者 24 小時內已觸發 10 次禁言，之後只刪訊息；
+     同一句訊息只處理一次；管理員衰魚唔會被自動禁言（自動略過）。
+   - 被罰玩家可以撳「反駁」寫理由俾衰魚；反駁期間禁言維持，
+     衰魚接受反駁就解除該次禁言（唔計入累犯次數），駁回就維持懲罰。
+   只被舉報嗰句會俾衰魚睇，唔公開其他私訊；被罰玩家睇唔到舉報者係邊個。 */
+async function autoProcessReport(db, report, now = Date.now()) {
+  if (!report || report.status !== "pending") {
+    return { status: report ? report.status : "missing",
+      muteLevel: report ? Number(report.mute_level || 0) : 0,
+      mutedUntil: report ? Number(report.muted_until || 0) : 0,
+      autoAction: report ? (report.auto_action || "") : "", deletedMessage: false };
+  }
+  if (report.reported_key === ADMIN_NAME_KEY) {
+    await db.prepare(
+      "UPDATE chat_reports SET status = 'dismissed', reviewed_at = ?, " +
+      "auto_action = 'admin-exempt' WHERE id = ?").bind(now, report.id).run();
+    return { status: "dismissed", muteLevel: 0, mutedUntil: 0,
+      autoAction: "admin-exempt", deletedMessage: false };
+  }
+  const [samePair, reporterToday, prior] = await Promise.all([
+    db.prepare(
+      "SELECT COUNT(*) AS n FROM chat_reports WHERE reporter_key = ? AND reported_key = ? " +
+      "AND status = 'resolved' AND mute_level > 0 AND id != ? AND created_at >= ?")
+      .bind(report.reporter_key, report.reported_key, report.id,
+        now - 7 * 24 * 60 * 60 * 1000).first(),
+    db.prepare(
+      "SELECT COUNT(*) AS n FROM chat_reports WHERE reporter_key = ? " +
+      "AND status = 'resolved' AND mute_level > 0 AND id != ? AND created_at >= ?")
+      .bind(report.reporter_key, report.id, now - 24 * 60 * 60 * 1000).first(),
+    db.prepare(
+      "SELECT COUNT(*) AS n FROM chat_reports WHERE reported_key = ? " +
+      "AND status = 'resolved' AND mute_level > 0 AND id != ?")
+      .bind(report.reported_key, report.id).first(),
+  ]);
+  await db.prepare("DELETE FROM chat_messages WHERE id = ?")
+    .bind(report.message_id).run();
+  let muteLevel = 0, mutedUntil = 0, autoAction = "auto-muted";
+  if (Number(samePair && samePair.n || 0) > 0) {
+    autoAction = "deleted-repeat-reporter";
+  } else if (Number(reporterToday && reporterToday.n || 0) >= 10) {
+    autoAction = "deleted-reporter-limit";
+  } else {
+    muteLevel = Number(prior && prior.n || 0) + 1;
+    const muteMs = (muteLevel === 1 ? 1 : muteLevel === 2 ? 3 : 7) * 24 * 60 * 60 * 1000;
+    const current = await db.prepare(
+      "SELECT muted_until FROM chat_mutes WHERE name_key = ?")
+      .bind(report.reported_key).first();
+    mutedUntil = Math.max(now, current ? Number(current.muted_until || 0) : 0) + muteMs;
+    await db.prepare(
+      "INSERT INTO chat_mutes (name_key, muted_until, level, report_id, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
+      "muted_until = excluded.muted_until, level = excluded.level, " +
+      "report_id = excluded.report_id, updated_at = excluded.updated_at")
+      .bind(report.reported_key, mutedUntil, muteLevel, report.id, now).run();
+  }
+  await db.prepare(
+    "UPDATE chat_reports SET status = 'resolved', reviewed_at = ?, mute_level = ?, " +
+    "muted_until = ?, auto_action = ? WHERE id = ?")
+    .bind(now, muteLevel, mutedUntil || null, autoAction, report.id).run();
+  return { status: "resolved", muteLevel, mutedUntil, autoAction, deletedMessage: true };
+}
+let chatReportsLastAutoAt = 0;
+async function autoProcessPendingReports(db, now = Date.now(), force = false) {
+  // 舊版留低嘅待處理舉報都自動處理；通訊輪詢頻密，每個 isolate 最多每分鐘掃一次。
+  if (!force && now - chatReportsLastAutoAt < 60000) return;
+  chatReportsLastAutoAt = now;
+  const rows = await db.prepare(
+    "SELECT id, message_id, reporter_key, reported_key, status, mute_level, muted_until, auto_action " +
+    "FROM chat_reports WHERE status = 'pending' ORDER BY created_at ASC LIMIT 50").all();
+  for (const r of rows.results || []) await autoProcessReport(db, r, now);
+}
+function autoReportMessage(result, reportedName) {
+  if (result.autoAction === "admin-exempt")
+    return "🤖 已自動處理：管理員訊息唔會被自動刪除或禁言，呢宗舉報已自動略過。";
+  if (result.muteLevel > 0)
+    return "🤖 已自動處理：訊息已刪除，「" + reportedName + "」即刻禁言至 " +
+      new Date(result.mutedUntil).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }) +
+      "（第 " + result.muteLevel + " 次）。對方可以撳「反駁」向衰魚提出理由。";
+  return "🤖 已自動處理：訊息已刪除。為防重複刷舉報，今次唔再加禁言。";
+}
 async function handleChatReport(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
@@ -2036,20 +2145,67 @@ async function handleChatReport(request, env) {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 200);
   if (chatContentViolation(reason))
     return err("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。", 400);
-  const dup = await env.DB.prepare(
-    "SELECT id FROM chat_reports WHERE message_id = ? AND reporter_key = ? AND status = 'pending'")
-    .bind(id, me.name_key).first();
-  if (dup) return json({ ok: true, duplicate: true, id: dup.id,
-    message: "你已經舉報咗呢句訊息，管理員會處理。" });
   const now = Date.now();
+  const existing = await env.DB.prepare(
+    "SELECT id, message_id, reporter_key, reported_key, reported_name, status, " +
+    "mute_level, muted_until, auto_action FROM chat_reports WHERE message_id = ? " +
+    "ORDER BY id ASC LIMIT 1").bind(id).first();
+  if (existing) {
+    const result = await autoProcessReport(env.DB, existing, now);
+    return json({ ok: true, duplicate: true, id: existing.id, auto: true,
+      status: result.status, muteLevel: result.muteLevel,
+      mutedUntil: result.mutedUntil, autoAction: result.autoAction,
+      message: "呢句訊息已經舉報過，App 已自動處理，唔會重複懲罰。" });
+  }
   const ins = await env.DB.prepare(
     "INSERT INTO chat_reports (message_id, room, reporter_key, reporter_name, " +
     "reported_key, reported_name, body, reason, status, created_at, reviewed_at) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)")
     .bind(id, msg.room, me.name_key, me.name, msg.sender_key, msg.sender_name,
       msg.body, reason, now).run();
-  return json({ ok: true, id: ins && ins.meta ? ins.meta.last_row_id : null,
-    message: "已舉報，管理員衰魚確認成立後會刪除訊息並禁言懲罰。" });
+  const reportId = ins && ins.meta ? ins.meta.last_row_id : null;
+  const result = await autoProcessReport(env.DB, {
+    id: reportId, message_id: id, reporter_key: me.name_key,
+    reported_key: msg.sender_key, status: "pending",
+  }, now);
+  return json({ ok: true, id: reportId, auto: true, status: result.status,
+    muteLevel: result.muteLevel, mutedUntil: result.mutedUntil,
+    autoAction: result.autoAction, deletedMessage: result.deletedMessage,
+    message: autoReportMessage(result, msg.sender_name) });
+}
+async function handleChatAppeal(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const me = a.account;
+  const id = parseInt(body.id, 10);
+  if (!id) return err("舉報編號唔正確。", 400);
+  const reason = String(body.reason == null ? "" : body.reason)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 300);
+  if (reason.length < 2) return err("請寫低反駁理由，俾衰魚睇。", 400);
+  if (chatContentViolation(reason))
+    return err("🚫 反駁理由唔可以包含粗口或色情內容，請禮貌咁寫。", 400);
+  const report = await env.DB.prepare(
+    "SELECT id, reported_key, status, mute_level, muted_until, created_at, appeal_status " +
+    "FROM chat_reports WHERE id = ?").bind(id).first();
+  if (!report || report.reported_key !== me.name_key)
+    return err("搵唔到呢宗屬於你嘅舉報。", 404);
+  const now = Date.now();
+  if (report.status !== "resolved" || Number(report.mute_level || 0) <= 0)
+    return err("呢宗舉報冇禁言懲罰，唔使反駁。", 400);
+  if ((report.appeal_status || "none") === "pending")
+    return err("你已經提出反駁，等衰魚處理緊。", 400);
+  if ((report.appeal_status || "none") !== "none")
+    return err("呢宗舉報已經反駁過，衰魚已經處理咗。", 400);
+  if (!(Number(report.muted_until || 0) > now ||
+        now - Number(report.created_at || 0) < 14 * 24 * 60 * 60 * 1000))
+    return err("反駁期限已過（舉報後 14 日內）。", 400);
+  await env.DB.prepare(
+    "UPDATE chat_reports SET appeal_text = ?, appeal_status = 'pending', appeal_at = ? " +
+    "WHERE id = ?").bind(reason, now, id).run();
+  return json({ ok: true, id, appealStatus: "pending",
+    message: "🙋 已提出反駁，理由會俾衰魚睇。等衰魚處理期間，禁言會暫時維持；衰魚接受反駁就會解除禁言。" });
 }
 async function adminAccount(request, env, url) {
   const app = appOf(null, url) || "sapling";
@@ -2061,10 +2217,13 @@ async function handleAdminReports(request, env, url) {
   if (!(await adminAccount(request, env, url)))
     return err("只有衰魚可以睇舉報。", 403);
   await pruneExpiredLobbyMessages(env.DB);
+  await autoProcessPendingReports(env.DB, Date.now(), true);
   const rows = await env.DB.prepare(
     "SELECT id, message_id, room, reporter_key, reporter_name, reported_key, reported_name, body, reason, " +
-    "status, created_at, reviewed_at, mute_level, muted_until FROM chat_reports " +
-    "ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100").all();
+    "status, created_at, reviewed_at, mute_level, muted_until, auto_action, " +
+    "appeal_text, appeal_status, appeal_at, appeal_reviewed_at FROM chat_reports " +
+    "ORDER BY CASE WHEN appeal_status = 'pending' THEN 0 WHEN status = 'pending' THEN 1 ELSE 2 END, " +
+    "created_at DESC LIMIT 100").all();
   const reports = (rows.results || []).map((r) => ({
     id: r.id, messageId: r.message_id,
     roomType: r.room === "lobby" ? "lobby" : "dm",
@@ -2072,9 +2231,12 @@ async function handleAdminReports(request, env, url) {
     body: r.body, reason: r.reason, status: r.status,
     createdAt: r.created_at, reviewedAt: r.reviewed_at,
     muteLevel: Number(r.mute_level || 0), mutedUntil: r.muted_until || 0,
+    autoAction: r.auto_action || "",
+    appealText: r.appeal_text || "", appealStatus: r.appeal_status || "none",
+    appealAt: r.appeal_at || 0, appealReviewedAt: r.appeal_reviewed_at || 0,
   }));
-  return json({ ok: true, reports,
-    pending: reports.filter((r) => r.status === "pending").length });
+  const pendingAppeals = reports.filter((r) => r.appealStatus === "pending").length;
+  return json({ ok: true, reports, pending: pendingAppeals, pendingAppeals });
 }
 async function handleAdminReportReview(request, env) {
   const body = await readJsonBody(request);
@@ -2084,48 +2246,67 @@ async function handleAdminReportReview(request, env) {
   if (!account || account.name_key !== ADMIN_NAME_KEY)
     return err("只有衰魚可以處理舉報。", 403);
   await pruneExpiredLobbyMessages(env.DB);
+  await autoProcessPendingReports(env.DB, Date.now(), true);
   const id = parseInt(body.id, 10);
   const action = String(body.action || "");
-  if (!id || !["resolve", "dismiss", "delete-message", "uphold"].includes(action))
+  if (!id || !["resolve", "dismiss", "delete-message", "uphold",
+                "appeal-accept", "appeal-reject"].includes(action))
     return err("舉報操作唔正確。", 400);
   const report = await env.DB.prepare(
-    "SELECT id, message_id, reported_key, reported_name, status, mute_level " +
+    "SELECT id, message_id, reported_key, reported_name, status, mute_level, muted_until, appeal_status " +
     "FROM chat_reports WHERE id = ?").bind(id).first();
   if (!report) return err("搵唔到呢宗舉報。", 404);
   const now = Date.now();
   let muteLevel = Number(report.mute_level || 0);
-  let mutedUntil = 0;
-  if (action === "uphold" && report.status === "pending") {
-    // 舉報成功（管理員確認成立）先有禁言，避免有人亂舉報即刻封到人。
-    // 第一次 24 小時、第二次 3 日、第三次或以後 7 日；由確認嗰刻起計，
-    // 如果本身仲禁緊言，就由現有到期時間再延長，唔會俾新懲罰縮短。
-    const prior = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM chat_reports " +
-      "WHERE reported_key = ? AND mute_level > 0 AND id != ?")
-      .bind(report.reported_key, id).first();
-    muteLevel = Number(prior && prior.n || 0) + 1;
-    const muteMs = (muteLevel === 1 ? 1 : muteLevel === 2 ? 3 : 7) * 24 * 60 * 60 * 1000;
-    const current = await env.DB.prepare(
-      "SELECT muted_until FROM chat_mutes WHERE name_key = ?")
-      .bind(report.reported_key).first();
-    mutedUntil = Math.max(now, current ? Number(current.muted_until || 0) : 0) + muteMs;
-    await env.DB.prepare(
-      "INSERT INTO chat_mutes (name_key, muted_until, level, report_id, updated_at) " +
-      "VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
-      "muted_until = excluded.muted_until, level = excluded.level, " +
-      "report_id = excluded.report_id, updated_at = excluded.updated_at")
-      .bind(report.reported_key, mutedUntil, muteLevel, id, now).run();
+  let mutedUntil = Number(report.muted_until || 0);
+  let status = report.status;
+  let appealStatus = report.appeal_status || "none";
+  if (action === "appeal-accept" || action === "appeal-reject") {
+    if (appealStatus !== "pending") return err("呢宗舉報冇待處理反駁。", 400);
+    appealStatus = action === "appeal-accept" ? "accepted" : "rejected";
+    if (action === "appeal-accept") {
+      status = "overturned";
+      await env.DB.prepare(
+        "UPDATE chat_reports SET status = 'overturned', appeal_status = 'accepted', " +
+        "appeal_reviewed_at = ?, mute_level = 0, muted_until = NULL, " +
+        "auto_action = 'appeal-accepted' WHERE id = ?").bind(now, id).run();
+      // 解除呢次禁言；如果仲有其他未推翻嘅禁言未到期，就保留最遲嗰個。
+      const other = await env.DB.prepare(
+        "SELECT id, mute_level, muted_until FROM chat_reports WHERE reported_key = ? " +
+        "AND status = 'resolved' AND mute_level > 0 AND muted_until > ? " +
+        "ORDER BY muted_until DESC LIMIT 1").bind(report.reported_key, now).first();
+      if (other) {
+        mutedUntil = Number(other.muted_until || 0);
+        muteLevel = Number(other.mute_level || 0);
+        await env.DB.prepare(
+          "INSERT INTO chat_mutes (name_key, muted_until, level, report_id, updated_at) " +
+          "VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
+          "muted_until = excluded.muted_until, level = excluded.level, " +
+          "report_id = excluded.report_id, updated_at = excluded.updated_at")
+          .bind(report.reported_key, mutedUntil, muteLevel, other.id, now).run();
+      } else {
+        mutedUntil = 0; muteLevel = 0;
+        await env.DB.prepare("DELETE FROM chat_mutes WHERE name_key = ?")
+          .bind(report.reported_key).run();
+      }
+    } else {
+      await env.DB.prepare(
+        "UPDATE chat_reports SET appeal_status = 'rejected', appeal_reviewed_at = ? " +
+        "WHERE id = ?").bind(now, id).run();
+    }
+    return json({ ok: true, status, appealStatus, deletedMessage: false,
+      reportedName: report.reported_name, muteLevel, mutedUntil });
   }
+  // 舊操作保留俾歷史記錄；新舉報已自動處理，通常唔會再用到。
   if (action === "delete-message" || action === "uphold") {
     await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?")
       .bind(report.message_id).run();
   }
-  const status = action === "dismiss" ? "dismissed" : "resolved";
+  status = action === "dismiss" ? "dismissed" : "resolved";
   await env.DB.prepare(
-    "UPDATE chat_reports SET status = ?, reviewed_at = ?, mute_level = ?, muted_until = ? " +
-    "WHERE id = ?")
-    .bind(status, now, muteLevel, mutedUntil || null, id).run();
-  return json({ ok: true, status,
+    "UPDATE chat_reports SET status = ?, reviewed_at = ? WHERE id = ?")
+    .bind(status, now, id).run();
+  return json({ ok: true, status, appealStatus,
     deletedMessage: action === "delete-message" || action === "uphold",
     reportedName: report.reported_name, muteLevel, mutedUntil });
 }
@@ -2301,7 +2482,7 @@ async function handleAdminPlayerProgress(request, env, url) {
       db.prepare("SELECT owner, status, COUNT(*) AS n FROM artworks GROUP BY owner, status").all(),
       db.prepare("SELECT user_a, user_b FROM chat_friendships WHERE status = 'accepted'").all(),
       db.prepare("SELECT reported_key, COUNT(*) AS n FROM chat_reports " +
-        "WHERE status = 'pending' GROUP BY reported_key").all(),
+        "WHERE appeal_status = 'pending' GROUP BY reported_key").all(),
     ]);
   const players = new Map();
   const ensure = (key, name) => {
@@ -2400,6 +2581,7 @@ export async function onRequest(context) {
     if (path === "/api/chat/friend/request" && request.method === "POST") return handleChatFriendRequest(request, env);
     if (path === "/api/chat/friend/respond" && request.method === "POST") return handleChatFriendRespond(request, env);
     if (path === "/api/chat/report" && request.method === "POST") return handleChatReport(request, env);
+    if (path === "/api/chat/appeal" && request.method === "POST") return handleChatAppeal(request, env);
     if (path === "/api/admin/reports" && request.method === "GET") return handleAdminReports(request, env, url);
     if (path === "/api/admin/reports/review" && request.method === "POST") return handleAdminReportReview(request, env);
     if (path === "/api/admin/player-progress" && request.method === "GET") return handleAdminPlayerProgress(request, env, url);
