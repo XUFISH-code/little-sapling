@@ -597,6 +597,41 @@ details.faq p{margin:0 0 .85rem;line-height:1.85}
 .guide-check .tick{flex-shrink:0;display:flex;align-items:center;justify-content:center;
   width:1.45rem;height:1.45rem;margin-top:.2rem;border-radius:.45rem;
   background:var(--green-bg);color:var(--green);font-weight:900;font-size:.85rem}
+/* ----- 新手任務清單 + 教學圖文卡（2026-12-20） ----- */
+.nq-card,.guide-card{box-sizing:border-box;max-width:100%;overflow:hidden}
+.nq-row{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;
+  padding:.6rem .7rem;border-radius:1rem;background:var(--surface2);
+  border:1.5px solid var(--border);box-sizing:border-box;max-width:100%}
+.nq-row.done{border-color:var(--green);background:var(--green-bg)}
+.nq-tick{flex-shrink:0;font-size:1.25rem;line-height:1}
+.nq-main{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+.nq-btn{flex-shrink:0;max-width:100%}
+.nq-bar{height:.7rem;border-radius:999px;background:var(--border);overflow:hidden}
+.nq-bar>i{display:block;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,var(--gold),var(--green))}
+.guide-search{width:100%;box-sizing:border-box;border-radius:999px;
+  border:2px solid var(--border);background:var(--surface);
+  padding:.8rem 1.1rem;font-size:1rem;font-weight:700;outline:none;color:var(--text)}
+.guide-search:focus{border-color:var(--gold-text)}
+.guide-cat-chip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);
+  border-color:var(--accent)}
+.guide-card-head{display:flex;align-items:center;gap:.8rem;width:100%;
+  text-align:left;background:none;border:none;color:inherit;font:inherit;
+  cursor:pointer;padding:.15rem 0;box-sizing:border-box;max-width:100%}
+.guide-card-ico{flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  width:3.2rem;height:3.2rem;border-radius:1.1rem;font-size:1.7rem;line-height:1;
+  background:color-mix(in srgb,var(--gold) 18%,var(--surface2));
+  border:1.5px solid var(--border)}
+.guide-card-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.guide-card-chev{flex-shrink:0;font-size:1.3rem;font-weight:900;color:var(--dim);
+  transition:transform .2s ease}
+.guide-card-head[aria-expanded="true"] .guide-card-chev{transform:rotate(180deg)}
+.guide-card-detail{border-top:1.5px dashed var(--border);margin-top:.8rem;
+  padding-top:.4rem;overflow-wrap:anywhere;max-width:100%}
+.guide-card-detail[hidden]{display:none}
+.guide-card-detail img,.guide-card-detail table{max-width:100%}
+@media(max-width:520px){.guide-card-ico{width:2.7rem;height:2.7rem;font-size:1.45rem}
+  .nq-btn{padding:.5rem .8rem}}
 
 /* ----- 編曲頁 ----- */
 .music-palette{display:grid;grid-template-columns:repeat(5,1fr);gap:.45rem}
@@ -6387,6 +6422,386 @@ function dailyDoneText(done){
       (x.nutrients?"、養分 +"+x.nutrients:"");
   }).join("；");
 }
+
+/* ===== 🎒 新手任務清單 + 📖 教學圖文卡（2026-12-20）=====
+   8 個新手任務：完成自動打勾（由現有進度推算，或者去過嗰頁），
+   每個獎勵 🪙20、全完成獎勵 🪙100，只領一次。
+   進度存喺用戶 u.nq，經存檔尾段（NQ_TAIL_MAGIC）入存檔碼、
+   裝置自動存檔同雲端 snapshot，換裝置唔會重複領。
+   金幣經 ensureLearn(u).bonusCoins 入共用錢包推算，同每日任務一樣。 */
+/* NQ-START */
+var NQ_COIN=20,NQ_BONUS=100;
+var NQ_QUESTS=[
+ {id:"first",icon:"🌱",tab:"exam",
+  zh:"完成第一個成長任務",en:"Finish your first Growth Quest",
+  subZh:"揀年級同科目，慢慢答就得",subEn:"Pick a grade and subject, take your time"},
+ {id:"elite",icon:"🗺️",tab:"elite",
+  zh:"去知識探險隊探險一次",en:"Explore Knowledge Explorers once",
+  subZh:"仿名校題型練習，唔係真考試",subEn:"Famous-school-style practice, not a real exam"},
+ {id:"rank",icon:"🏆",tab:"rank",
+  zh:"睇排名",en:"View the Rankings",
+  subZh:"睇下自己同朋友嘅名次",subEn:"See where you and your friends stand"},
+ {id:"card",icon:"🪪",tab:"me",
+  zh:"換名片造型",en:"Customise your card",
+  subZh:"髮型、衫款、貼紙自己襯",subEn:"Hair, outfits and stickers, your style"},
+ {id:"shop",icon:"🛍️",tab:"shop",
+  zh:"去商店睇下",en:"Look in the Shop",
+  subZh:"金幣同星塵可以換咩",subEn:"See what coins and stardust can buy"},
+ {id:"daily",icon:"🎯",tab:"learn",
+  zh:"做每日任務",en:"Do a Daily Task",
+  subZh:"每日三個小任務，完成自動派獎",subEn:"Three little tasks a day, auto rewards"},
+ {id:"friends",icon:"💬",tab:"chat",
+  zh:"加朋友／睇訊息",en:"Add friends / check messages",
+  subZh:"撳 💬 即時通訊同朋友傾計",subEn:"Tap the chat bubble to talk to friends"},
+ {id:"guide",icon:"📖",tab:"guide",
+  zh:"睇教學卡",en:"Read a Guide card",
+  subZh:"圖文卡一撳展開，搜尋都得",subEn:"Tap a card to expand, search works too"}
+];
+function freshNewbie(){return {done:{},claimed:{},bonus:false,dismissed:false,collapsed:false};}
+function ensureNewbie(u){
+  if(!u)return freshNewbie();
+  if(!u.nq||typeof u.nq!=="object")u.nq=freshNewbie();
+  var q=u.nq;
+  if(!q.done||typeof q.done!=="object")q.done={};
+  if(!q.claimed||typeof q.claimed!=="object")q.claimed={};
+  q.bonus=!!q.bonus;q.dismissed=!!q.dismissed;q.collapsed=!!q.collapsed;
+  return q;
+}
+function cloneNewbie(u){return JSON.parse(JSON.stringify(ensureNewbie(u)));}
+function mergeNewbie(local,incomingUser){
+  var a=ensureNewbie(local),b=ensureNewbie(incomingUser);
+  NQ_QUESTS.forEach(function(q){
+    if(b.done[q.id])a.done[q.id]=1;
+    if(b.claimed[q.id]){a.claimed[q.id]=1;a.done[q.id]=1;}
+  });
+  a.bonus=a.bonus||b.bonus;
+  a.dismissed=a.dismissed||b.dismissed;
+}
+function nqPack(u){
+  var q=ensureNewbie(u),done=0,claimed=0;
+  NQ_QUESTS.forEach(function(x,i){
+    if(q.done[x.id])done|=1<<i;
+    if(q.claimed[x.id])claimed|=1<<i;
+  });
+  return {done:done,claimed:claimed,
+    flags:(q.bonus?1:0)|(q.dismissed?2:0)|(q.collapsed?4:0)};
+}
+function nqUnpack(done,claimed,flags){
+  var q=freshNewbie();
+  NQ_QUESTS.forEach(function(x,i){
+    if(done&(1<<i))q.done[x.id]=1;
+    if(claimed&(1<<i)){q.claimed[x.id]=1;q.done[x.id]=1;}
+  });
+  q.bonus=!!(flags&1);q.dismissed=!!(flags&2);q.collapsed=!!(flags&4);
+  return q;
+}
+function nqEn(){
+  try{return typeof uiLangState!=="undefined"&&uiLangState.lang==="en";}
+  catch(e){return false;}
+}
+function nqCardCustomised(u){
+  try{
+    var c=ensureCard(u),d=freshCard();
+    if(c.motto||(c.badges&&c.badges.length))return true;
+    var keys=["face","skin","hairColor","expr","outfit","outfitColor",
+      "accessory","bg","frame","shoe"];
+    for(var i=0;i<keys.length;i++)if(c[keys[i]]!==d[keys[i]])return true;
+    var st=c.stickers||[];
+    for(var j=0;j<st.length;j++)if(st[j]!==d.stickers[j])return true;
+    return false;
+  }catch(e){return false;}
+}
+function nqDerivedDone(u){
+  var out={},atts=[];
+  try{atts=attemptsOf(u.id);}catch(e){}
+  if(atts.length)out.first=1;
+  var elite=atts.some(function(a){
+    return a.pastId&&String(a.pastId).indexOf("elite-")===0;});
+  if(!elite){
+    try{
+      var map=pastBestMap(),prefix=userNameKey(u.name)+"|elite-";
+      elite=Object.keys(map).some(function(k){return k.indexOf(prefix)===0;});
+    }catch(e){}
+  }
+  if(elite)out.elite=1;
+  if(nqCardCustomised(u))out.card=1;
+  try{
+    var L=ensureLearn(u);
+    var claimedToday=L.daily&&L.daily.claimed&&
+      Object.keys(L.daily.claimed).length>0;
+    if(claimedToday||L.lastAllDay>0||L.streak>0)out.daily=1;
+  }catch(e){}
+  return out;
+}
+function nqSync(u){
+  var q=ensureNewbie(u),derived=nqDerivedDone(u);
+  Object.keys(derived).forEach(function(id){q.done[id]=1;});
+  return NQ_QUESTS.filter(function(x){return q.done[x.id];}).length;
+}
+function nqMarkDone(u,id){
+  if(!u||!NQ_QUESTS.some(function(x){return x.id===id;}))return false;
+  var q=ensureNewbie(u);
+  if(q.done[id])return false;
+  q.done[id]=1;
+  return true;
+}
+function nqVisitTab(u,tab){
+  if(!u||!tab)return;
+  var map={rank:"rank",me:"card",card:"card",shop:"shop",guide:"guide"};
+  if(map[tab])nqMarkDone(u,map[tab]);
+  nqSync(u);
+}
+function nqClaim(u,id){
+  var q=ensureNewbie(u);
+  nqSync(u);
+  if(!q.done[id]||q.claimed[id])return 0;
+  q.claimed[id]=1;
+  ensureLearn(u).bonusCoins=(ensureLearn(u).bonusCoins||0)+NQ_COIN;
+  return NQ_COIN;
+}
+function nqClaimBonus(u){
+  var q=ensureNewbie(u);
+  if(nqSync(u)<NQ_QUESTS.length||q.bonus)return 0;
+  q.bonus=true;
+  ensureLearn(u).bonusCoins=(ensureLearn(u).bonusCoins||0)+NQ_BONUS;
+  return NQ_BONUS;
+}
+function nqReset(u){
+  if(!u)return;
+  u.nq=freshNewbie();
+}
+function newbieQuestsHtml(u){
+  if(!u)return "";
+  var en=nqEn(),q=ensureNewbie(u),doneCount=nqSync(u);
+  var isAdmin=false;
+  try{isAdmin=typeof isAdminAccount==="function"&&isAdminAccount(u);}catch(e){}
+  if(q.dismissed){
+    if(!isAdmin)return "";
+    return '<section class="card nq-card" style="padding:.7rem 1rem" aria-label="新手任務（已收埋）">'+
+      '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
+      '<span class="dim small flex1" style="min-width:0">👑 新手任務清單已收埋（只有衰魚睇到呢行）</span>'+
+      '<button type="button" class="btn btn-ghost nq-btn" data-nq-reset style="padding:.45rem .9rem">'+
+      (ui.nqResetConfirm?"⚠️ 再撳一次確定重置":"↩ 重置新手任務")+"</button></div></section>";
+  }
+  var allDone=doneCount>=NQ_QUESTS.length;
+  var h='<section class="card nq-card" style="padding:1rem 1.25rem;border:2px solid var(--gold)" aria-label="'+
+    (en?"Newbie Quests":"新手任務")+'">'+
+    '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
+    '<span style="font-size:1.5rem" aria-hidden>🎒</span>'+
+    '<div class="flex1" style="min-width:0"><b>'+(en?"Newbie Quests":"新手任務")+
+    ' <span class="num">'+doneCount+" / "+NQ_QUESTS.length+"</span></b>"+
+    '<div class="dim small" style="line-height:1.7">'+
+    (en?"Finish a quest, claim 🪙"+NQ_COIN+"; finish all 8 for a 🎉 🪙"+NQ_BONUS+" bonus!"
+       :"完成一個領 🪙"+NQ_COIN+"，8 個全部完成再有 🎉 🪙"+NQ_BONUS+" 全完成獎勵！")+
+    "</div></div>"+
+    '<button type="button" class="btn btn-ghost nq-btn" data-nq-collapse aria-expanded="'+
+    (!q.collapsed)+'" style="padding:.5rem .9rem">'+
+    (q.collapsed?(en?"Show ▾":"展開 ▾"):(en?"Hide ▴":"收埋 ▴"))+"</button></div>"+
+    '<div class="nq-bar" style="margin-top:.7rem" role="progressbar" aria-valuenow="'+
+    doneCount+'" aria-valuemin="0" aria-valuemax="'+NQ_QUESTS.length+
+    '" aria-label="'+(en?"Newbie Quests progress":"新手任務進度")+'"><i style="width:'+
+    Math.round(doneCount/NQ_QUESTS.length*100)+'%"></i></div>';
+  if(!q.collapsed){
+    h+='<div class="stack" style="--x:0;margin-top:.8rem;gap:.55rem">'+
+      NQ_QUESTS.map(function(x){
+        var done=!!q.done[x.id],claimed=!!q.claimed[x.id];
+        return '<div class="nq-row'+(done?" done":"")+'">'+
+          '<span class="nq-tick" aria-hidden>'+(done?"✅":"⬜")+"</span>"+
+          '<div class="nq-main"><b>'+x.icon+" "+esc(en?x.en:x.zh)+"</b>"+
+          '<div class="dim small" style="line-height:1.6">'+esc(en?x.subEn:x.subZh)+"</div></div>"+
+          (claimed
+            ?'<span class="small" style="font-weight:900;color:var(--green)">'+
+              (en?"Claimed ✓":"已領 ✓")+"</span>"
+            :done
+            ?'<button type="button" class="btn btn-gold nq-btn" data-nq-claim="'+x.id+
+              '" style="padding:.55rem 1rem">'+(en?"Claim 🪙":"領 🪙")+NQ_COIN+"</button>"
+            :'<button type="button" class="btn btn-ghost nq-btn" data-nq-go="'+x.id+
+              '" style="padding:.55rem 1rem">'+(en?"Go →":"去做 →")+"</button>")+
+          "</div>";
+      }).join("")+"</div>";
+    if(allDone){
+      h+='<div class="guide-note" style="margin-top:.85rem;text-align:center">'+
+        '<p style="margin:0;font-weight:900;font-size:1.1rem">🎉 '+
+        (en?"All 8 Newbie Quests complete!":"8 個新手任務全部完成，叻叻！")+"</p>"+
+        (q.bonus
+          ?'<p class="dim small" style="margin:.4rem 0 0">'+
+            (en?"Bonus 🪙"+NQ_BONUS+" claimed. You know your way around now!"
+               :"全完成獎勵 🪙"+NQ_BONUS+" 已領，你已經識玩晒成個 App 啦！")+"</p>"+
+            '<button type="button" class="btn btn-ghost" data-nq-dismiss style="margin-top:.7rem;padding:.55rem 1.1rem">'+
+            (en?"Hide this card":"收埋呢張卡，唔使再提我")+"</button>"
+          :'<button type="button" class="btn btn-gold" data-nq-bonus style="margin-top:.7rem;padding:.65rem 1.3rem">'+
+            (en?"Claim bonus 🪙":"領全完成獎勵 🪙")+NQ_BONUS+"</button>")+
+        "</div>";
+    }
+    if(isAdmin){
+      h+='<div style="margin-top:.7rem;text-align:right">'+
+        '<button type="button" class="btn btn-ghost nq-btn" data-nq-reset style="padding:.4rem .8rem;font-size:.85rem">'+
+        (ui.nqResetConfirm?"⚠️ 再撳一次確定重置（已派金幣唔扣返）":"👑 重置我嘅新手任務")+
+        "</button></div>";
+    }
+  }
+  return h+"</section>";
+}
+function bindNewbieQuests(u){
+  function after(msg){
+    try{deviceAutoSave(true);}catch(e){}
+    render();
+    if(msg)toast(msg);
+  }
+  app.querySelectorAll("[data-nq-collapse]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var q=ensureNewbie(u);q.collapsed=!q.collapsed;after();});});
+  app.querySelectorAll("[data-nq-claim]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var got=nqClaim(u,b.getAttribute("data-nq-claim"));
+      after(got?("🎁 新手任務獎勵 🪙 +"+got+" 金幣入賬！"):"呢個獎勵已經領咗啦 ✅");
+    });});
+  app.querySelectorAll("[data-nq-bonus]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var got=nqClaimBonus(u);
+      after(got?("🎉 全完成獎勵 🪙 +"+got+" 金幣入賬！"):"全完成獎勵已經領咗啦 ✅");
+    });});
+  app.querySelectorAll("[data-nq-dismiss]").forEach(function(b){
+    b.addEventListener("click",function(){
+      ensureNewbie(u).dismissed=true;after();});});
+  app.querySelectorAll("[data-nq-reset]").forEach(function(b){
+    b.addEventListener("click",function(){
+      if(!ui.nqResetConfirm){ui.nqResetConfirm=true;render();return;}
+      ui.nqResetConfirm=false;nqReset(u);
+      after("↩ 新手任務清單已重置");
+    });});
+  app.querySelectorAll("[data-nq-go]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-nq-go");
+      var quest=NQ_QUESTS.filter(function(x){return x.id===id;})[0];
+      if(!quest)return;
+      if(quest.tab==="chat"){
+        var chatBtn=document.getElementById("uchat-btn");
+        if(chatBtn){chatBtn.click();}
+        else toast("💬 撳畫面上面嘅 💬 即時通訊圓圈就入到");
+        return;
+      }
+      ui.finished=null;ui.moreOpen=false;
+      if(quest.tab==="shop")
+        ui.tab=(typeof shopFeatureOn==="function"&&shopFeatureOn())?"shop":"rewards";
+      else if(quest.tab==="me"){
+        if(typeof cardFusionOn==="function"&&cardFusionOn()){
+          ui.tab="me";ui.cardViewId=null;
+          if(typeof openCardEditor==="function")openCardEditor(u);
+        }else{ui.tab="card";ui.cardViewId=null;}
+      }
+      else ui.tab=quest.tab;
+      window.scrollTo(0,0);render();
+      if(quest.tab==="exam"){
+        var start=document.getElementById("start-btn");
+        if(start)start.scrollIntoView({block:"center"});
+      }
+    });});
+}
+try{
+  document.addEventListener("click",function(e){
+    if(e.target&&e.target.closest&&e.target.closest("#uchat-btn")){
+      var u=currentUser();
+      if(u)nqMarkDone(u,"friends");
+    }
+  },true);
+}catch(e){}
+
+var GUIDE_CATS=[
+ {id:"all",icon:"🌈",zh:"全部",en:"All"},
+ {id:"play",icon:"🎮",zh:"點玩",en:"How to play"},
+ {id:"rewards",icon:"🎁",zh:"獎勵",en:"Rewards"},
+ {id:"account",icon:"🔑",zh:"帳戶",en:"Account"},
+ {id:"parent",icon:"👨‍👩‍👧",zh:"家長睇",en:"For parents"}
+];
+var GUIDE_META={
+ "guide-start":{cat:"play",icon:"🚀",zh:"快速開始",en:"Quick start",
+   sumZh:"三步開玩：申請帳戶、揀卷、自動存檔",sumEn:"Three steps: account, pick a quest, auto-save",
+   kw:"開始 新手 申請帳戶 register start account 底部 更多 排序"},
+ "guide-newbie":{cat:"play",icon:"🎒",zh:"新手任務清單",en:"Newbie Quests",
+   sumZh:"8 個小任務，每個領 🪙20，全完成 🪙100",sumEn:"8 quests, 20 coins each, 100 bonus",
+   kw:"新手任務 newbie quests checklist 獎勵 coins 打勾"},
+ "guide-tester":{cat:"account",icon:"🧪",zh:"測試員帳號已取消",en:"Tester account removed",
+   sumZh:"用自己合併帳戶登入就得",sumEn:"Just log in with your merged account",
+   kw:"測試員 tester 取消 登入 login"},
+ "guide-notice":{cat:"play",icon:"📣",zh:"更新通告",en:"Announcements",
+   sumZh:"有新版會彈出提醒，通告頁翻睇",sumEn:"New versions pop up; re-read any time",
+   kw:"通告 更新 announcement news 未讀"},
+ "guide-exam":{cat:"play",icon:"🌱",zh:"點做成長任務",en:"Growth Quests",
+   sumZh:"揀年級科目逐題答，均衡選科有獎勵",sumEn:"Pick grade and subject, balanced-subject rewards",
+   kw:"成長任務 考試 exam quest 均衡選科 挑戰題 交卷 成績"},
+ "guide-elite":{cat:"play",icon:"🗺️",zh:"知識探險隊",en:"Knowledge Explorers",
+   sumZh:"仿名校題型練習，66 個探險慢慢玩",sumEn:"Famous-school-style practice, 66 adventures",
+   kw:"知識探險隊 elite explorers 名校 探險 adventure"},
+ "guide-bank":{cat:"play",icon:"📚",zh:"題庫溫習",en:"Question bank",
+   sumZh:"考之前逐題溫，搜尋關鍵字都得",sumEn:"Revise question by question, keyword search",
+   kw:"題庫 溫習 bank revision 搜尋 search 超越級"},
+ "guide-learn":{cat:"play",icon:"📕",zh:"學習三件套",en:"Learning tools",
+   sumZh:"錯題本、弱項分析、每日任務",sumEn:"Mistake book, weak areas, daily tasks",
+   kw:"錯題本 弱項 每日任務 daily mistake weak analysis"},
+ "guide-level":{cat:"play",icon:"⚔️",zh:"等級難度",en:"Levels and difficulty",
+   sumZh:"升級試卷變長，挑戰題變多",sumEn:"Level up for longer papers and more challenge questions",
+   kw:"等級 level 經驗 xp 難度 挑戰題"},
+ "guide-rewards":{cat:"rewards",icon:"✨",zh:"金幣、徽章同稱號",en:"Coins, badges and titles",
+   sumZh:"點賺金幣、徽章點解鎖、稱號能力",sumEn:"Earning coins, unlocking badges, title abilities",
+   kw:"金幣 coins 徽章 badge 稱號 title 貼紙 sticker 商店"},
+ "guide-shop":{cat:"rewards",icon:"🛍️",zh:"商店同共用錢包",en:"Shop and shared wallet",
+   sumZh:"小樹苗同魔法島共用金幣，500 金幣換 1 星塵",sumEn:"Shared coins across both apps; 500 coins = 1 stardust",
+   kw:"商店 shop 錢包 wallet 星塵 stardust 共用 shared"},
+ "guide-xmas":{cat:"rewards",icon:"🎄",zh:"聖誕限定活動",en:"Christmas event",
+   sumZh:"收集物資兌換限定獎勵（12月15–26日）",sumEn:"Collect materials for limited rewards (15–26 Dec)",
+   kw:"聖誕 christmas xmas 物資 限定 音樂 music"},
+ "guide-card":{cat:"play",icon:"🪪",zh:"個人名片",en:"Profile card",
+   sumZh:"設計角色造型、貼紙同徽章佈置",sumEn:"Design your character, stickers and badges",
+   kw:"名片 card 造型 髮型 outfit 貼紙 qr"},
+ "guide-tree":{cat:"rewards",icon:"🌱",zh:"小樹苗森林",en:"Sapling forest",
+   sumZh:"做題供養、手動淋水、完成一棵種新樹",sumEn:"Feed with questions, water by hand, grow a forest",
+   kw:"樹苗 tree 森林 forest 淋水 除蟲 養分 智慧古樹"},
+ "guide-music":{cat:"play",icon:"🎵",zh:"編曲",en:"Music composer",
+   sumZh:"拉音符作曲、提交評分、俾朋友聽",sumEn:"Compose, get scored, share with friends",
+   kw:"編曲 music 作曲 音符 composer"},
+ "guide-essay":{cat:"play",icon:"✍️",zh:"小作文",en:"Essays",
+   sumZh:"自訂題目寫作、評分、每週佳作",sumEn:"Write, get scored, weekly best essays",
+   kw:"小作文 essay 寫作 每週佳作"},
+ "guide-rank":{cat:"play",icon:"🏆",zh:"排名點睇",en:"Rankings",
+   sumZh:"頒獎台、加權平均分、衰魚唔入排名",sumEn:"Podium, weighted average, admin not ranked",
+   kw:"排名 ranking 頒獎台 平均分 leaderboard"},
+ "guide-chat":{cat:"play",icon:"💬",zh:"朋友同即時訊息",en:"Friends and messages",
+   sumZh:"大堂、私訊要先加好友，舉報自動判斷",sumEn:"Lobby and private messages; add friends first",
+   kw:"朋友 friend 訊息 message chat 私訊 大堂 舉報"},
+ "guide-p6":{cat:"parent",icon:"🎓",zh:"升中專區",en:"Secondary-school portfolio",
+   sumZh:"小六面試個人檔案 PDF",sumEn:"Primary 6 interview portfolio PDF",
+   kw:"升中 secondary 面試 interview pdf 小六"},
+ "guide-past":{cat:"parent",icon:"📄",zh:"呈分試仿卷",en:"Mock allocation papers",
+   sumZh:"2023–2025 仿卷 36 份，唔係真題",sumEn:"36 mock papers 2023–2025, not real papers",
+   kw:"呈分試 past paper mock 仿卷 小五 小六"},
+ "guide-cloud":{cat:"account",icon:"☁️",zh:"合併帳戶同雲端同步",en:"Merged account and cloud sync",
+   sumZh:"一個密碼登入兩個 App，進度自動同步",sumEn:"One password for both apps, auto cloud sync",
+   kw:"雲端 cloud 合併帳戶 帳戶 account 登入 login 同步 sync 舊存檔碼 上傳"},
+ "guide-save":{cat:"parent",icon:"🔑",zh:"存檔教學",en:"Save codes guide",
+   sumZh:"一鍵存檔、載入、更新排名、QR 交換",sumEn:"One-tap save, loading, ranking updates, QR sharing",
+   kw:"存檔 save code 存檔碼 密碼 password 載入 qr 備份 backup"},
+ "guide-users":{cat:"account",icon:"👥",zh:"多位用戶",en:"Multiple users",
+   sumZh:"新增、切換、編輯同刪除用戶",sumEn:"Add, switch, edit and delete users",
+   kw:"用戶 user 切換 switch 新增 刪除 年級鎖定"},
+ "guide-faq":{cat:"parent",icon:"❓",zh:"常見問題",en:"FAQ",
+   sumZh:"密碼唔見咗、串碼格式唔啱點算",sumEn:"Lost password, bad save code, and more",
+   kw:"常見問題 faq 密碼 唔見 格式"},
+ "guide-parent":{cat:"parent",icon:"👨‍👩‍👧",zh:"家長睇：點睇小朋友進步",en:"For parents: following progress",
+   sumZh:"排名、弱項、錯題本同存檔備份一次睇",sumEn:"Rankings, weak areas, mistake book and backups",
+   kw:"家長 parent 進步 progress 弱項 錯題 備份"},
+ "guide-flow":{cat:"play",icon:"🌈",zh:"每次玩嘅標準流程",en:"Your usual routine",
+   sumZh:"開 App → 做任務 → 領獎勵 → 存檔",sumEn:"Open, quest, rewards, save",
+   kw:"流程 routine 標準 每次"}
+};
+function guideCardMatch(cat,query,cardCat,text){
+  if(cat&&cat!=="all"&&cardCat!==cat)return false;
+  var q=String(query||"").trim().toLowerCase();
+  if(!q)return true;
+  return String(text||"").toLowerCase().indexOf(q)>=0;
+}
+/* NQ-END */
+
 function effectiveStreak(u){
   var L=ensureLearn(u),t=todayNum();
   return (L.lastAllDay===t||L.lastAllDay===t-1)?L.streak:0;
@@ -6758,6 +7173,7 @@ var TREE_MAX_PESTS=6;
 var TREE_COMPLETE_GROWTH=TREE_STAGES[TREE_STAGES.length-1].need; /* 2180 */
 var FOREST_TAIL_MAGIC=20261218; /* 存檔碼森林尾段標記 */
 var WALLET_TAIL_MAGIC=20261219; /* 共用錢包尾段：已合併旗標＋共用餘額快取＋推算基準 */
+var NQ_TAIL_MAGIC=20261220; /* 新手任務尾段：完成／已領 bitmask＋全完成獎勵／收埋／摺疊旗標 */
 function freshTree(){
   return {growth:0,nutrients:10,moisture:60,pests:1,waterCount:0,dewormed:0,
     fedTotal:0,gameMask:0,spellPlays:0,spellCorrect:0,idiomPlays:0,idiomCorrect:0,
@@ -8540,6 +8956,15 @@ function encodeSaveBytes(savedAt){
     putVarint(w.coins>=0?w.coins*2:-w.coins*2-1);
     putVarint(w.derivedBase>=0?w.derivedBase*2:-w.derivedBase*2-1);
   });
+  /* 新手任務尾段接喺共用錢包之後：每位用戶完成／已領 bitmask
+     同全完成獎勵／收埋／摺疊旗標。舊版解碼會忽略呢段尾；
+     新版讀舊碼冇呢段就由零開始（做過嘅任務會自動打勾）。 */
+  putVarint(NQ_TAIL_MAGIC);
+  putVarint(1);
+  S.users.forEach(function(u){
+    var packed=nqPack(u);
+    putVarint(packed.done);putVarint(packed.claimed);putVarint(packed.flags);
+  });
   return bytes;
 }
 /* 統一存檔碼（HK3.，格式 5 壓縮短碼）：同一串共用——
@@ -9131,6 +9556,20 @@ function decodeSaveV2Bytes(bytes){
     }catch(e){users.forEach(function(u){
       u.wallet={migrated:false,coins:0,derivedBase:0};});}
   }
+  /* 新手任務尾段（舊碼冇呢段就由零開始；呢段壞咗都唔影響其他進度） */
+  users.forEach(function(u){u.nq=freshNewbie();});
+  if(freeTailParsed&&peekVarintAt(pos)===NQ_TAIL_MAGIC){
+    try{
+      getVarint();
+      var nqVer=getVarint();
+      if(nqVer===1){
+        var parsedNq=users.map(function(){
+          return nqUnpack(getVarint()&255,getVarint()&255,getVarint()&7);
+        });
+        users.forEach(function(u,i){u.nq=parsedNq[i];});
+      }
+    }catch(e){users.forEach(function(u){u.nq=freshNewbie();});}
+  }
   users.forEach(function(u){
     var ownedIds=redemptions.filter(function(r){return r.userId===u.id;})
       .map(function(r){return r.rewardId;});
@@ -9453,6 +9892,7 @@ function mergeSave(code){
       }
       /* 學習三件套合併：取較高進度，錯題聯集，唔重複計獎勵 */
       mergeLearn(match,iu);
+      mergeNewbie(match,iu);
       /* 小作文合併：兩邊作文聯集，同一篇唔重複，保留最新 20 篇 */
       var mergedEssays=ensureEssays(match).slice();
       ensureEssays(iu).forEach(function(e){
@@ -9498,6 +9938,7 @@ function mergeSave(code){
           :{mode:2,salt:[],hash:[],hint:""},
         card:iu.card?cloneCard(iu.card):freshCard(),
         essays:ensureEssays(iu).slice(),
+        nq:cloneNewbie(iu),
         wallet:(function(){var w=ensureWallet(iu);
           return {migrated:w.migrated,coins:w.coins,derivedBase:w.derivedBase};})(),
         badgesEarned:(iu.badgesEarned||[]).slice()};
@@ -12277,6 +12718,13 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+{id:"2026-12-20-newbie-quests-guide-cards",date:"2026年12月20日",
+title:"⭐⭐【高亮】🎒 新手任務清單登場＋📖 教學頁改圖文卡",
+titleEn:"⭐⭐ [Highlighted] 🎒 Newbie Quests checklist + 📖 Guide page is now visual cards",
+items:["🎒 主頁新增「新手任務」清單，一共 8 個小任務：完成第一個成長任務、去知識探險隊探險一次、睇排名、換名片造型、去商店睇下、做每日任務、加朋友／睇訊息、睇教學卡。每個任務完成咗會自動打勾，撳「領 🪙20」就有 20 金幣；8 個全部完成再有 🎉 全完成獎勵 🪙100。每個獎勵只領一次，進度跟帳戶雲端同步，換裝置都唔會重複領。已經玩開嘅朋友唔使由頭做：做過嘅任務會自動打勾，返主頁領返獎勵就得。清單可以收埋，全部完成領埋獎勵之後仲可以成張卡收起，唔會阻住主頁。",
+"📖 「教學」頁改做圖文卡：每張卡有圖示、標題同一句簡介，撳一下先展開詳細內容，唔使再碌好長先搵到想睇嗰 part。上面有分類掣（全部／點玩／獎勵／帳戶／家長睇）同搜尋框，中文英文關鍵字都搜到（例如打「存檔」或者「coins」）。家長想睇帳戶、存檔碼、雲端同步同呈分試，撳「家長睇」就一次過睇晒。原本教學內容全部保留，仲加咗新手任務、知識探險隊、商店共用錢包、朋友訊息、合併帳戶雲端同家長指南幾張新卡。"],
+itemsEn:["🎒 A Newbie Quests checklist is now on the home page, with 8 little quests: finish your first Growth Quest, explore Knowledge Explorers once, view Rankings, customise your card, look in the Shop, do a Daily Task, add friends / check messages, and read a Guide card. Each quest ticks itself when done — tap Claim for 20 coins, and finishing all 8 earns a 🎉 100-coin bonus. Every reward can be claimed only once, progress syncs with your cloud account, and switching devices never lets you claim twice. Already playing? Quests you have done before are ticked automatically — just claim the rewards on the home page. The checklist collapses, and after claiming everything you can hide the whole card.",
+"📖 The Guide page is now visual cards: each card has an icon, a title and a one-line summary, and tapping it opens the full details, so you no longer scroll through one long page. Use the category chips (All / How to play / Rewards / Account / For parents) or the search box — Chinese and English keywords both work (try searching coins). Parents can tap For parents for account, save-code, cloud-sync and mock-paper information in one place. All the original guide content is kept, with new cards for Newbie Quests, Knowledge Explorers, the shared-wallet Shop, friends and messages, merged cloud accounts, and a parents' guide."]},
 {id:"2026-12-20-growth-quests-rename",date:"2026年12月20日",
 title:"🌱 「考試」改名做「成長任務」：慢慢玩，唔使驚",
 titleEn:"🌱 Exam is now Growth Quests: take it easy, no need to worry",
@@ -23859,6 +24307,7 @@ function renderMain(){
   if(ui.session){app.innerHTML=xmasSnowHtml()+testerBannerHtml()+examHtml()+sideTabsHtml()+
     essayDrawerHtml(u);overlay.innerHTML="";bindExam();bindEssay(u);
     bindEssayDrawer();return;}
+  if(!ui.finished)nqVisitTab(u,ui.tab);
   var renderDailyDone=ui.finished?[]:checkDaily(u);
   if(renderDailyDone.length)setTimeout(function(){
     toast(dailyDoneText(renderDailyDone)+"。已自動存喺呢部裝置！");},60);
@@ -26193,6 +26642,7 @@ function homeHtml(u){
     "</div>"+
     '<button type="button" class="btn btn-gold btn-block" id="home-card-btn" style="margin-top:.85rem">🪪 設計我的個人名片（造型・穿著・貼紙佈置）</button>'+
     "</section>"+
+  newbieQuestsHtml(u)+
   '<div class="save-banner"><span style="font-size:1.6rem" aria-hidden>🔑</span>'+
     '<div class="flex1"><b>📱 已自動存喺呢部裝置</b><div class="dim small">更新頁面或者重開都會即刻接續進度；撳「一鍵存檔」生成存檔碼，作備份同換裝置時用。</div></div>'+
     '<button type="button" class="btn btn-gold" id="copy-save-quick" style="padding:.55rem 1rem">💾 一鍵存檔</button>'+
@@ -26323,6 +26773,7 @@ function historyRowHtml(a,showUser){
 }
 function bindHome(u){
   bindTreeButtons(u);
+  bindNewbieQuests(u);
   app.querySelectorAll("[data-home-grade]").forEach(function(b){
     b.addEventListener("click",function(){
       var picked=Number(b.getAttribute("data-home-grade"));
@@ -32576,8 +33027,24 @@ function guideHtml(u){
       return '<li><span class="step-num num" aria-hidden>'+(i+1)+"</span><span>"+s+"</span></li>";
     }).join("")+"</ol>";
   }
+  var guideEn=nqEn();
   function sec(id,title,inner){
-    return '<section class="card guide-sec" id="'+id+'" style="padding:1.25rem"><h2>'+title+"</h2>"+inner+"</section>";
+    var meta=GUIDE_META[id]||{cat:"play",icon:"📖",zh:title,en:title,
+      sumZh:"撳一下展開詳細內容",sumEn:"Tap to expand",kw:""};
+    return '<section class="card guide-sec guide-card" id="'+id+
+      '" data-guide-cat="'+meta.cat+'" data-guide-kw="'+
+      esc(meta.zh+" "+meta.en+" "+meta.sumZh+" "+meta.sumEn+" "+meta.kw)+
+      '" style="padding:1.1rem 1.25rem">'+
+      '<button type="button" class="guide-card-head" data-guide-toggle="'+id+
+      '" aria-expanded="false" aria-controls="'+id+'-detail">'+
+      '<span class="guide-card-ico" aria-hidden>'+meta.icon+"</span>"+
+      '<span class="guide-card-main"><b style="font-size:1.12rem;line-height:1.5">'+
+      esc(guideEn?meta.en:meta.zh)+"</b>"+
+      '<span class="dim small" style="display:block;line-height:1.65;margin-top:.15rem">'+
+      esc(guideEn?meta.sumEn:meta.sumZh)+"</span></span>"+
+      '<span class="guide-card-chev" aria-hidden>▾</span></button>'+
+      '<div class="guide-card-detail" id="'+id+'-detail" hidden>'+
+      "<h2>"+title+"</h2>"+inner+"</div></section>";
   }
   function faq(q,a){
     return '<details class="faq"><summary>'+q+"</summary><p class=\"small\">"+a+"</p></details>";
@@ -32590,9 +33057,8 @@ function guideHtml(u){
   var stickers=SHOP_STICKERS.length;
   var freeStickers=CARD_STICKERS.filter(function(s){return s.source==="free";}).length;
   var avatarItems=STAGE_AVATARS;
-  var jump=[["guide-start","🚀 快速開始"],["guide-tester","🧪 測試員"],["guide-notice","📣 更新通告"],["guide-exam","✏️ 點做任務"],["guide-level","⚔️ 等級難度"],
-    ["guide-bank","📚 題庫溫習"],["guide-rewards","✨ 獎勵"],["guide-xmas","🎄 聖誕限定"],["guide-card","🪪 個人名片"],["guide-tree","🌱 小樹苗"],["guide-music","🎵 編曲"],["guide-essay","✍️ 小作文"],["guide-p6","🎓 升中專區"],["guide-rank","🏆 排名"],["guide-save","🔑 存檔教學"],
-    ["guide-users","👥 多位用戶"],["guide-faq","❓ 常見問題"]];
+  if(!ui.guideCat)ui.guideCat="all";
+  if(ui.guideQuery==null)ui.guideQuery="";
   var h='<div class="stack">';
   if(!u){
     h+='<div><button type="button" class="btn btn-ghost" id="guide-back-btn">‹ 返回，建立用戶／載入存檔</button></div>';
@@ -32600,11 +33066,28 @@ function guideHtml(u){
   h+='<section class="paper center" style="padding:1.6rem 1.2rem">'+
     '<div style="font-size:3.2rem" aria-hidden>📖</div>'+
     '<h1 style="font-size:1.7rem">🌱 小樹苗學堂大冒險<br><span style="font-size:1.05rem">APP 教學</span></h1>'+
-    '<p class="dim" style="max-width:26rem;margin:.6rem auto 0;line-height:1.85">呢頁一次講清點玩：點建立用戶、點做任務、等級同獎勵點計、小樹苗點養、排名點睇，仲有最重要嘅<b>存檔教學</b>——點一鍵存檔保管進度、點載入接續、點用朋友嘅存檔碼更新排名。</p>'+
-    '<div class="chip-row" style="justify-content:center;margin-top:1rem" role="group" aria-label="教學章節">'+
-    jump.map(function(j){
-      return '<button type="button" class="chip" data-guide-jump="'+j[0]+'">'+j[1]+"</button>";
-    }).join("")+"</div></section>"+
+    '<p class="dim" style="max-width:26rem;margin:.6rem auto 0;line-height:1.85">'+
+    (guideEn
+      ?"Tap a card to open its details. Use the categories or search (Chinese and English both work) to find what you need — account, save codes and cloud sync included."
+      :"撳一張卡就展開詳細內容。用分類或者搜尋（中文英文都得）搵你想睇嗰 part，帳戶、存檔碼同雲端同步都有。")+
+    "</p>"+
+    '<div style="max-width:26rem;margin:1rem auto 0;text-align:left">'+
+    '<input type="search" id="guide-search" class="guide-search" autocomplete="off" '+
+    'placeholder="'+(guideEn?"🔍 Search the guide, e.g. coins / 存檔":"🔍 搜尋教學，例如：存檔 / coins")+
+    '" aria-label="'+(guideEn?"Search the guide":"搜尋教學")+'" value="'+esc(ui.guideQuery)+'">'+
+    '<div class="chip-row" style="justify-content:center;margin-top:.8rem" role="group" aria-label="'+
+    (guideEn?"Guide categories":"教學分類")+'">'+
+    GUIDE_CATS.map(function(c){
+      return '<button type="button" class="chip guide-cat-chip" data-guide-cat="'+c.id+
+        '" aria-pressed="'+(ui.guideCat===c.id)+'">'+c.icon+" "+
+        esc(guideEn?c.en:c.zh)+"</button>";
+    }).join("")+"</div>"+
+    '<p class="dim small center" id="guide-count" style="margin:.7rem 0 0;font-weight:700"></p>'+
+    "</div></section>"+
+    '<section class="card center" id="guide-empty" hidden style="padding:1.25rem">'+
+    '<p style="margin:0;font-weight:900">🔍 '+
+    (guideEn?"No cards match. Try another keyword or category."
+             :"搵唔到啱嘅卡，試下其他關鍵字或者分類。")+"</p></section>"+
 
   sec("guide-start","🚀 快速開始：三步開考",
     steps([
@@ -32614,6 +33097,15 @@ function guideHtml(u){
     ])+
     '<p class="guide-note small" style="margin:1rem 0 0">🧭 <b>底部點揀頁？</b>底部一排只有 6 個選擇（預設成長任務、知識探險隊、學習、排名、獎勵、更多），其餘頁面撳「更多」用大格面板揀，唔使逼埋一排咁難撳。底部同「更多」都可以自己排：<b>長按底部按鈕滿 3 秒</b>（會有紅色進度條）拖動排序；<b>長按「更多」入面任何一格滿 3 秒</b>，就可以拖出到底部想要嘅位置放手，嗰格原本嘅按鈕會換入「更多」（「更多」本身會留喺底部）；短按照常跳頁，唔會誤觸。長按期間慢慢拖郁都唔會取消，等紅色進度條行滿就進入拖動。每位用戶嘅頁面選擇各自自定、互不影響：次序按每位用戶分開記喺呢部裝置，切換角色就用返嗰位用戶自己嗰排。想排返原本次序就撳「更多」入面嘅「還原預設底部同「更多」排序」（只還原自己嗰份）。</p>'+
     '<p class="guide-note small" style="margin:1rem 0 0">🔑 <b>之前玩過？</b>用返同一部裝置、同一瀏覽器打開，會自動接續進度，唔使重新建立用戶。換咗裝置或者清除咗瀏覽器資料，就喺歡迎頁下面、或者「存檔」頁嘅「載入存檔碼接續進度」，貼返你保管嘅自己存檔碼，再輸入你嘅自定密碼，就可以接續成績、金幣、徽章、小樹苗同個人名片。</p>')+
+
+  sec("guide-newbie","🎒 新手任務清單：8 個小任務，逐個領金幣",
+    steps([
+      "<b>喺邊度睇</b>：「成長任務」主頁頂部有「🎒 新手任務」卡，顯示完成進度（例如 3 / 8），可以撳「收埋」摺起，唔阻主頁。",
+      "<b>8 個任務</b>：完成第一個成長任務、去知識探險隊探險一次、睇排名、換名片造型、去商店睇下、做每日任務、加朋友／睇訊息、睇教學卡。每個任務旁邊有「去做 →」，一撳跳去嗰頁。",
+      "<b>自動打勾</b>：做完任務會自動 ✅，唔使自己申報。已經玩開嘅朋友，做過嘅任務（例如做過卷、探險過、換過名片造型、做過每日任務）會自動打勾，唔使由頭做。",
+      "<b>領獎勵</b>：打咗勾嘅任務撳「領 🪙20」就有 20 金幣入共用錢包；8 個全部完成再撳「領全完成獎勵 🪙100」。每個獎勵只領一次，進度跟帳戶雲端同步，換裝置都唔會重複領。",
+      "<b>完成之後</b>：領埋全完成獎勵，可以撳「收埋呢張卡」成張收起，之後唔會再彈出嚟提你。"
+    ])) +
 
   sec("guide-tester","🧪 測試員帳號已取消",
     steps(["測試員帳號同測試者入口已取消，唔再有免密碼測試模式。請用自己嘅合併帳戶（角色名＋密碼）登入，進度照常保留同自動同步。"])) +
@@ -32635,6 +33127,15 @@ function guideHtml(u){
       "<b>逐題作答</b>：撳選項作答，可以用「上一題／下一題」或者下面嘅題號圓圈跳題，改答案都得。右上角會計時，但<b>冇時限</b>，唔使趕；用時短又合格，仲有機會解鎖速度徽章。佩戴緊稱號嗰陣，卷頂會顯示你嘅稱號能力同特效：去錯型每題有機率自動去掉一個錯誤選項（機率 0.5%–5%），提示型就可以自己揀時機撳「使用提示」主動去掉一個錯誤選項（每份卷只可用一次，留返俾最難嗰題；下一份卷先重新有得用）；其餘類型（經驗／金幣／養分／挑戰／專精／幸運／連對／逆轉）喺交卷嗰陣結算，成績頁會列明觸發咗咩。被去掉嘅選項會劃線兼標明「✕ 已去掉」，唔使揀。",
       "<b>交卷</b>：去到最後一題撳「交卷」。如果仲有題未答，會先提醒你——未答嘅題目會當錯，確定先好交。中途撳左上角 ✕ 離開，今次答案唔會被記錄。",
       "<b>睇成績同檢討</b>：滿分 <b>100 分</b>（按答對比例計），<b>60 分或以上合格</b>，90 分以上三粒星、70 分以上兩粒星、60 分以上一粒星。成績頁有逐題檢討：邊題啱、邊題錯、正確答案同解釋，溫返錯題先進步得快。"
+    ])) +
+
+  sec("guide-elite","🗺️ 知識探險隊：仿名校題型練習",
+    steps([
+      "<b>係咩嚟</b>：仿名校常見題型格式同難度嘅自製練習，題目全部係本 App 原創題庫精選，<b>唔係任何學校嘅真題，唔抄原文，亦唔會用真學校名</b>。慢慢玩，唔係真考試，答錯入錯題本再溫就得。",
+      "<b>有幾多探險</b>：小一至小四每科 2 個、小五小六每科 3 個（中英數常），中一中英數常加科學每科 2 個，合共 66 個。小一小二每個 20 題，小三至中一 25 題，滿分 100 分；最難約三成題有 ⭐ 標記。",
+      "<b>點入去</b>：底部「🗺️ 知識探險隊」（喺成長任務隔籬），或者主頁橫額「出發探險 →」。揀年級同科目，撳「出發探險」就開始；同一個探險題目固定，隔一排再做可以睇到進步咗幾多。",
+      "<b>年級門檻</b>：只可以玩自己年級或以下嘅探險，小六可以試中一探險，中一可以玩全部；未開嘅顯示 🔒，升到嗰個年級先開。",
+      "<b>成績點計</b>：同成長任務一樣，成績、錯題本、弱項分析、獎勵同排名照常記錄；數學探險有列式草稿幫手列式（只列式，唔會計答案）。"
     ])) +
 
   sec("guide-bank","📚 題庫溫習：考之前先溫書",
@@ -32683,6 +33184,14 @@ function guideHtml(u){
       '<li><span class="tick" aria-hidden>🎄</span><span><b>聖誕限定兌換（12月15日至12月26日）</b>：任務收集 🍬🔔🌟❄️🎁 五種物資，去「獎勵」頁頂兌換 '+XMAS_ALL_ITEMS.length+' 件限定成就、稱號、徽章同貼紙。詳見下面「🎄 聖誕限定活動」章節。</span></li>'+
       '<li><span class="tick" aria-hidden>🎁</span><span><b>成長階段頭像（每級送一款）</b>：「獎勵」頁「🎁 成長階段頭像」列出全部款式，包括未解鎖——小樹苗每去到一個新成長階段就自動送一款新頭像，唔使金幣、唔使撳領取；未解鎖款式標 🔒 同所需成長點，可以預先查看名稱同外型，但未解鎖唔可以裝備，長到嗰個階段自動得到。撳已得到款式嘅「裝備頭像」就換做用戶頭像，隨時可再換。</span></li>'+
     "</ul>") +
+
+  sec("guide-shop","🛍️ 商店同共用錢包：金幣、星塵點用",
+    steps([
+      "<b>共用錢包</b>：小樹苗同魔法島用同一個金幣錢包，喺邊個 App 賺到金幣，兩個 App 都使得到，餘額會自動同步。",
+      "<b>商店賣咩</b>：去「更多 → 商店」，用金幣換稱號、貼紙、衫款同鞋；部分限定款要用魔法島星塵 ✨。買咗嘅衫同鞋即刻著上名片角色，貼紙去名片佈置。",
+      "<b>金幣換星塵</b>：500 金幣可以買 1 粒魔法島星塵，買返嚟嘅星塵唔計魔法島每日賺星塵上限。",
+      "<b>唔夠錢點算</b>：商店會寫明仲差幾多金幣／星塵，做多幾個成長任務、每日任務同新手任務就儲到，唔使急。"
+    ])) +
 
   sec("guide-xmas","🎄 聖誕限定活動：任務收集物資，兌換限定成就、稱號、徽章同貼紙（12月15日至12月26日）",
     '<p class="small" style="margin:.5rem 0 0">聖誕節期間成個 APP 都會有聖誕氣氛——落雪、彩帶邊框，連小樹苗都會掛上燈飾同星星。活動由 <b>12月15日</b>去到 <b>12月26日晚上11:59</b>，期間做任務會得到唔同嘅對換物資，用嚟兌換 <b>'+XMAS_ALL_ITEMS.length+' 件聖誕限定獎勵</b>：限定成就、限定稱號同限定徽章。活動完咗唔可以再收集同兌換，但換到嘅獎勵會<b>永久保留</b>，稱號照樣可以佩戴喺排名榜。</p>'+
@@ -32755,10 +33264,33 @@ function guideHtml(u){
       "<b>圖片存喺邊？</b>圖片同資料只會存喺<b>你呢部裝置</b>，唔會上載去任何地方，亦唔會包入存檔碼。換裝置或者清除瀏覽器資料就要重新上載，所以整好 PDF 之後，記得即刻下載保管。專區入面仲有準備進度同面試小貼士，提你邊啲文件未齊。"
     ])) +
 
+  sec("guide-past","📄 呈分試仿卷：俾家長同小五小六同學參考",
+    steps([
+      "<b>係咩嚟</b>：2023、2024、2025 年度仿卷，涵蓋小五下學期、小六上學期、小六下學期，中、英、數、常四科合共 36 份，每份 20 題、滿分 100 分。題目係按呈分試格式自製嘅仿卷，<b>唔係真題</b>，唔好當真試卷咁緊張。",
+      "<b>點入去</b>：「更多 → 呈分試」，成長任務主頁亦有入口。每份標明建議作答時間同分部格式，數學／常識仿卷跟主頁試卷語言選擇。",
+      "<b>點用先好</b>：當模擬練習咁限時做一次，之後睇逐題檢討同錯題本，知道邊個課題要加強；唔好一日做晒 36 份，慢慢嚟先記得入腦。"
+    ])) +
+
   sec("guide-rank","🏆 排名點睇",
     '<p class="small" style="margin:.5rem 0 0">「排名」頁會列出<b>呢份存檔入面所有用戶</b>嘅成績，有頒獎台同完整名次，仲有最近成績記錄。可以按<b>年級</b>、<b>科目</b>篩選，再用<b>加權平均分／最高分／總分／任務次數</b>嚟排。平均分榜用加權分＝平均分×卷數÷（卷數＋5），最少 5 卷先入榜，未夠會寫明仲差幾多卷。自己嘅名次會標住「你」。管理員帳戶「衰魚」唔計入任何排名（成績、編曲同最近記錄都唔會出現），其他人嘅名次唔受影響。</p>'+
     '<p class="small" style="margin:.5rem 0 0">👑 每位用戶佩戴緊嘅<b>稱號會顯示喺名字旁邊</b>，頒獎台、名次同最近成績記錄都睇得到。想佩戴或者換稱號，去「我的」頁「👑 稱號佩戴」揀；朋友用你最新存檔碼更新排名之後，佢嗰邊都會睇到你嘅稱號。撳名次旁邊嘅「🪪 名片」，仲可以睇每位用戶自己設計嘅個人名片。</p>'+
     '<p class="guide-note small" style="margin:1rem 0 0">👀 <b>其他人考完，你會唔會自動睇到？唔會。</b>呢個分享版冇中央帳戶同步，每個人嘅成績只存在自己裝置同存檔碼入面，考完唔會自動傳送畀任何人。想一齊鬥排名有三個方法：<b>①</b> 用同一部機輪流考（同一份存檔加多位用戶），排名即時一齊計；<b>②</b> 見面用 <b>QR Code</b> 交換名片同排名——顯示 QR Code，朋友用手機相機影低佢，再撳「📸 影相後上載朋友 QR」上載嗰張相就會自動更新，唔使複製貼上；<b>③</b> 朋友將佢串文字存檔碼（HK3. 開頭，同登入嗰串共用）傳畀你，你用「用別人存檔碼更新排名」合併入嚟。QR 同文字碼都唔使密碼（下面存檔教學有詳細步驟）。</p>')+
+
+  sec("guide-chat","💬 朋友同即時訊息：大堂、私訊同舉報",
+    steps([
+      "<b>點入去</b>：撳畫面上面嘅 💬 浮動圓圈（可以拖去順手位置），小樹苗同魔法島共用同一個訊息系統。",
+      "<b>大堂同私訊</b>：大堂所有登入朋友都睇到，內容保留 48 小時就會自動刪除；私訊要先加好友、對方接受咗先用到，私訊內容會保留。",
+      "<b>加朋友</b>：喺 💬 入面撳「👥 朋友」，可以睇邊個在線（開緊小樹苗定魔法島）、送好友申請同接受申請。",
+      "<b>禮貌守則</b>：禁粗口、色情同言語人身攻擊，唔好傳密碼或私人資料。見到唔好嘅訊息撳「🚨 舉報」，App 會即刻自動判斷：真係違規先刪訊息＋禁言（24 小時／3 日／7 日），正常訊息唔刪唔禁言；被罰可以撳「🙋 反駁」俾管理員衰魚處理。衰魚平時唔會睇大家私訊，只有被舉報嗰句先會俾佢處理。"
+    ])) +
+
+  sec("guide-cloud","☁️ 合併帳戶同雲端同步：一個密碼，兩個 App",
+    steps([
+      "<b>一個帳戶</b>：角色名＋密碼就係你嘅合併帳戶，登入小樹苗之後，魔法島用同一個名同密碼就入到；兩個 App 進度分開計，金幣錢包共用。",
+      "<b>自動同步</b>：登入一次就會記住，進度自動同步去雲端，排名自動更新，唔使再成日下載／上傳存檔碼。換裝置用返同一個名同密碼登入，進度就返晒嚟。",
+      "<b>舊存檔碼上雲端</b>：有舊 HK3. 存檔碼嘅朋友，撳 ☁️ 喺金色高亮區貼上舊碼，輸入角色密碼撳「預覽」核對，再撳「確認載入並同步雲端」。舊過雲端嘅碼唔會令進度倒退，密碼唔啱就乜都唔會載入。",
+      "<b>存檔碼仲有咩用</b>：而家存檔碼主要係第一次匯入同緊急備份；平時靠雲端同步就夠。密碼要記住，唔好傳俾任何人。"
+    ])) +
 
   sec("guide-save","🔑 存檔教學（最重要！）",
     '<h3 style="margin-top:.9rem">裝置自動存檔＋一串存檔碼，點分工？</h3>'+
@@ -32868,6 +33400,14 @@ function guideHtml(u){
       "做題係供養，會儲起養分，但養分唔會自動變成長——要去「樹苗」頁親手撳「手動淋水」，樹苗先吸收養分長大。做任務會引來害蟲，害蟲會偷食養分；去「樹苗」頁玩中英數混合挑戰，中文成語、英文串字、數學心算交錯出題，總成績 60 分或以上（9 題答啱 6 題或以上）就除 1 隻蟲並加 2 點養分，唔使全部答對；未夠 60 分，今局唔除蟲、唔加養分。最好先除蟲、後淋水，養分就唔會俾蟲偷食。")+
     "</div>") +
 
+  sec("guide-parent","👨‍👩‍👧 家長睇：點睇小朋友進步",
+    steps([
+      "<b>睇成績同排名</b>：「排名」頁睇頒獎台同名次，平均分榜用加權分（平均分×卷數÷（卷數＋5）），最少 5 卷先入榜，唔會做一份高分就霸榜。管理員「衰魚」唔計入任何排名。",
+      "<b>睇弱項</b>：「學習」頁有弱項分析（逐科逐課題答對率）同錯題本（答錯自動入本，連續兩日答對先畢業），最啱用嚟知小朋友邊度要加強，唔使淨係睇分數。",
+      "<b>睇習慣</b>：每日任務完成情況同連續日數、小樹苗成長階段同森林，都睇到小朋友有冇持續練習；知識探險隊同呈分試仿卷嘅最佳成績亦有記錄。",
+      "<b>帳戶同備份</b>：小朋友用合併帳戶登入，進度自動雲端同步；存檔碼（HK3.）同密碼係緊急備份，建議家長幫手保管一份喺安全地方，密碼唔好公開。舊存檔碼上雲端、呈分試同升中專區嘅說明，喺「家長睇」分類入面一次過睇晒。"
+    ])) +
+
   sec("guide-flow","🌈 每次玩嘅標準流程",
     steps([
       "<b>開 APP</b>：有自己存檔碼就先貼入再輸入自定密碼載入接續；未有就申請帳戶並設定密碼。",
@@ -32895,10 +33435,58 @@ function bindGuide(){
   if(back)back.addEventListener("click",function(){
     ui.showGuide=false;window.scrollTo(0,0);render();});
   var reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function expandCard(card,open){
+    if(!card)return;
+    var head=card.querySelector("[data-guide-toggle]");
+    var detail=card.querySelector(".guide-card-detail");
+    if(detail)detail.hidden=!open;
+    if(head)head.setAttribute("aria-expanded",open?"true":"false");
+  }
+  app.querySelectorAll("[data-guide-toggle]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var card=document.getElementById(b.getAttribute("data-guide-toggle"));
+      var detail=card?card.querySelector(".guide-card-detail"):null;
+      expandCard(card,detail?detail.hidden:true);
+    });});
+  var cards=Array.prototype.slice.call(app.querySelectorAll(".guide-card"));
+  function applyGuideFilter(){
+    var cat=ui.guideCat||"all",query=ui.guideQuery||"",shown=0;
+    cards.forEach(function(card){
+      var text=(card.getAttribute("data-guide-kw")||"")+" "+(card.textContent||"");
+      var match=guideCardMatch(cat,query,card.getAttribute("data-guide-cat"),text);
+      card.style.display=match?"":"none";
+      if(match){
+        shown++;
+        if(String(query).trim())expandCard(card,true);
+      }
+    });
+    var count=document.getElementById("guide-count");
+    if(count)count.textContent=nqEn()
+      ?("Showing "+shown+" of "+cards.length+" cards")
+      :("顯示緊 "+shown+" / "+cards.length+" 張卡");
+    var empty=document.getElementById("guide-empty");
+    if(empty)empty.hidden=shown>0;
+    app.querySelectorAll("[data-guide-cat]").forEach(function(b){
+      if(b.classList.contains("guide-cat-chip"))
+        b.setAttribute("aria-pressed",b.getAttribute("data-guide-cat")===cat?"true":"false");
+    });
+  }
+  app.querySelectorAll(".guide-cat-chip").forEach(function(b){
+    b.addEventListener("click",function(){
+      ui.guideCat=b.getAttribute("data-guide-cat");
+      applyGuideFilter();
+    });});
+  var search=document.getElementById("guide-search");
+  if(search)search.addEventListener("input",function(){
+    ui.guideQuery=search.value;
+    applyGuideFilter();
+  });
+  applyGuideFilter();
   app.querySelectorAll("[data-guide-jump]").forEach(function(b){
     b.addEventListener("click",function(){
       var el=document.getElementById(b.getAttribute("data-guide-jump"));
-      if(el)el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});
+      if(el){expandCard(el,true);
+        el.scrollIntoView({behavior:reduce?"auto":"smooth",block:"start"});}
     });});
   app.querySelectorAll("[data-guide-go]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -32915,7 +33503,7 @@ function bindGuide(){
   if(ui.guideAnchor){
     var target=document.getElementById(ui.guideAnchor);
     ui.guideAnchor=null;
-    if(target)target.scrollIntoView({block:"start"});
+    if(target){expandCard(target,true);target.scrollIntoView({block:"start"});}
     else window.scrollTo(0,0);
   }else{
     window.scrollTo(0,0);
