@@ -180,6 +180,10 @@ async function ensureTablesOnce(db) {
     "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, app TEXT NOT NULL, " +
     "created_at INTEGER NOT NULL, seen_at INTEGER)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS limited_sticker_grants (" +
+    "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, " +
+    "granted_at INTEGER NOT NULL, source TEXT NOT NULL DEFAULT '')").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS group_rooms (" +
     "code TEXT PRIMARY KEY, host_key TEXT NOT NULL, state TEXT NOT NULL, " +
     "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
@@ -1201,6 +1205,48 @@ async function handleAdminStats(request, env) {
     };
   }
   return json(out);
+}
+
+/* ---------- 限定貓貼紙（衰魚直接有；豆豆／玥希解鎖第一棵智慧古樹後登記） ---------- */
+const LIMITED_CAT_NAME_KEYS = new Set(["衰魚", "豆豆", "玥希"].map(nameKey));
+async function handleLimitedCatClaim(request, env) {
+  const account = await authenticate(request, env.DB, "sapling", { light: true });
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  if (!LIMITED_CAT_NAME_KEYS.has(account.name_key))
+    return err("呢張限定貼紙只限衰魚、豆豆、玥希。", 403);
+  if (account.name_key === nameKey("衰魚"))
+    return json({ ok: true, eligible: true, already: true });
+  const body = await readJsonBody(request);
+  const forestTrees = Math.floor(Number(body && body.forestTrees) || 0);
+  const growth = Math.floor(Number(body && body.growth) || 0);
+  if (forestTrees < 1 && growth < 2180)
+    return err("未解鎖第一棵智慧古樹。", 403, { eligible: false });
+  const existing = await env.DB.prepare(
+    "SELECT name_key, granted_at FROM limited_sticker_grants WHERE name_key = ?")
+    .bind(account.name_key).first();
+  if (existing)
+    return json({ ok: true, eligible: true, already: true,
+      grantedAt: existing.granted_at });
+  const now = Date.now();
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO limited_sticker_grants " +
+    "(name_key, name, granted_at, source) VALUES (?, ?, ?, ?)")
+    .bind(account.name_key, account.name, now,
+      forestTrees >= 1 ? "forest" : "growth").run();
+  return json({ ok: true, eligible: true, already: false, grantedAt: now });
+}
+async function handleLimitedCatStatus(request, env) {
+  const account = await authenticate(request, env.DB, "magic", { light: true });
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  if (!LIMITED_CAT_NAME_KEYS.has(account.name_key))
+    return json({ ok: true, eligible: false, limited: false });
+  if (account.name_key === nameKey("衰魚"))
+    return json({ ok: true, eligible: true, limited: true });
+  const row = await env.DB.prepare(
+    "SELECT granted_at FROM limited_sticker_grants WHERE name_key = ?")
+    .bind(account.name_key).first();
+  return json({ ok: true, eligible: !!row, limited: true,
+    grantedAt: row ? row.granted_at : null });
 }
 
 async function handleSaplingState(request, env) {
@@ -2555,6 +2601,8 @@ export async function onRequest(context) {
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
     if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
+    if (path === "/api/limited-cat/claim" && request.method === "POST") return handleLimitedCatClaim(request, env);
+    if (path === "/api/limited-cat" && request.method === "GET") return handleLimitedCatStatus(request, env);
     if (path === "/api/wallet" && request.method === "GET") return handleWalletGet(request, env);
     if (path === "/api/wallet/sync" && request.method === "POST") return handleWalletSync(request, env);
     if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
