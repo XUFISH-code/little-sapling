@@ -12174,6 +12174,13 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-ancient-tree-custom-sticker",date:"2026年12月19日",
+   title:"🌳🎨 培育智慧古樹獎勵：每棵可定制一張專屬貼紙",
+   titleEn:"🌳🎨 Grow a Wisdom Ancient Tree, get a custom sticker",
+   items:["「樹苗」頁成長階段「智慧古樹」加咗說明：每培育一棵智慧古樹，可搵衰魚定制一張專屬貼紙，只有自己先睇到。",
+     "即係每完成一棵樹（成長達 2180 點長成智慧古樹），就可以搵衰魚講你想要咩圖案，定制一張屬於你自己嘅貼紙；培育第二棵、第三棵，每棵都可以再定制多一張。"],
+   itemsEn:["The Wisdom Ancient Tree stage on the Sapling page now explains: for every Wisdom Ancient Tree you grow, you can ask the admin to make you one custom sticker that only you can see.",
+     "Each time you complete a tree (reach 2,180 growth and become a Wisdom Ancient Tree), tell the admin what picture you want and get your own sticker; your second, third and later trees each earn one more."]},
   {id:"2026-12-19-limited-three-stickers",date:"2026年12月19日",
    title:"🐱【限定貼紙】三張限定貼紙登場",
    titleEn:"🐱 Three limited stickers are here",
@@ -23224,6 +23231,9 @@ I18N_PAIRS.push(
 ["魔法島","Magic Island"],["小樹苗","Little Sapling"],["手動處理","manual action needed"],
 ["最新雲端進度","latest cloud progress"],["唔使手動","no manual action needed"]
 );
+I18N_PAIRS.push(
+["🎨 每培育一棵智慧古樹，可搵衰魚定制一張專屬貼紙，只有自己先睇到。","🎨 For every Wisdom Ancient Tree you grow, ask the admin to make you one custom sticker that only you can see."]
+);
 var I18N_SORTED=(function(){
   var seen={},out=[];
   I18N_PAIRS.concat(Object.keys(I18N_EXACT)
@@ -33651,6 +33661,7 @@ function treeHtml(u){
           (got?"已得到頭像 ":"達到後送頭像 ")+gift.emoji+" "+gift.name+"</span>"+
         '<span class="dim small num">成長 '+st.need+" 點"+
           (locked?" · 仲差 "+Math.max(0,st.need-treePeakGrowth(tree))+" 點":"")+"</span>"+
+        (i===TREE_STAGES.length-1?'<span class="small" style="flex-basis:100%;font-weight:800;line-height:1.7;color:var(--green)">🎨 每培育一棵智慧古樹，可搵衰魚定制一張專屬貼紙，只有自己先睇到。</span>':"")+
         (canSeeFutureTree(u)?(i===info.index
           ?'<span class="small" style="font-weight:900;color:var(--green)">👑 而家階段</span>'
           :'<button type="button" class="btn btn-gold" data-admin-tree-stage="'+i+
