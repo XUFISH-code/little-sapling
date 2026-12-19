@@ -222,6 +222,25 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_reports_status ON chat_reports(status, created_at)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS invite_codes (" +
+    "name_key TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, " +
+    "created_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS invite_redemptions (" +
+    "invitee_key TEXT PRIMARY KEY, invitee_name TEXT NOT NULL, " +
+    "inviter_key TEXT NOT NULL, inviter_name TEXT NOT NULL, app TEXT NOT NULL, " +
+    "inviter_coins INTEGER NOT NULL DEFAULT 0, " +
+    "inviter_stardust INTEGER NOT NULL DEFAULT 0, " +
+    "invitee_coins INTEGER NOT NULL DEFAULT 0, " +
+    "invitee_stardust INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_invite_redemptions_inviter " +
+    "ON invite_redemptions(inviter_key, created_at)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS pending_rewards (" +
+    "name_key TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0, " +
+    "stardust INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -362,8 +381,16 @@ async function handleRegister(request, env) {
   }
   const isNewPlayer = !otherRow && key !== ADMIN_NAME_KEY;
   if (isNewPlayer) await recordNewPlayer(env.DB, key, name, app, now);
+  let invite = null;
+  if (isNewPlayer && body.inviteCode) {
+    try {
+      invite = await redeemInvite(env.DB, body.inviteCode, key, name, app, now);
+    } catch (e) {
+      invite = { status: "error" };
+    }
+  }
   const token = await createSession(env.DB, key, app);
-  return json({ ok: true, app, token, name, version: 1, updatedAt: now, merged: !!otherRow, unified: true, isNewPlayer });
+  return json({ ok: true, app, token, name, version: 1, updatedAt: now, merged: !!otherRow, unified: true, isNewPlayer, invite });
 }
 
 async function handleLogin(request, env) {
@@ -591,7 +618,8 @@ async function handleWalletSync(request, env) {
     .bind(requestId).first();
   if (prior) {
     if (prior.name_key !== key) return err("錢包同步編號唔正確。", 409);
-    return walletJson(await getWallet(env.DB, key), { duplicate: true });
+    const inviteApplied = await flushPendingRewards(env.DB, key);
+    return walletJson(await getWallet(env.DB, key), { duplicate: true, inviteApplied });
   }
   const saplingRow = await getAccountRow(env.DB, "sapling", key);
   const magicRow = await getAccountRow(env.DB, "magic", key);
@@ -630,7 +658,8 @@ async function handleWalletSync(request, env) {
       "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
       "result_stardust, created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)")
       .bind(requestId, key, "seed-" + app, coins, coins, now).run();
-    return walletJson(await getWallet(env.DB, key), { seeded: true });
+    const inviteApplied = await flushPendingRewards(env.DB, key);
+    return walletJson(await getWallet(env.DB, key), { seeded: true, inviteApplied });
   }
   const versionField = app === "sapling" ? "sapling_version" : "magic_version";
   if (wallet[versionField] === baseVersion) {
@@ -641,7 +670,9 @@ async function handleWalletSync(request, env) {
         "UPDATE wallets SET magic_coins = ? WHERE name_key = ?")
         .bind(wallet.coins, key).run();
     }
-    return walletJson(wallet, { alreadySynced: true });
+    const inviteApplied = await flushPendingRewards(env.DB, key);
+    return walletJson(await getWallet(env.DB, key),
+      { alreadySynced: true, inviteApplied });
   }
   const baseline = app === "sapling" ? wallet.sapling_derived : wallet.magic_coins;
   // baseline 未有（例如錢包喺魔法島建立、小樹苗第一次報數）：
@@ -662,7 +693,8 @@ async function handleWalletSync(request, env) {
     "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
     "result_stardust, created_at) VALUES (?, ?, ?, ?, 0, ?, NULL, ?)")
     .bind(requestId, key, "sync-" + app, delta, coins, now).run();
-  return walletJson(await getWallet(env.DB, key), { delta });
+  const inviteApplied = await flushPendingRewards(env.DB, key);
+  return walletJson(await getWallet(env.DB, key), { delta, inviteApplied });
 }
 async function handleExchangeStardust(request, env) {
   const body = await readJsonBody(request);
@@ -686,6 +718,7 @@ async function handleExchangeStardust(request, env) {
       coins: prior.result_coins, stardust: prior.result_stardust,
       price: STARDUST_COIN_PRICE });
   }
+  await flushPendingRewards(env.DB, key);
   const wallet = await getWallet(env.DB, key);
   if (!wallet) {
     return err("共用錢包未合併：請先喺小樹苗登入合併帳戶同步一次。", 409,
@@ -770,6 +803,7 @@ async function handleWalletAdminSet(request, env) {
     }
     return walletJson(await getWallet(env.DB, key), { duplicate: true });
   }
+  await flushPendingRewards(env.DB, key);
   const wallet = await getWallet(env.DB, key);
   if (!wallet) {
     return err("共用錢包未合併：請先同步一次共用錢包再改。", 409,
@@ -816,6 +850,241 @@ async function handleWalletAdminSet(request, env) {
     "result_stardust, created_at) VALUES (?, ?, 'admin-set', ?, 0, ?, NULL, ?)")
     .bind(requestId, key, delta, coins, now).run();
   return walletJson(await getWallet(env.DB, key), { delta, magicVersion });
+}
+
+/* ---------- 名片邀請 QR：新玩家註冊成功，邀請者同新玩家都有獎勵 ----------
+   邀請者 +200 共用金幣 +2 星塵；新玩家 +100 金幣 +1 星塵。
+   每位邀請者最多 30 次有獎邀請，防刷帳戶；已登入／合併舊帳戶唔計。
+   獎勵先入 pending_rewards，等共用錢包／魔法島進度齊全先一次過入帳，
+   避免錢包未合併或者魔法島未有進度嗰陣唔見獎勵。 */
+const INVITE_REWARD_CAP = 30;
+const INVITE_REWARDS = {
+  inviterCoins: 200, inviterStardust: 2,
+  inviteeCoins: 100, inviteeStardust: 1,
+};
+function normalizeInviteCode(raw) {
+  return String(raw == null ? "" : raw).toUpperCase()
+    .replace(/[^A-Z0-9]/g, "").slice(0, 16);
+}
+async function getOrCreateInviteCode(db, key, now) {
+  const existing = await db.prepare(
+    "SELECT code FROM invite_codes WHERE name_key = ?").bind(key).first();
+  if (existing) return existing.code;
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let attempt = 0; attempt < 12; attempt++) {
+    let code = "";
+    for (const b of randomBytes(8)) code += alphabet[b % alphabet.length];
+    try {
+      await db.prepare(
+        "INSERT INTO invite_codes (name_key, code, created_at) VALUES (?, ?, ?)")
+        .bind(key, code, now).run();
+      return code;
+    } catch (e) {
+      const row = await db.prepare(
+        "SELECT code FROM invite_codes WHERE name_key = ?").bind(key).first();
+      if (row) return row.code;
+      if (!String(e && e.message || e).match(/unique|constraint/i)) throw e;
+    }
+  }
+  throw new Error("invite code generation failed");
+}
+async function addPendingReward(db, key, coins, stardust, now) {
+  if (!coins && !stardust) return;
+  await db.prepare(
+    "INSERT INTO pending_rewards (name_key, coins, stardust, updated_at) " +
+    "VALUES (?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
+    "coins = coins + excluded.coins, " +
+    "stardust = stardust + excluded.stardust, updated_at = excluded.updated_at")
+    .bind(key, coins, stardust, now).run();
+}
+async function flushPendingRewards(db, key, now = Date.now()) {
+  const empty = { coinsApplied: 0, stardustApplied: 0,
+    pendingCoins: 0, pendingStardust: 0, magicVersion: null, stardust: null };
+  const pending = await db.prepare(
+    "SELECT coins, stardust FROM pending_rewards WHERE name_key = ?")
+    .bind(key).first();
+  if (!pending) return empty;
+  const wantCoins = Math.max(0, Math.floor(Number(pending.coins) || 0));
+  const wantStardust = Math.max(0, Math.floor(Number(pending.stardust) || 0));
+  if (!wantCoins && !wantStardust) return empty;
+  // 先 claim 成份 pending，兩個請求同時 flush 都唔會重複入帳；
+  // 入唔到嘅部分之後加返 pending。
+  const claim = await db.prepare(
+    "UPDATE pending_rewards SET coins = 0, stardust = 0, updated_at = ? " +
+    "WHERE name_key = ? AND coins = ? AND stardust = ?")
+    .bind(now, key, wantCoins, wantStardust).run();
+  if (!(claim && claim.meta && Number(claim.meta.changes || 0))) return empty;
+
+  let coinsApplied = 0;
+  let stardustApplied = 0;
+  let magicVersion = null;
+  let stardustAfter = null;
+  const wallet = await getWallet(db, key);
+  const magicRow = await getAccountRow(db, "magic", key);
+  const newCoins = wallet ? wallet.coins + wantCoins : null;
+  let magicUpdated = false;
+
+  if (magicRow && (wantStardust > 0 || (wallet && wantCoins > 0))) {
+    let magicData = null;
+    try { magicData = JSON.parse(magicRow.snapshot); } catch (e) { magicData = null; }
+    if (magicData && magicData.account) {
+      stardustAfter = Math.max(0,
+        Math.floor(Number(magicData.account.nut) || 0)) + wantStardust;
+      magicData.account.nut = stardustAfter;
+      if (wallet && wantCoins > 0) magicData.account.coins = newCoins;
+      magicData.account.savedAt = now;
+      magicData.at = now;
+      const snap = cleanSnapshot(JSON.stringify(magicData), "magic");
+      if (snap) {
+        const upd = await db.prepare(
+          "UPDATE accounts_magic SET snapshot = ?, version = version + 1, updated_at = ? " +
+          "WHERE name_key = ? AND version = ?")
+          .bind(snap, now, key, magicRow.version).run();
+        if (upd && upd.meta && Number(upd.meta.changes || 0)) {
+          magicUpdated = true;
+          stardustApplied = wantStardust;
+          magicVersion = magicRow.version + 1;
+        } else {
+          stardustAfter = null;
+        }
+      } else {
+        stardustAfter = null;
+      }
+    }
+  }
+
+  if (wallet && wantCoins > 0 && (!magicRow || magicUpdated)) {
+    const upd = await db.prepare(
+      "UPDATE wallets SET coins = ?, magic_coins = ?, magic_version = ?, updated_at = ? " +
+      "WHERE name_key = ? AND coins = ?")
+      .bind(newCoins,
+        magicRow ? newCoins : wallet.magic_coins,
+        magicVersion == null ? wallet.magic_version : magicVersion,
+        now, key, wallet.coins).run();
+    if (upd && upd.meta && Number(upd.meta.changes || 0)) {
+      coinsApplied = wantCoins;
+    } else if (magicUpdated) {
+      // 錢包入唔到就還原魔法島 snapshot，成份獎勵留返 pending
+      await db.prepare(
+        "UPDATE accounts_magic SET snapshot = ?, version = version + 1, updated_at = ? " +
+        "WHERE name_key = ? AND version = ?")
+        .bind(magicRow.snapshot, Date.now(), key, magicVersion).run();
+      magicUpdated = false;
+      stardustApplied = 0;
+      stardustAfter = null;
+      magicVersion = null;
+    }
+  } else if (wallet && wantCoins === 0 && magicUpdated) {
+    await db.prepare(
+      "UPDATE wallets SET magic_version = ?, updated_at = ? WHERE name_key = ?")
+      .bind(magicVersion, now, key).run();
+  }
+
+  const remainCoins = wantCoins - coinsApplied;
+  const remainStardust = wantStardust - stardustApplied;
+  if (remainCoins || remainStardust) {
+    await addPendingReward(db, key, remainCoins, remainStardust, now);
+  }
+  if (coinsApplied || stardustApplied) {
+    const txId = "invite-" + key + "-" + now + "-" +
+      bytesToB64Url(randomBytes(6));
+    await db.prepare(
+      "INSERT INTO wallet_tx (id, name_key, kind, delta, qty, result_coins, " +
+      "result_stardust, created_at) VALUES (?, ?, 'invite-reward', ?, ?, ?, ?, ?)")
+      .bind(txId, key, coinsApplied, stardustApplied,
+        wallet ? wallet.coins + coinsApplied : 0,
+        stardustAfter, now).run();
+  }
+  return { coinsApplied, stardustApplied,
+    pendingCoins: remainCoins, pendingStardust: remainStardust,
+    magicVersion, stardust: stardustAfter };
+}
+async function redeemInvite(db, rawCode, inviteeKey, inviteeName, app, now) {
+  const code = normalizeInviteCode(rawCode);
+  if (!code) return { status: "invalid" };
+  const inviteRow = await db.prepare(
+    "SELECT name_key, code FROM invite_codes WHERE code = ?")
+    .bind(code).first();
+  if (!inviteRow) return { status: "invalid" };
+  const inviterKey = inviteRow.name_key;
+  if (inviterKey === inviteeKey) return { status: "self" };
+  const existing = await db.prepare(
+    "SELECT invitee_key FROM invite_redemptions WHERE invitee_key = ?")
+    .bind(inviteeKey).first();
+  if (existing) return { status: "already" };
+  const inviterRow = await getAccountRow(db, "sapling", inviterKey) ||
+    await getAccountRow(db, "magic", inviterKey);
+  if (!inviterRow) return { status: "invalid" };
+  const countRow = await db.prepare(
+    "SELECT COUNT(*) AS n FROM invite_redemptions WHERE inviter_key = ?")
+    .bind(inviterKey).first();
+  const rewarded = Number(countRow && countRow.n || 0) < INVITE_REWARD_CAP;
+  const amounts = rewarded ? INVITE_REWARDS : {
+    inviterCoins: 0, inviterStardust: 0, inviteeCoins: 0, inviteeStardust: 0 };
+  const inserted = await db.prepare(
+    "INSERT INTO invite_redemptions (invitee_key, invitee_name, inviter_key, " +
+    "inviter_name, app, inviter_coins, inviter_stardust, invitee_coins, " +
+    "invitee_stardust, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(invitee_key) DO NOTHING")
+    .bind(inviteeKey, inviteeName, inviterKey, inviterRow.name, app,
+      amounts.inviterCoins, amounts.inviterStardust,
+      amounts.inviteeCoins, amounts.inviteeStardust, now).run();
+  if (!(inserted && inserted.meta && Number(inserted.meta.changes || 0))) {
+    return { status: "already" };
+  }
+  if (rewarded) {
+    await addPendingReward(db, inviterKey,
+      amounts.inviterCoins, amounts.inviterStardust, now);
+    await addPendingReward(db, inviteeKey,
+      amounts.inviteeCoins, amounts.inviteeStardust, now);
+  }
+  return { status: rewarded ? "rewarded" : "capped",
+    inviterName: inviterRow.name, ...amounts };
+}
+async function handleInviteMe(request, env, url) {
+  const app = appOf(null, url) || "sapling";
+  const account = await authenticate(request, env.DB, app);
+  if (!account) return err("登入已過期，請重新登入雲端帳戶。", 401);
+  const now = Date.now();
+  const applied = await flushPendingRewards(env.DB, account.name_key, now);
+  const code = await getOrCreateInviteCode(env.DB, account.name_key, now);
+  const stats = await env.DB.prepare(
+    "SELECT COUNT(*) AS n, COALESCE(SUM(inviter_coins), 0) AS coins, " +
+    "COALESCE(SUM(inviter_stardust), 0) AS stardust " +
+    "FROM invite_redemptions WHERE inviter_key = ?")
+    .bind(account.name_key).first();
+  const recentRows = await env.DB.prepare(
+    "SELECT invitee_name, app, inviter_coins, created_at " +
+    "FROM invite_redemptions WHERE inviter_key = ? " +
+    "ORDER BY created_at DESC LIMIT 10")
+    .bind(account.name_key).all();
+  const pending = await env.DB.prepare(
+    "SELECT coins, stardust FROM pending_rewards WHERE name_key = ?")
+    .bind(account.name_key).first();
+  const wallet = await getWallet(env.DB, account.name_key);
+  const magicRow = await getAccountRow(env.DB, "magic", account.name_key);
+  let stardust = applied.stardust;
+  if (stardust == null && magicRow) {
+    try {
+      const d = JSON.parse(magicRow.snapshot);
+      stardust = Math.max(0, Math.floor(Number(d.account.nut) || 0));
+    } catch (e) { stardust = null; }
+  }
+  return json({ ok: true, code, name: account.name,
+    inviteCount: Number(stats && stats.n || 0), cap: INVITE_REWARD_CAP,
+    earnedCoins: Number(stats && stats.coins || 0),
+    earnedStardust: Number(stats && stats.stardust || 0),
+    rewards: INVITE_REWARDS,
+    applied,
+    pendingCoins: Math.max(0, Math.floor(Number(pending && pending.coins) || 0)),
+    pendingStardust: Math.max(0,
+      Math.floor(Number(pending && pending.stardust) || 0)),
+    coins: wallet ? wallet.coins : null, stardust,
+    magicVersion: applied.magicVersion,
+    recent: (recentRows && recentRows.results ? recentRows.results : [])
+      .map((r) => ({ name: r.invitee_name, app: r.app,
+        rewarded: Number(r.inviter_coins || 0) > 0,
+        createdAt: r.created_at })) });
 }
 
 async function handleAdminNewPlayers(request, env) {
@@ -1927,6 +2196,8 @@ export async function onRequest(context) {
     if (path === "/api/wallet/sync" && request.method === "POST") return handleWalletSync(request, env);
     if (path === "/api/wallet/exchange-stardust" && request.method === "POST") return handleExchangeStardust(request, env);
     if (path === "/api/wallet/admin-set" && request.method === "POST") return handleWalletAdminSet(request, env);
+    if (path === "/api/invite/me" && request.method === "GET") return handleInviteMe(request, env, url);
+    if (path === "/api/invite/claim" && request.method === "POST") return handleInviteMe(request, env, url);
     if (path === "/api/admin/stats" && request.method === "GET") return handleAdminStats(request, env);
     if (path === "/api/admin/new-players" && request.method === "GET") return handleAdminNewPlayers(request, env);
     if (path === "/api/admin/new-players/seen" && request.method === "POST") return handleAdminNewPlayersSeen(request, env);
