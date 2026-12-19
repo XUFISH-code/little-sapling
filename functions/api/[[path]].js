@@ -196,6 +196,8 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_room_id ON chat_messages(room, id)").run();
   await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_room_created ON chat_messages(room, created_at)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS chat_reads (" +
     "name_key TEXT NOT NULL, room TEXT NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, " +
     "updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, room))").run();
@@ -1589,6 +1591,26 @@ async function handleChallengeResult(request, env) {
 
 
 /* ---------- 即時通訊（大堂＋私訊，兩邊 App 共用同一批訊息） ---------- */
+// 大堂內容只保留兩天（48 小時）：到期訊息由後端實際刪除，唔只係隱藏；
+// 私訊不受影響。被舉報嘅大堂句子副本亦跟原訊息一齊到期刪除，避免內容變相長留。
+const CHAT_LOBBY_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
+let chatLobbyLastPrunedAt = 0;
+function chatLobbyCutoff(now = Date.now()) {
+  return now - CHAT_LOBBY_RETENTION_MS;
+}
+async function pruneExpiredLobbyMessages(db, now = Date.now()) {
+  // 通訊會頻密輪詢；每個 isolate 最多每分鐘真正清理一次，查詢另有時間過濾兜底。
+  if (now - chatLobbyLastPrunedAt < 60000) return;
+  chatLobbyLastPrunedAt = now;
+  const cutoff = chatLobbyCutoff(now);
+  await db.prepare(
+    "DELETE FROM chat_reports WHERE room = 'lobby' AND message_id IN " +
+    "(SELECT id FROM chat_messages WHERE room = 'lobby' AND created_at < ?)")
+    .bind(cutoff).run();
+  await db.prepare(
+    "DELETE FROM chat_messages WHERE room = 'lobby' AND created_at < ?")
+    .bind(cutoff).run();
+}
 function chatRoomFor(meKey, toKey) {
   if (!toKey || toKey === "lobby") return "lobby";
   return "dm:" + [meKey, toKey].sort().join("|");
@@ -1610,6 +1632,7 @@ async function chatAuth(request, env, body, url) {
   const account = await authenticate(request, env.DB, app);
   if (!account) return { error: err("請先登入雲端帳戶先用即時通訊。", 401) };
   await chatTouchPresence(env.DB, account, app);
+  await pruneExpiredLobbyMessages(env.DB);
   return { app, account };
 }
 function chatPair(meKey, otherKey) {
@@ -1693,8 +1716,8 @@ async function handleChatState(request, env, url) {
     "SELECT m.room AS room, COUNT(*) AS n FROM chat_messages m " +
     "LEFT JOIN chat_reads r ON r.name_key = ? AND r.room = m.room " +
     "WHERE m.sender_key != ? AND m.id > COALESCE(r.last_id, 0) " +
-    "AND (m.room = 'lobby' OR m.room LIKE ?) GROUP BY m.room")
-    .bind(me.name_key, me.name_key, "dm:%" + me.name_key + "%").all();
+    "AND ((m.room = 'lobby' AND m.created_at >= ?) OR m.room LIKE ?) GROUP BY m.room")
+    .bind(me.name_key, me.name_key, chatLobbyCutoff(now), "dm:%" + me.name_key + "%").all();
   const unread = {};
   let total = 0;
   for (const r of unreadRes.results || []) {
@@ -1796,13 +1819,17 @@ async function handleChatMessages(request, env, url) {
       return err("要先加好友、對方接受咗，先可以私訊。", 403);
   }
   const after = Math.max(0, parseInt(url.searchParams.get("after") || "0", 10) || 0);
+  // 大堂只回最近兩天；私訊唔加時間限制。
+  const cutoff = room === "lobby" ? chatLobbyCutoff() : 0;
   const res = after > 0
     ? await db.prepare(
         "SELECT id, sender_key, sender_name, app, body, created_at FROM chat_messages " +
-        "WHERE room = ? AND id > ? ORDER BY id ASC LIMIT 100").bind(room, after).all()
+        "WHERE room = ? AND id > ? AND created_at >= ? ORDER BY id ASC LIMIT 100")
+        .bind(room, after, cutoff).all()
     : await db.prepare(
         "SELECT * FROM (SELECT id, sender_key, sender_name, app, body, created_at FROM chat_messages " +
-        "WHERE room = ? ORDER BY id DESC LIMIT 60) ORDER BY id ASC").bind(room).all();
+        "WHERE room = ? AND created_at >= ? ORDER BY id DESC LIMIT 60) ORDER BY id ASC")
+        .bind(room, cutoff).all();
   const messages = (res.results || []).map((m) => ({
     id: m.id, fromKey: m.sender_key, fromName: m.sender_name, app: m.app,
     body: m.body, at: m.created_at, mine: m.sender_key === me.name_key,
@@ -1859,8 +1886,10 @@ async function handleChatDelete(request, env) {
   if (a.error) return a.error;
   const id = parseInt(body.id, 10);
   if (!id) return err("訊息編號唔正確。", 400);
-  const msg = await env.DB.prepare("SELECT sender_key FROM chat_messages WHERE id = ?").bind(id).first();
-  if (!msg) return err("搵唔到呢句訊息。", 404);
+  const msg = await env.DB.prepare(
+    "SELECT sender_key, room, created_at FROM chat_messages WHERE id = ?").bind(id).first();
+  if (!msg || (msg.room === "lobby" && msg.created_at < chatLobbyCutoff()))
+    return err("搵唔到呢句訊息。", 404);
   if (msg.sender_key !== a.account.name_key && a.account.name_key !== ADMIN_NAME_KEY)
     return err("只可以刪除自己嘅訊息。", 403);
   await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?").bind(id).run();
@@ -1880,7 +1909,8 @@ async function handleChatReport(request, env) {
   const msg = await env.DB.prepare(
     "SELECT id, room, sender_key, sender_name, app, body, created_at " +
     "FROM chat_messages WHERE id = ?").bind(id).first();
-  if (!msg) return err("搵唔到呢句訊息，可能已經刪除咗。", 404);
+  if (!msg || (msg.room === "lobby" && msg.created_at < chatLobbyCutoff()))
+    return err("搵唔到呢句訊息，可能已經刪除咗。", 404);
   if (msg.sender_key === me.name_key) return err("唔可以舉報自己嘅訊息。", 400);
   if (!chatRoomAllowed(msg.room, me.name_key))
     return err("只可以舉報你睇到嘅訊息。", 403);
@@ -1910,6 +1940,7 @@ async function adminAccount(request, env, url) {
 async function handleAdminReports(request, env, url) {
   if (!(await adminAccount(request, env, url)))
     return err("只有衰魚可以睇舉報。", 403);
+  await pruneExpiredLobbyMessages(env.DB);
   const rows = await env.DB.prepare(
     "SELECT id, message_id, room, reporter_name, reported_name, body, reason, " +
     "status, created_at, reviewed_at FROM chat_reports " +
@@ -1931,6 +1962,7 @@ async function handleAdminReportReview(request, env) {
   const account = await authenticate(request, env.DB, app);
   if (!account || account.name_key !== ADMIN_NAME_KEY)
     return err("只有衰魚可以處理舉報。", 403);
+  await pruneExpiredLobbyMessages(env.DB);
   const id = parseInt(body.id, 10);
   const action = String(body.action || "");
   if (!id || !["resolve", "dismiss", "delete-message"].includes(action))
@@ -2107,6 +2139,7 @@ function magicProgressSummary(row) {
 async function handleAdminPlayerProgress(request, env, url) {
   if (!(await adminAccount(request, env, url)))
     return err("只有衰魚可以睇其他玩家進度。", 403);
+  await pruneExpiredLobbyMessages(env.DB);
   const db = env.DB;
   const [sapRes, magRes, walletRes, presRes, artRes, friendRes, reportRes] =
     await Promise.all([
