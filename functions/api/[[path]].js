@@ -1401,6 +1401,25 @@ async function handleChatState(request, env, url) {
   const outgoing = rels.filter((r) => r.status === "pending" && r.requester === me.name_key)
     .map(decorate).sort((x, y) => y.updatedAt - x.updatedAt);
   const friendKeys = new Set(users.map((u) => u.key));
+  // 在線名單：所有最近 45 秒有開 App（通訊心跳）嘅玩家，唔限朋友，方便睇邊個上線同加好友。
+  const onlineRows = (presRes.results || []).filter((r) => now - r.last_seen < 45000);
+  const onlineKeys = onlineRows.map((r) => r.name_key).filter((k) => !(k in names));
+  if (onlineKeys.length) {
+    const marks = onlineKeys.map(() => "?").join(",");
+    const onRes = await db.prepare(
+      "SELECT name_key, name FROM accounts WHERE name_key IN (" + marks + ") " +
+      "UNION SELECT name_key, name FROM accounts_magic WHERE name_key IN (" + marks + ")")
+      .bind(...onlineKeys, ...onlineKeys).all();
+    for (const u of onRes.results || []) names[u.name_key] = u.name;
+  }
+  const relStatus = {};
+  for (const r of rels) relStatus[r.user_a === me.name_key ? r.user_b : r.user_a] =
+    r.status === "accepted" ? "friend" : (r.requester === me.name_key ? "outgoing" : "incoming");
+  const online = onlineRows.map((r) => ({
+    key: r.name_key, name: names[r.name_key] || r.name_key, app: r.app,
+    lastSeen: r.last_seen, isMe: r.name_key === me.name_key,
+    relation: r.name_key === me.name_key ? "me" : (relStatus[r.name_key] || "none"),
+  })).sort((x, y) => (y.isMe - x.isMe) || x.name.localeCompare(y.name));
   const unreadRes = await db.prepare(
     "SELECT m.room AS room, COUNT(*) AS n FROM chat_messages m " +
     "LEFT JOIN chat_reads r ON r.name_key = ? AND r.room = m.room " +
@@ -1427,6 +1446,7 @@ async function handleChatState(request, env, url) {
                 isAdmin: me.name_key === ADMIN_NAME_KEY }, users,
                 friends: users, incoming, outgoing,
                 pendingRequests: incoming.length, pendingReports,
+                online, onlineCount: online.length,
                 unread, totalUnread: total });
 }
 async function handleChatFriendRequest(request, env) {

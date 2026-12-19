@@ -447,14 +447,24 @@ svg .tw{animation:twinkle 2.6s ease-in-out infinite alternate}
 body.xmas-look{background:linear-gradient(180deg,#0d2b1d 0,#14532d 380px,#7a1020 100%);--card:#fffdf5;--line:#b7d8b0}
 body.xmas-look .topbar{background:rgba(13,43,29,.95);border-bottom-color:#f5c542}
 body.xmas-look #bottomNav{background:rgba(255,248,230,.98);border-top-color:#b31b34}
-body.ea-ny-look{background:radial-gradient(circle at 18% 8%,rgba(255,201,60,.55),transparent 26%),radial-gradient(circle at 84% 16%,rgba(255,143,178,.5),transparent 28%),radial-gradient(circle at 70% 62%,rgba(94,234,212,.35),transparent 30%),linear-gradient(180deg,#0b1030 0,#2b1055 360px,#7a1020 760px,#3b0f2e 100%);--card:#fff8e6;--line:#e5b83b;--ink:#2b1608}
-body.ea-ny-look .topbar{background:rgba(11,16,48,.96);border-bottom-color:#e5b83b}
-body.ea-ny-look .card{border-color:#e5b83b;box-shadow:0 8px 24px rgba(229,184,59,.25)}
-body.ea-ny-look .hero{background:radial-gradient(ellipse at 82% 12%,rgba(255,201,60,.65),transparent 42%),radial-gradient(ellipse at 12% 88%,rgba(255,80,80,.5),transparent 50%),linear-gradient(160deg,#0b1030,#3b0f2e 55%,#7a1020)}
-body.ea-ny-look #bottomNav{background:rgba(11,16,48,.98);border-top:2px solid #e5b83b}
-body.ea-ny-look .navitem{color:#ffe9a8}
-body.ea-ny-look .navitem.on{background:linear-gradient(140deg,#b31b34,#7a1020);color:#ffe9a8;box-shadow:inset 0 0 0 2px #e5b83b}
-.ny-banner{position:relative;overflow:hidden;border-radius:20px;margin-top:10px;padding:10px 14px;color:#fff;background:linear-gradient(140deg,#0b1030,#3b0f2e 50%,#b31b34);border:3px solid #e5b83b;box-shadow:var(--shadow)}
+/* 元旦版：開心明亮新年氛圍（晨光藍天＋蜜桃粉＋金黃，唔再沉黑） */
+body.ea-ny-look{background:radial-gradient(circle at 12% 4%,rgba(255,214,64,.75),transparent 30%),radial-gradient(circle at 88% 10%,rgba(255,143,178,.65),transparent 32%),radial-gradient(circle at 78% 58%,rgba(94,234,212,.5),transparent 34%),radial-gradient(circle at 8% 72%,rgba(255,171,145,.55),transparent 30%),linear-gradient(180deg,#8fd8ff 0,#c9f2ff 300px,#fff3c4 620px,#ffe0ec 100%);--card:#fffdf7;--line:#f2b84b;--ink:#26324a}
+body.ea-ny-look .topbar{background:rgba(255,251,235,.96);border-bottom-color:#f2b84b;color:#26324a}
+body.ea-ny-look .card{border-color:#f2b84b;box-shadow:0 8px 24px rgba(242,160,60,.28)}
+body.ea-ny-look .hero{background:radial-gradient(ellipse at 84% 8%,rgba(255,236,140,.95),transparent 46%),radial-gradient(ellipse at 8% 92%,rgba(255,143,178,.75),transparent 52%),linear-gradient(155deg,#4fc3f7,#7ed6c9 45%,#ffd54f 78%,#ff9e7d);color:#17324f}
+body.ea-ny-look .hero h1,body.ea-ny-look .hero p{color:#17324f;text-shadow:0 1px 0 rgba(255,255,255,.65)}
+body.ea-ny-look #bottomNav{background:rgba(255,251,235,.98);border-top:2px solid #f2b84b}
+body.ea-ny-look .navitem{color:#5b4a1f}
+body.ea-ny-look .navitem.on{background:linear-gradient(140deg,#ff8a65,#ffb74d);color:#fff;box-shadow:inset 0 0 0 2px #fff3c4}
+body.ea-ny-look .sky-scene{background:radial-gradient(ellipse at 50% -10%,rgba(255,214,64,.55),transparent 55%),linear-gradient(180deg,#2b4a8f,#4a6fc4 55%,#7fb2e5)}
+.ny-banner{position:relative;overflow:hidden;border-radius:20px;margin-top:10px;padding:12px 16px;color:#5b2c00;background:radial-gradient(circle at 92% 0%,rgba(255,255,255,.9),transparent 42%),linear-gradient(135deg,#fff3c4,#ffd9a8 45%,#ffc4d6);border:3px solid #f2b84b;box-shadow:var(--shadow)}
+.ny-banner h1,.ny-banner h2{color:#b35400}
+body.ea-ny-look #xmasMusicBtn,body.ea-ny-look #chipXmas{display:none!important}
+/* 星空外圍煙花 canvas：唔擋點擊、唔遮星座 */
+.sky-fw-wrap{position:relative}
+.sky-fw-canvas{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);pointer-events:none;z-index:3}
+.sky-fw-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;position:relative;z-index:4}
+@media(prefers-reduced-motion:reduce){.sky-fw-canvas{display:none}}
 </style>
 </head>
 <body>
@@ -872,6 +882,8 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a49-chat-online-list", "date": "2026-12-19", "title": "🟢【即時更新】即時通訊加在線名單：睇到邊個上線", "body": "撳 💬 即時通訊 →「👥 朋友」，頂部新增「🟢 在線名單」：邊個而家開緊魔法島／小樹苗一目了然，朋友掣亦會顯示在線人數。在線名單入面可以直接撳「➕ 加好友」送申請；已經係朋友嘅可以即刻撳「私訊」。魔法島同小樹苗在線名單共通。", "bodyEn": "Tap 💬 chat, then Friends: the new Online list shows who is in Magic Island or Little Sapling right now, with the online count on the Friends button. Add friends or message existing friends directly from the list. The online list is shared across both apps.", "titleEn": "🟢 Chat online list is live"},
+{"id":"a48-1227-shop-accountcard-ny","date":"2026-12-19","title":"🎆🛍️ 12 月 27 日新版預告：明亮元旦版＋商店＋帳戶名片融合（衰魚先行測試）","body":"👑 衰魚先行測試中，其他用戶 12 月 27 日起一齊開通，唔使驚未到日期見唔到係正常。\n🎆 元旦版改成開心明亮新年氛圍，星空保持原來星圖（目前星座放大正中、完成星座喺環上、未到完全隱藏），只喺外圍放真煙花：火箭升空、爆開、垂柳／圓環／雙層／crackle，星座階段越高越豐富；有氛圍開關，減少動畫會自動停。元旦版全頁面唔顯示聖誕元素，聖誕版／正常版照切得返，舊收藏保留。\n🪪 帳戶同名片融合一個頁面，撳「修改名片」先彈編輯介面，即時預覽，儲存／取消清楚；名片角色加元旦配件（2027 眼鏡、煙花髮夾、倒數帽、氣球耳環、彩帶，係配件唔係衫）。\n🏆 排名改雲端自動更新，排名頁唔再顯示舊 QR 合併／分享備份碼入口，有刷新掣；☁️ 入面舊碼首次匯入／緊急備份照保留。\n🧧「更多」活動入口跟版面變：元旦版顯示「元旦活動」、聖誕版顯示「聖誕活動」。\n🛍️ 新增「商店」：金幣買星塵（500：1，共用錢包不變）、貼紙購買、稱號／頭像解鎖、聖誕／元旦兌換集中一頁；獎勵頁保留已擁有、裝備同徽章。\n📖 教學頁已修復開唔到／冇回應問題，加返返回掣同雲端排名說明。","bodyEn":"Admin early-access testing now; everyone else opens on 27 December. Bright New Year look with real fireworks around the unchanged star map, merged Account + Card page with a New Year accessories editor, cloud auto-updating rankings (no old QR merge on the rank page; old-code import stays in the cloud panel), event tile follows the look, and a new Shop for stardust (500:1 shared wallet), stickers, titles/avatars and event redemption. Help page fixed.","titleEn":"🎆🛍️ 27 Dec update: bright New Year look, Shop, merged Account+Card (admin early access)"},
 {"id": "a44-magic-three-look-switch", "date": "2026-12-19", "title": "🎆🎄 魔法島活動版三揀一：聖誕版／元旦版／正常版全頁面切換", "body": "🏝️ 魔法島同小樹苗一樣，上面有 🎄聖誕版／🎆元旦版／🌳正常版 三個掣（衰魚先行，其他用戶 12 月 27 日起有元旦版）。\n🎆 撳元旦版：所有頁面變成新年版，星空保持原來星圖、只喺外圍加煙花，唔會見到聖誕元素。\n🎄 撳聖誕版：所有頁面切換返聖誕版。\n🌳 撳正常版：回復原來星空同頁面。\n🎁 舊活動限定收藏唔會消失：聖誕限定徽章、稱號、貼紙全部保留，只係元旦版頁面唔顯示聖誕元素；切換返聖誕版或者正常版就可以睇返同使用。", "bodyEn": "🏝️ Magic Island now matches Sapling: use 🎄 Christmas / 🎆 New Year / 🌳 Normal at the top (admin early access; New Year look opens to everyone on 27 December).\n🎆 New Year: every page becomes New Year themed, the star map stays the same with fireworks only around the outside, and no Christmas elements are shown.\n🎄 Christmas: every page switches back to the Christmas look.\n🌳 Normal: the original starry sky and pages return.\n🎁 Past limited collection is kept: Christmas badges, titles and stickers never disappear; they are only hidden in the New Year look. Switch back to Christmas or Normal to view and use them.", "titleEn": "🎆🎄 Magic Island three looks: Christmas / New Year / Normal on every page"},
 {"id": "a47-chat-unread-red-dot", "date": "2026-12-19", "title": "🔴 即時通訊未睇訊息紅點提示", "body": "有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。\n朋友列表入面邊位有未睇私訊，名旁邊會有紅點同「幾多未睇」；入到對話，未睇嗰幾句會標住紅點同「未睇」，睇完紅點就會消失。", "bodyEn": "Unread chat now shows a red badge on the 💬 circle, with red dots and unread counts on the lobby, friends and reports tabs.\nFriends with unread private messages show a red dot and count beside their name. Inside a conversation, unread messages are marked with a red dot and an Unread label; the dots disappear after you read them.", "titleEn": "🔴 Unread chat red-dot alerts"},
 {"id": "a46-chat-report-admin-progress", "date": "2026-12-19", "title": "🚨 即時通訊加舉報：唔好嘅訊息可以舉報俾管理員", "body": "大堂或者朋友私訊入面，見到唔好嘅訊息，撳訊息旁邊「🚨舉報」就可以舉報俾管理員衰魚，仲可以寫原因。\n只有被舉報嗰一句會俾管理員睇嚟處理，唔會公開你其他私訊；管理員可以刪除被舉報訊息。\n管理員亦可以喺即時通訊睇玩家進度摘要，方便跟進學習同作品進度；普通用戶睇唔到呢個管理頁。", "bodyEn": "In the lobby or a private chat, tap Report beside an inappropriate message to report it to the admin. You can add a reason.\nOnly the reported message is shown to the admin for handling; your other private messages are not exposed. The admin can delete the reported message.\nThe admin can also view player progress summaries in chat to follow learning and artwork progress. Ordinary users cannot see this admin page.", "titleEn": "🚨 Chat reporting: report inappropriate messages to the admin"},
@@ -996,7 +1008,10 @@ const LOOK_ACCESSORIES=[
  {id:"shades",n:"太陽眼鏡",e:"🕶️"},{id:"headphones",n:"耳機",e:"🎧"},
  {id:"crown",n:"星星皇冠",e:"👑"},{id:"catears",n:"貓耳",e:"🐱"},
  {id:"flower",n:"花花",e:"🌸"},{id:"santa",n:"聖誕帽",e:"🎅"},
- {id:"moonear",n:"月亮耳環",e:"🌙"}];
+ {id:"moonear",n:"月亮耳環",e:"🌙"},
+ {id:"nyglasses",n:"2027眼鏡",e:"🎆",ny:1},{id:"fwclip",n:"煙花髮夾",e:"🎇",ny:1},
+ {id:"counthat",n:"倒數帽",e:"🎩",ny:1},{id:"balloonear",n:"氣球耳環",e:"🎈",ny:1},
+ {id:"streamer",n:"彩帶",e:"🎉",ny:1}];
 const defaultLook=gender=>({v:2,face:0,skin:"#ffd9b3",
  hair:gender==="girl"?1:0,hairColor:"#4a3226",eye:gender==="girl"?1:0,
  brow:0,mouth:0,blush:1,expr:0,outfit:0,outfitColor:"#7c6bd9",accessory:1});
@@ -1063,7 +1078,8 @@ function characterSVG(a,opts){
  const lk=ensureLook(a),female=a.gender==="girl";
  const uid="mk"+(++charSvgSeq)+"-";
  const skin=lk.skin,hair=lk.hairColor,oc=lk.outfitColor;
- const outfit=LOOK_OUTFITS[lk.outfit].id,acc=LOOK_ACCESSORIES[lk.accessory].id;
+ let outfit=LOOK_OUTFITS[lk.outfit].id,acc=LOOK_ACCESSORIES[lk.accessory].id;
+ try{if(typeof magicNyOn==="function"&&magicNyOn()){if(acc==="santa")acc="counthat";if(outfit==="xmas")outfit="hoodie"}}catch(e){}
  const fs=LOOK_FACES[lk.face];
  const skinLight=shadeHex(skin,36),skinDark=shadeHex(skin,-17);
  const hairLight=shadeHex(hair,44),hairDark=shadeHex(hair,-32),hairShine=shadeHex(hair,58);
@@ -1421,6 +1437,28 @@ function characterSVG(a,opts){
      '<path d="M'+(earL+5)+' 126 a10 10 0 1 0 8 15 a12.5 12.5 0 1 1 -8 -15 Z" fill="#ffc93c"/>'+
      '<path d="M'+(earR+5)+' 126 a10 10 0 1 0 8 15 a12.5 12.5 0 1 1 -8 -15 Z" fill="#ffc93c"/>'+
      spark(earL-2,146,5,.4,"#ffe9a8")+spark(earR+10,146,5,1,"#ffe9a8")}
+ else if(acc==="nyglasses")
+  h+='<g font-family="Baloo 2,sans-serif" font-weight="900"><circle cx="97" cy="105" r="23" fill="#fff7d6" fill-opacity=".35" stroke="#f59e0b" stroke-width="5"/><circle cx="143" cy="105" r="23" fill="#ffe0ec" fill-opacity=".35" stroke="#ec4899" stroke-width="5"/><path d="M120 100 Q120 96 120 100 M74 98 L60 90 M166 98 L180 90" stroke="#f59e0b" stroke-width="5" fill="none" stroke-linecap="round"/><text x="97" y="112" text-anchor="middle" font-size="17" fill="#b35400">20</text><text x="143" y="112" text-anchor="middle" font-size="17" fill="#be185d">27</text></g>'+
+     spark(74,76,8,.2,"#ffc93c")+spark(168,72,9,.8,"#ff8fb2")+spark(120,70,7,.5,"#7dd3fc");
+ else if(acc==="fwclip"){
+  let rays="";for(let k=0;k<12;k++){const a2=k/12*Math.PI*2;
+   rays+='<line x1="166" y1="46" x2="'+(166+Math.cos(a2)*24).toFixed(1)+'" y2="'+(46+Math.sin(a2)*24).toFixed(1)+'" stroke="'+["#ff5d8f","#ffc93c","#38bdf8","#a78bfa"][k%4]+'" stroke-width="3.4" stroke-linecap="round"/>'}
+  h+=rays+'<circle cx="166" cy="46" r="6" fill="#fff3c4"/><circle cx="166" cy="46" r="3" fill="#f59e0b"/>'+
+     '<path d="M150 66 Q140 76 132 74" stroke="#f59e0b" stroke-width="3.4" fill="none" stroke-linecap="round"/>'}
+ else if(acc==="counthat")
+  h+='<path d="M84 64 L96 8 Q120 -2 144 8 L156 64 Q120 76 84 64 Z" fill="#7c3aed"/><path d="M92 40 Q120 50 148 40 L151 56 Q120 66 89 56 Z" fill="#f59e0b"/><ellipse cx="120" cy="66" rx="52" ry="11" fill="#4c1d95"/><circle cx="120" cy="6" r="10" fill="#ffd54f"/><text x="120" y="36" text-anchor="middle" font-size="15" font-weight="900" fill="#fff">2027</text>'+
+     spark(88,22,7,.3,"#ffe9a8")+spark(154,26,7,.9,"#ff8fb2");
+ else if(acc==="balloonear"){
+  const earL=120-fs.ear,earR=120+fs.ear;
+  h+='<path d="M'+earL+' 122 q-4 10 2 18 M'+earR+' 122 q4 10 -2 18" stroke="#94a3b8" stroke-width="2.4" fill="none"/>'+
+     '<ellipse cx="'+(earL-6)+'" cy="112" rx="13" ry="16" fill="#ff5d8f"/><ellipse cx="'+(earR+6)+'" cy="112" rx="13" ry="16" fill="#38bdf8"/>'+
+     '<ellipse cx="'+(earL-10)+'" cy="105" rx="4" ry="7" fill="#fff" opacity=".65"/><ellipse cx="'+(earR+2)+'" cy="105" rx="4" ry="7" fill="#fff" opacity=".65"/>'+
+     '<text x="'+(earL-6)+'" y="117" text-anchor="middle" font-size="10" font-weight="900" fill="#fff">27</text>'}
+ else if(acc==="streamer"){
+  let rib="";[["#ff5d8f",58],["#ffc93c",82],["#38bdf8",158],["#34d399",182]].forEach(function(rc){
+   rib+='<path d="M'+rc[1]+' 34 q10 16 -2 30 q-12 14 0 30" stroke="'+rc[0]+'" stroke-width="6" fill="none" stroke-linecap="round" opacity=".92"/>'});
+  h+=rib+spark(70,26,8,.2,"#ffc93c")+spark(120,16,9,.6,"#ff8fb2")+spark(172,26,8,1,"#7dd3fc")+
+     '<circle cx="96" cy="24" r="4" fill="#f59e0b"/><circle cx="144" cy="20" r="4" fill="#ec4899"/>'}
  return h+"</svg>"}
 /* 頭像：新樣貌大頭＋右下角星空／星座徽記（保留已解鎖頭像獎勵） */
 function avatarHTML(a,cls){
@@ -1454,7 +1492,8 @@ const PAGE_DEFS={
  sky:{e:"🌌",zh:"星空",en:"Sky",d:"點亮十二星座",de:"Light up the 12 constellations",g:"main"},
  time:{e:"⏰",zh:"時數兌換",en:"Play Time",d:"每日免費15分鐘・一卷加15分鐘",de:"15 free minutes daily, +15 per Sapling paper",g:"main"},
  rank:{e:"🏆",zh:"排名",en:"Rank",d:"朋友排名與名片",de:"Friend rankings and cards",g:"play"},
- reward:{e:"🎁",zh:"獎勵",en:"Rewards",d:"徽章、稱號與貼紙",de:"Badges, titles and stickers",g:"play"},
+ reward:{e:"🎁",zh:"獎勵",en:"Rewards",d:"已擁有、裝備與徽章",de:"Owned items, equipping and badges",g:"play"},
+ shop:{e:"🛍️",zh:"商店",en:"Shop",d:"買星塵、貼紙與活動兌換",de:"Buy stardust, stickers and event redemption",g:"play"},
  daily:{e:"📅",zh:"每日任務",en:"Daily Quests",d:"每日三個任務",de:"Three quests a day",g:"play"},
  xmas:{e:"🎄",zh:"聖誕活動",en:"Christmas Event",d:"材料與限定兌換",de:"Materials and limited rewards",g:"play"},
  lessons:{e:"🎓",zh:"技巧教室",en:"Art Lessons",d:"繪畫技巧課程",de:"Drawing technique lessons",g:"learn"},
@@ -1972,7 +2011,151 @@ function magicLookPref(){let v=null;try{const o=JSON.parse(localStorage.getItem(
  if(!magicAvailableLooks().includes(v))v=magicDefaultLook();return v}
 function magicNyOn(){return magicLookPref()==="newyear"}
 function magicXmasOn(){return magicLookPref()==="christmas"}
-function applyMagicLook(){const look=magicLookPref();
+/* 12/27 新功能門檻：衰魚（雲端 session＋目前角色都係衰魚）先行，其他用戶 12/27 起 */
+function magicFeatureOn(){return magicEarlyAdmin()||Date.now()>=MAGIC_NY_START}
+function magicEffectiveEvent(){
+ const look=magicLookPref();
+ if(look==="newyear")return "newyear";
+ if(look==="christmas")return "christmas";
+ if(xmasActive())return "christmas";
+ if(magicNyActive())return "newyear";
+ return "christmas"}
+function refreshPageDefs(){
+ try{
+  const ev=magicEffectiveEvent(),feat=magicFeatureOn();
+  if(PAGE_DEFS.xmas){
+   if(ev==="newyear"){PAGE_DEFS.xmas.e="🧧";PAGE_DEFS.xmas.zh="元旦活動";PAGE_DEFS.xmas.en="New Year Event";PAGE_DEFS.xmas.d="倒數禮包與限定兌換";PAGE_DEFS.xmas.de="Countdown gifts and limited redemption"}
+   else{PAGE_DEFS.xmas.e="🎄";PAGE_DEFS.xmas.zh="聖誕活動";PAGE_DEFS.xmas.en="Christmas Event";PAGE_DEFS.xmas.d="材料與限定兌換";PAGE_DEFS.xmas.de="Materials and limited rewards"}}
+  if(PAGE_DEFS.account){if(feat){PAGE_DEFS.account.e="🪪";PAGE_DEFS.account.zh="帳戶・名片";PAGE_DEFS.account.en="Account & Card";PAGE_DEFS.account.d="帳戶、名片與造型";PAGE_DEFS.account.de="Account, card and style"}
+   else{PAGE_DEFS.account.e="👤";PAGE_DEFS.account.zh="帳戶";PAGE_DEFS.account.en="Account";PAGE_DEFS.account.d="切換角色與設定";PAGE_DEFS.account.de="Switch character and settings"}}
+  if(PAGE_DEFS.profile){if(feat){PAGE_DEFS.profile.zh="帳戶・名片";PAGE_DEFS.profile.en="Account & Card"}
+   else{PAGE_DEFS.profile.zh="我的名片";PAGE_DEFS.profile.en="My Card"}}
+ }catch(e){}}
+/* ===== 星空外圍真煙花（元旦版）：火箭升空尾跡煙霧→爆開→重力光痕→閃爍熄滅＋煙雲 =====
+   只喺星圖外圍爆，pointer-events:none，唔遮星座、唔擋做作品；粒子有上限。 */
+const SKY_FW_MAX_PARTS=420;
+function skyFwPref(){try{return localStorage.getItem("magic-sky-fw")||""}catch(e){return ""}}
+function skyFwReduced(){try{return window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}}
+function skyFwEnabled(){const pr=skyFwPref();if(pr==="off")return false;if(pr==="on")return true;return !skyFwReduced()}
+function toggleSkyFw(){
+ const on=!skyFwEnabled();
+ try{localStorage.setItem("magic-sky-fw",on?"on":"off")}catch(e){}
+ toast(on?"🎆 煙花氛圍已開":"🎆 煙花氛圍已關");
+ if(typeof curPage!=="undefined")go(curPage)}
+function skyFwTypes(stage){
+ const types=["peony"];
+ if(stage>=2)types.push("chrys");
+ if(stage>=3)types.push("ring");
+ if(stage>=4)types.push("willow");
+ if(stage>=6)types.push("double");
+ if(stage>=8)types.push("crackle");
+ if(stage>=12)types.push("heart");
+ return types}
+function skyFwSalvo(stage){return Math.min(6,1+Math.floor((Math.max(1,Math.min(12,stage))-1)/2))}
+function initSkyFireworks(){
+ if(!magicNyOn()||!skyFwEnabled())return;
+ document.querySelectorAll(".sky-fw-canvas").forEach(cv=>{
+  if(cv._fwRunning)return;cv._fwRunning=true;
+  const stage=Math.max(1,Math.min(12,+cv.dataset.stage||1));
+  const ctx=cv.getContext("2d");if(!ctx)return;
+  const dpr=Math.min(1.5,window.devicePixelRatio||1);
+  let W=0,H=0;
+  const resize=()=>{const r=cv.getBoundingClientRect();
+   W=Math.max(120,r.width);H=Math.max(120,r.height);
+   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+   ctx.setTransform(dpr,0,0,dpr,0,0)};
+  resize();
+  const rockets=[],parts=[],smoke=[];
+  const hues=[0,35,55,120,200,280,320];
+  let frameNo=0,lastLaunch=0;
+  const outerX=()=>{const side=Math.random();
+   return side<.42?W*(.04+Math.random()*.14):side<.84?W*(.82+Math.random()*.14):W*(.3+Math.random()*.4)};
+  const outerY=()=>Math.random()<.72?H*(.05+Math.random()*.2):H*(.05+Math.random()*.55);
+  function launch(){
+   if(rockets.length>=skyFwSalvo(stage)+2)return;
+   const tx=outerX(),ty=outerY();
+   rockets.push({x:tx+(Math.random()-.5)*24,y:H+6,tx,ty,
+    vx:(tx-(tx+(Math.random()-.5)*24))/70,vy:-(H-ty)/58-Math.random()*1.2,
+    hue:hues[Math.floor(Math.random()*hues.length)],
+    type:skyFwTypes(stage)[Math.floor(Math.random()*skyFwTypes(stage).length)]})}
+  function explode(r){
+   const kinds={peony:1,chrys:1,willow:1,ring:1,double:1,crackle:1,heart:1};
+   const kind=kinds[r.type]?r.type:"peony";
+   const n=Math.min(120,34+stage*7);
+   const add=(x,y,vx,vy,hue,life,k2)=>{if(parts.length<SKY_FW_MAX_PARTS)
+    parts.push({x,y,vx,vy,hue,life,max:life,kind:k2||kind,tw:Math.random()*10})};
+   if(kind==="heart"){
+    for(let k=0;k<56;k++){const a2=k/56*Math.PI*2;
+     const hx=16*Math.pow(Math.sin(a2),3);
+     const hy=13*Math.cos(a2)-5*Math.cos(2*a2)-2*Math.cos(3*a2)-Math.cos(4*a2);
+     add(r.x,r.y,hx*.16,-hy*.16,335,86,"heart")}}
+   else for(let i=0;i<n;i++){
+    const a2=i/n*Math.PI*2+Math.random()*.14;
+    let sp=kind==="ring"?3.4:kind==="willow"?.9+Math.random()*1.9:1.2+Math.random()*3.4;
+    if(kind==="chrys")sp=2.4+Math.random()*1.5;
+    add(r.x,r.y,Math.cos(a2)*sp,Math.sin(a2)*sp,
+     r.hue+(Math.random()*36-18),kind==="willow"?95+Math.random()*40:58+Math.random()*42);
+    if(kind==="double"&&i%2===0)
+     add(r.x,r.y,Math.cos(a2)*sp*.55,Math.sin(a2)*sp*.55,(r.hue+180)%360,66)}
+   if(smoke.length<14)smoke.push({x:r.x,y:r.y,r:7+stage,life:76})}
+  function frame(ts){
+   if(!cv.isConnected){cv._fwRunning=false;return}
+   if(!magicNyOn()||!skyFwEnabled()){ctx.clearRect(0,0,W,H);cv._fwRunning=false;return}
+   frameNo++;
+   const interval=Math.max(650,2100-stage*120);
+   if(ts-lastLaunch>interval&&document.visibilityState!=="hidden"){
+    lastLaunch=ts;const salvo=stage>=12?3:stage>=7?2:1;
+    for(let i=0;i<salvo;i++)launch()}
+   ctx.clearRect(0,0,W,H);
+   ctx.globalCompositeOperation="lighter";
+   for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];
+    r.x+=r.vx+Math.sin(ts/90+r.y/42)*.32;r.y+=r.vy;r.vy+=.055;
+    ctx.strokeStyle="hsla("+r.hue+",96%,74%,.95)";ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(r.x,r.y+17);ctx.lineTo(r.x,r.y);ctx.stroke();
+    if(parts.length<SKY_FW_MAX_PARTS)
+     parts.push({x:r.x+(Math.random()-.5)*5,y:r.y+14,vx:(Math.random()-.5)*.5,
+      vy:1.25,hue:42,life:17,max:17,kind:"trail",tw:0});
+    if(smoke.length<22&&frameNo%3===0)
+     smoke.push({x:r.x+(Math.random()-.5)*7,y:r.y+18,r:3.5,life:38});
+    if(r.y<=r.ty||r.vy>=-.7){explode(r);rockets.splice(i,1)}}
+   ctx.globalCompositeOperation="source-over";
+   for(let i=smoke.length-1;i>=0;i--){const sm=smoke[i];
+    sm.r+=.42;sm.y-=.22;sm.life--;
+    ctx.fillStyle="rgba(226,232,245,"+Math.max(0,sm.life/520)+")";
+    ctx.beginPath();ctx.arc(sm.x,sm.y,sm.r,0,7);ctx.fill();
+    if(sm.life<=0)smoke.splice(i,1)}
+   ctx.globalCompositeOperation="lighter";
+   for(let i=parts.length-1;i>=0;i--){const p2=parts[i];
+    p2.x+=p2.vx;p2.y+=p2.vy;
+    p2.vy+=p2.kind==="willow"?.026:p2.kind==="trail"?.012:.042;
+    p2.vx*=.986;p2.vy*=.992;p2.life--;
+    let alpha=Math.max(0,p2.life/p2.max);
+    if(p2.life<26&&Math.sin(ts/46+p2.tw)>0.2)alpha*=.22;
+    ctx.strokeStyle="hsla("+p2.hue+",97%,69%,"+alpha+")";ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(p2.x-p2.vx*2.6,p2.y-p2.vy*2.6);
+    ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    if(p2.kind==="crackle"&&p2.life===22)
+     for(let c=0;c<5;c++)if(parts.length<SKY_FW_MAX_PARTS)
+      parts.push({x:p2.x,y:p2.y,vx:(Math.random()-.5)*3.2,vy:(Math.random()-.5)*3.2,
+       hue:52,life:15,max:15,kind:"trail",tw:c});
+    if(p2.life<=0)parts.splice(i,1)}
+   ctx.globalCompositeOperation="source-over";
+   requestAnimationFrame(frame)}
+  launch();if(stage>=7)setTimeout(launch,260);
+  requestAnimationFrame(frame)})}
+function skyFwHTML(a){
+ if(!magicNyOn())return "";
+ const stage=Math.min(12,zodiacProgress(a).done+1);
+ return `<canvas class="sky-fw-canvas" data-stage="${stage}" aria-hidden="true"></canvas>`}
+function skyFwToolsHTML(a){
+ if(!magicNyOn())return "";
+ const stage=Math.min(12,zodiacProgress(a).done+1);
+ const on=skyFwEnabled();
+ return `<div class="sky-fw-tools"><span class="tag warn">🎆 ${L("星空煙花","Sky fireworks")} ${stage}/12</span>
+ <button type="button" class="btn sm ${on?"sun":"ghost"}" onclick="toggleSkyFw()" aria-pressed="${on}">${on?"🎆 "+L("氛圍開","Ambience on"):"🌙 "+L("氛圍關","Ambience off")}</button>
+ ${skyFwReduced()&&skyFwPref()!=="on"?`<span class="small bold">${L("已跟隨減少動畫設定","Reduced-motion setting followed")}</span>`:""}</div>`}
+
+function applyMagicLook(){refreshPageDefs();const look=magicLookPref();
  document.body.classList.toggle("ea-ny-look",look==="newyear");
  document.body.classList.toggle("xmas-look",look==="christmas");
  const tg=$("#magicLookToggle");if(tg){const show=magicAvailableLooks().length>1;
@@ -2000,9 +2183,9 @@ function nyBannerHTML(a){if(!magicNyOn())return "";
  const owned=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
  return `<section class="ny-banner"><div class="row" style="gap:7px">
  <b style="font-size:1rem">🎆 ${L("元旦活動","New Year Event")}</b>
- <span class="small bold" style="color:#ffe9a8">2027</span>
+ <span class="small bold" style="color:#b35400">2027</span>
  <span class="small bold">${L("舊活動限定收藏保留","Past limited collection kept")} ${owned} ${L("件","items")}</span>
- <span class="spacer"></span><button class="btn sm sun" id="nyBannerOpen">🧧 ${L("元旦禮包／收藏","Gifts / collection")}</button></div></section>`}
+ <span class="spacer"></span><button class="btn sm sun" data-go="xmas">🧧 ${L("元旦活動","New Year Event")}</button></div></section>`}
 
 function xmasBannerHTML(a){
  if(magicNyOn())return nyBannerHTML(a);
@@ -2532,11 +2715,42 @@ function initXmasMusic(){
  window.addEventListener("resize",()=>xmasMusicPlaceBtn());
  setInterval(()=>renderXmasMusicUI(),60000);
  renderXmasMusicUI()}
+function pageNyEvent(a){
+ const stage=Math.min(12,zodiacProgress(a).done+1);
+ const api=window.__magicNyShop||null;
+ const mats=api?api.mats():0;
+ const jan1=new Date(2027,0,1).getTime(),diff=jan1-Date.now();
+ const cd=diff<=0?L("🎉 元旦快樂！","🎉 Happy New Year!")
+  :L("距離 1 月 1 日元旦仲有 ","Until 1 Jan: ")+Math.floor(diff/864e5)+L(" 日 ","d ")+Math.floor(diff%864e5/36e5)+L(" 小時","h");
+ const items=api?api.items:[];
+ $("#app").innerHTML=`
+ <section class="ny-banner"><h1>🧧 ${L("元旦活動","New Year Event")} 2027</h1>
+ <p class="bold">${cd}・${L("12 月 27–31 日倒數預熱＋每日禮包；1 月 1 日雙倍獎勵。","Countdown warm-up 27–31 Dec with daily gifts; double rewards on 1 Jan.")}</p>
+ <p class="bold">✨ ${L("星座階段","Constellation stage")} ${stage} / 12・${L("星空保持原來星圖，煙花只喺外圍，階段越高越豐富。","The star map stays unchanged; fireworks stay around the outside and grow richer by stage.")}</p>
+ <div class="row"><button class="btn sun" data-go="sky">🎆 ${L("去星空睇煙花","See sky fireworks")}</button>
+ <button class="btn" id="nyBannerOpen">🎇 ${L("放煙花／元旦音樂","Fireworks / music")}</button>
+ ${magicFeatureOn()?`<button class="btn grape" data-go="shop">🛍️ ${L("去商店兌換","Redeem in Shop")}</button>`:""}</div></section>
+ <section class="card"><h2>⭐ ${L("倒數星星","Countdown stars")}：${mats}</h2>
+ <p class="muted bold">${L("完成繪畫／編程／科學活動儲倒數星星，每日上限 10；每件限定收藏兌換要 5 粒，兌換後永久保留。","Earn countdown stars from drawing/coding/science (max 10/day); each limited item costs 5 and is kept forever.")}</p>
+ <div class="row"><button class="btn sun" onclick="magicNyGift()">🧧 ${L("領每日元旦禮包","Claim daily gift")}</button></div>
+ <h3 style="margin-top:18px">🎁 ${L("元旦限定收藏","New Year limited collection")}</h3>
+ <div class="badgegrid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
+ ${items.map(it=>{const has=api&&api.owned(a,it[0]);
+  return `<div class="xmas-item ${has?"owned":""}"><div style="font-size:2.4rem">${it[2]}</div>
+  <div>${esc(it[3])}</div>
+  ${has?`<span class="tag green">✅ ${L("已收藏，永久保留","Collected, kept forever")}</span>`
+   :magicFeatureOn()?`<div style="margin-top:8px"><button class="btn sm grape" data-go="shop">🛍️ ${L("去商店兌換（5 粒）","Redeem in Shop (5)")}</button></div>`
+   :`<div style="margin-top:8px"><button class="btn sm ${mats>=5?"sun":"ghost"}" onclick="magicNyRedeem('${it[0]}')">${L("兌換（5 粒倒數星星）","Redeem (5 stars)")}</button></div>`}
+  </div>`}).join("")}
+ </div>
+ <p class="small muted bold">${L("舊活動限定收藏保留，唔會消失；元旦版唔顯示舊活動元素，切換版面就可以睇返。","Past limited collection is kept; it is only hidden in the New Year look.")}</p>
+ </section>`}
+function magicNyGift(){const api=window.__magicNyShop;
+ if(api&&api.gift){api.gift();go(curPage==="shop"?"shop":"xmas")}else{const b=document.getElementById("nyBannerOpen");if(b)b.click()}}
+function magicNyRedeem(id){const api=window.__magicNyShop;
+ if(api&&api.redeem){api.redeem(id);go(curPage==="shop"?"shop":"xmas")}}
 function pageXmas(){if(!requireMe())return;const a=me();const active=xmasActive();
- if(magicNyOn()){const owned=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
-  $("#app").innerHTML=`<section class="ny-banner"><h1 style="color:#fff">🎆 ${L("元旦版","New Year look")}</h1>
-  <p class="bold" style="color:#ffe9a8">${L("舊活動限定收藏保留，唔會消失","Your past limited collection is kept and will not disappear")}：${owned} ${L("件","items")}。${L("元旦版頁面唔顯示聖誕元素；撳上面 🎄聖誕版 或者 🌳正常版，就可以睇返同使用收藏。","Christmas elements are hidden in the New Year look; tap 🎄 Christmas or 🌳 Normal above to view and use your collection again.")}</p></section>`;
-  return}
+ if(magicEffectiveEvent()==="newyear"){pageNyEvent(a);return}
  const ownedCount=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
  $("#app").innerHTML=`
  <section class="xmas-banner"><div class="xmas-lights"></div><div class="xmas-sleigh">🎅🛷🦌</div>
@@ -2566,6 +2780,7 @@ function pageXmas(){if(!requireMe())return;const a=me();const active=xmasActive(
    ${it.kind==="bg"?`<div style="margin-top:8px"><button class="btn sm sun" onclick="useXmasBg('${it.id}')">${L("用做名片背景","Use as card background")}</button></div>`:""}
    ${it.kind==="title"?`<div style="margin-top:8px"><button class="btn sm sun" onclick="equipTitle('${it.id}')">${a.equippedTitle===it.id?L("除下稱號","Remove title"):L("佩戴稱號","Wear title")}</button></div>`:""}
    ${it.kind==="sticker"?`<div style="margin-top:8px"><button class="btn sm sun" onclick="buyOrEquipSticker('${it.id}')">${a.cardStickers.includes(it.id)?L("除下名片貼紙","Remove card sticker"):L("貼紙放上名片","Put sticker on card")}</button></div>`:""}`
+  :active&&magicFeatureOn()?`<div style="margin-top:8px"><button class="btn sm grape" data-go="shop">🛍️ ${L("去商店兌換","Redeem in Shop")}</button></div>`
   :active?`<div style="margin-top:8px"><button class="btn sm ${missing?"ghost":"sun"}" onclick="redeemXmas('${it.id}')">${missing?L("材料唔夠","Not enough materials"):L("兌換","Redeem")}</button></div>
    ${missing?`<div class="small" style="color:var(--bad);font-weight:800;margin-top:5px">${missing}</div>`:""}`
   :`<span class="tag">${L("活動已結束","Event ended")}</span>`}
@@ -2582,7 +2797,7 @@ function redeemXmas(id){const a=me();const it=XMAS_ITEMS.find(x=>x.id===id);if(!
  <h2>${L("兌換成功！","Redeemed!")}</h2>
  <p class="bold" style="font-size:1.15rem">${it.e} ${L(it.n,it.en)}</p>
  <p class="bold">${L("聖誕限定獎勵永久保留，活動完結後都唔會消失。","This Christmas reward is yours forever, even after the event ends.")}</p>
- <div class="row" style="justify-content:center"><button class="btn sun" onclick="closeModal();go('xmas')">🎄 ${L("繼續兌換","Keep redeeming")}</button>
+ <div class="row" style="justify-content:center"><button class="btn sun" onclick="closeModal();go('${magicFeatureOn()?"shop":"xmas"}')">${magicFeatureOn()?"🛍️":"🎄"} ${L("繼續兌換","Keep redeeming")}</button>
  <button class="btn ghost" onclick="closeModal();go('reward')">🎁 ${L("去獎勵頁使用","Use it in Rewards")}</button></div></div>`)}
 function useXmasAvatar(id){const a=me();const it=XMAS_ITEMS.find(x=>x.id===id);if(!a||!it)return;
  if(!xmasOwnedItem(a,it)){toast(L("先兌換呢個聖誕頭像啦。","Redeem this Christmas avatar first."));return}
@@ -2661,7 +2876,7 @@ function shadowEvent(manual){const a=me();if(!a||$("#modalBack").classList.conta
   else{const steal=Math.min(4,a.nutrients);a.nutrients-=steal;touch();closeModal();toast(`🌑 暗影雲偷走咗 ${steal} 星塵，下次加油！`);if(curPage==="sky")go("sky")}})}
 /* 導航 */
 let curPage="home";
-function renderNav(){const nav=activeNav();
+function renderNav(){refreshPageDefs();const nav=activeNav();
  $("#navIn").innerHTML=nav.map(id=>{const d=PAGE_DEFS[id]||{e:"⭐",zh:id,en:id};
   const label=S.lang==="en"?d.en:d.zh;
   return `<button class="navitem ${curPage===id?"on":""}" data-nav="${id}" aria-label="${label}"${curPage===id?' aria-current="page"':""}><span class="nemo" aria-hidden="true">${d.e}</span><span>${label}</span></button>`}).join("");
@@ -2730,13 +2945,16 @@ new MutationObserver(muts=>{
  }if(hit)break}
  if(hit){_sciObsObserverBusy=true;try{purgeSciObsDOM()}finally{_sciObsObserverBusy=false}}
 }).observe(document.body,{childList:true,subtree:true});
-function go(page){curPage=page;purgeSciObsDOM();try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
+function go(page){refreshPageDefs();
+ if(page==="shop"&&!magicFeatureOn()){toast("🛍️ 商店 12 月 27 日開通，敬請期待！");page="more"}
+ curPage=page;purgeSciObsDOM();try{renderNav()}catch(e){console.error(e)}window.scrollTo({top:0});
  try{
   if(isTimeLockedPage(page)){pageTimeLock();renderHeader();purgeSciObsDOM();return}
   const pages={home:pageHome,draw:pageDraw,code:pageCode,sci:pageSci,sky:pageSky,rank:pageRank,reward:pageReward,more:pageMore,
    profile:pageProfile,daily:pageDaily,analysis:pageAnalysis,publish:pagePublish,gallery:pageGallery,
-   save:pageSave,tutorial:pageTutorial,ann:pageAnn,account:pageAccount,admin:pageAdmin,lessons:pageLessons,xmas:pageXmas,time:pageTime};
+   save:pageSave,tutorial:pageTutorial,ann:pageAnn,account:pageAccount,admin:pageAdmin,lessons:pageLessons,xmas:pageXmas,time:pageTime,shop:pageShop};
   (pages[page]||pageHome)();renderHeader();purgeSciObsDOM();
+  try{initSkyFireworks()}catch(e){console.error(e)}
   setTimeout(()=>{if(curPage===page)purgeSciObsDOM()},0);
   setTimeout(()=>{if(curPage===page)purgeSciObsDOM()},350);
   if((page==="gallery"||page==="home")&&typeof syncArtworkReviews==="function")setTimeout(syncArtworkReviews,600);
@@ -2904,7 +3122,120 @@ function switchAccount(key){if(key===TESTER_KEY){enterTester();return}const a=S.
  <div class="row"><button class="btn" id="swGo">登入</button><button class="btn ghost" onclick="closeModal()">取消</button></div>`);
  $("#swGo").onclick=()=>{if(hashPw($("#swPw").value,a.salt)!==a.hash){$("#swErr").textContent="密碼唔正確，請再試。";return}
   S.current=key;S.lang=a.lang||S.lang;window._admVerified=false;save();closeModal();toast(`👋 歡迎返嚟，${a.name}！`);go("home")}}
-function pageAccount(){if(!requireMe())return;const a=me();
+function pageAccountCard(){
+ if(!requireMe())return;const a=me();ensureLook(a);
+ pageAccountLegacy();
+ const h2=document.querySelector("#app section.card h2");
+ if(h2)h2.textContent="🪪 "+L("帳戶・名片","Account & Card");
+ const sec=document.querySelector("#app section.card");
+ if(sec)sec.insertAdjacentHTML("afterend",`
+ <section class="card"><h2>🪪 ${L("我的名片","My Card")}</h2>
+ ${namecardHTML(a)}
+ <p class="muted bold" style="margin-top:10px">${esc(lookSummary(a))}</p>
+ <div class="row" style="margin-top:10px">
+ <button class="btn coral" onclick="openCardEditor()">✏️ ${L("修改名片","Edit card")}</button>
+ <button class="btn ghost" data-go="reward">🎁 ${L("已擁有／裝備","Owned / equip")}</button>
+ ${magicFeatureOn()?`<button class="btn grape" data-go="shop">🛍️ ${L("商店","Shop")}</button>`:""}
+ </div>
+ <p class="small muted bold">${L("撳「修改名片」先會彈出編輯介面；未撳儲存之前，改動唔會生效，撳取消即還原。","Tap Edit card to open the editor; changes apply only when you save, Cancel discards them.")}</p>
+ </section>`)}
+function cardDraftFake(a,d){
+ return {...a,gender:d.gender,
+  namecard:{...a.namecard,look:{...d.look},bg:d.bg,intro:d.intro}}}
+function openCardEditor(){
+ if(!requireMe())return;const a=me();const lk=ensureLook(a);
+ window._cardDraft={gender:a.gender,look:{...lk},bg:a.namecard.bg,intro:a.namecard.intro||""};
+ renderCardEditor()}
+function renderCardEditor(keepScroll){
+ const a=me(),d=window._cardDraft;if(!a||!d)return;
+ const mb=$("#modalBox"),st=keepScroll&&mb?mb.scrollTop:0;
+ const lk=d.look;
+ const accList=LOOK_ACCESSORIES.map((o,i)=>({o,i}))
+  .filter(x=>(magicFeatureOn()||!x.o.ny)&&!(magicNyOn()&&x.o.id==="santa"));
+ const outfitList=LOOK_OUTFITS.map((o,i)=>({o,i}))
+  .filter(x=>!(magicNyOn()&&x.o.id==="xmas"));
+ const grid=(field,list,cur)=>`<div class="look-grid" role="group">${list.map(x=>
+  `<button class="look-opt ${cur===x.i?"on":""}" aria-pressed="${cur===x.i}" onclick="setCardDraft('${field}',${x.i})"><span class="emo" aria-hidden="true">${x.o.e}</span>${x.o.n}</button>`).join("")}</div>`;
+ const gridAll=(field,list,cur)=>grid(field,list.map((o,i)=>({o,i})),cur);
+ const sw=(field,list,cur)=>`<div class="look-swatches" role="group">${list.map(o=>
+  `<button class="look-swatch ${cur===o.c?"on":""}" aria-pressed="${cur===o.c}" aria-label="${o.n}" onclick="setCardDraft('${field}','${o.c}')"><i style="background:${o.c}">${cur===o.c?"✓":""}</i>${o.n}</button>`).join("")}</div>`;
+ openModal(`<h2>✏️ ${L("修改名片","Edit card")}</h2>
+ <div class="look-preview" aria-live="polite" style="top:0">
+  <div class="lp-char">${characterSVG(cardDraftFake(a,d),{decor:true})}</div>
+  <div class="lp-txt">✨ ${L("即時預覽（未儲存）","Live preview (unsaved)")}<br>${esc(lookSummary(cardDraftFake(a,d)))}</div>
+ </div>
+ <div style="margin-top:12px">${namecardHTML(cardDraftFake(a,d))}</div>
+ <div class="look-sec"><h3>🧑 ${L("角色外觀","Appearance")}</h3>
+  <div class="look-lab">${L("性別","Gender")}</div>
+  <div class="look-grid"><button class="look-opt ${d.gender!=="girl"?"on":""}" onclick="setCardDraft('gender','boy')"><span class="emo">👦</span>${L("男生","Boy")}</button>
+  <button class="look-opt ${d.gender==="girl"?"on":""}" onclick="setCardDraft('gender','girl')"><span class="emo">👧</span>${L("女生","Girl")}</button></div>
+  <div class="look-lab">${L("面形","Face")}</div>${gridAll("face",LOOK_FACES,lk.face)}
+  <div class="look-lab">${L("膚色","Skin")}</div>${sw("skin",LOOK_SKINS,lk.skin)}
+  <div class="look-lab">${L("髮型","Hair")}</div>${gridAll("hair",LOOK_HAIRS,lk.hair)}
+  <div class="look-lab">${L("髮色","Hair colour")}</div>${sw("hairColor",LOOK_HAIR_COLORS,lk.hairColor)}
+  <div class="look-lab">${L("眼形","Eyes")}</div>${gridAll("eye",LOOK_EYES,lk.eye)}
+  <div class="look-lab">${L("眉形","Brows")}</div>${gridAll("brow",LOOK_BROWS,lk.brow)}
+  <div class="look-lab">${L("嘴形","Mouth")}</div>${gridAll("mouth",LOOK_MOUTHS,lk.mouth)}
+  <div class="look-lab">${L("腮紅同雀斑","Blush & freckles")}</div>${gridAll("blush",LOOK_BLUSH,lk.blush)}
+  <div class="look-lab">${L("表情","Expression")}</div>${gridAll("expr",LOOK_EXPRS,lk.expr)}
+ </div>
+ <div class="look-sec"><h3>🌌 ${L("穿著同配件","Outfit & accessories")}</h3>
+  <div class="look-lab">${L("衫款","Outfit")}</div>${grid("outfit",outfitList,lk.outfit)}
+  <div class="look-lab">${L("衫嘅顏色","Outfit colour")}</div>${sw("outfitColor",LOOK_OUTFIT_COLORS,lk.outfitColor)}
+  <div class="look-lab">${L("配件","Accessory")}${magicFeatureOn()?" 🎆":""}</div>${grid("accessory",accList,lk.accessory)}
+  <p class="small muted bold">${L("元旦元素係配件唔係衫：2027 眼鏡、煙花髮夾、倒數帽、氣球耳環、彩帶。舊收藏保留。","New Year items are accessories, not outfits: 2027 glasses, firework hairclip, countdown hat, balloon earrings, streamers. Past collection is kept.")}</p>
+ </div>
+ <div class="look-sec"><h3>🖼️ ${L("星空背景","Sky background")}</h3>
+  <div class="swatchrow" style="margin-top:10px">${SKY_BGS.map((bg,i)=>{
+   const unlocked=i<=zodiacProgress(a).done||(a.unlockedBgs||[]).includes(i);
+   return `<button class="swatch ${d.bg===bg?"on":""}" style="background:${bg};width:56px;border-radius:14px;${unlocked||canUnlock()?"":"opacity:.35"}" onclick="setCardDraftBg(${i})" aria-label="背景${i+1}"></button>`}).join("")}</div>
+ </div>
+ <div class="look-sec"><h3>💬 ${L("自我介紹","Intro")}</h3>
+  <input type="text" id="cardDraftIntro" value="${esc(d.intro)}" maxlength="60" style="width:100%"
+   oninput="window._cardDraft.intro=this.value.slice(0,60)">
+ </div>
+ <div class="row" style="margin-top:14px">
+  <button class="btn sun" onclick="randomCardDraft()">🎲 ${L("隨機造型","Random")}</button>
+  <button class="btn ghost" onclick="resetCardDraft()">↺ ${L("回復預設","Reset")}</button>
+ </div>
+ <div class="row" style="position:sticky;bottom:0;background:var(--card);padding:12px 0 4px;margin-top:16px;z-index:5">
+  <button class="btn coral" style="flex:1" onclick="saveCardEditor()">💾 ${L("儲存名片","Save card")}</button>
+  <button class="btn ghost" style="flex:1" onclick="cancelCardEditor()">✕ ${L("取消（唔儲存）","Cancel")}</button>
+ </div>`);
+ if(mb)mb.scrollTop=st}
+function setCardDraft(k,v){const d=window._cardDraft;if(!d)return;
+ if(k==="gender")d.gender=v==="girl"?"girl":"boy";else d.look[k]=v;
+ renderCardEditor(true)}
+function setCardDraftBg(i){const a=me(),d=window._cardDraft;if(!a||!d)return;
+ const unlocked=i<=zodiacProgress(a).done||(a.unlockedBgs||[]).includes(i);
+ if(!unlocked&&!canUnlock()){toast("🔒 "+L("完成更多星座先解鎖呢個背景。","Finish more constellations to unlock this background."));return}
+ if(!unlocked){a.unlockedBgs=a.unlockedBgs||[];if(!a.unlockedBgs.includes(i))a.unlockedBgs.push(i)}
+ d.bg=SKY_BGS[i];renderCardEditor(true)}
+function randomCardDraft(){const d=window._cardDraft;if(!d)return;
+ const pick=list=>Math.floor(Math.random()*list.length);
+ const pickC=list=>list[pick(list)].c;
+ const accPool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny)&&!(magicNyOn()&&LOOK_ACCESSORIES[i].id==="santa"));
+ const outPool=LOOK_OUTFITS.map((o,i)=>i).filter(i=>!(magicNyOn()&&LOOK_OUTFITS[i].id==="xmas"));
+ d.gender=Math.random()<.5?"girl":"boy";
+ const hairPool=d.gender==="girl"?[1,2,3,4,6,9]:[0,4,5,7,8];
+ d.look={v:2,face:pick(LOOK_FACES),skin:pickC(LOOK_SKINS),
+  hair:hairPool[pick(hairPool)],hairColor:pickC(LOOK_HAIR_COLORS),
+  eye:pick(LOOK_EYES),brow:pick(LOOK_BROWS),mouth:pick(LOOK_MOUTHS),
+  blush:pick(LOOK_BLUSH),expr:pick(LOOK_EXPRS),
+  outfit:outPool[pick(outPool)],outfitColor:pickC(LOOK_OUTFIT_COLORS),
+  accessory:accPool[pick(accPool)]};
+ renderCardEditor(true)}
+function resetCardDraft(){const d=window._cardDraft;if(!d)return;
+ d.look=defaultLook(d.gender);renderCardEditor(true)}
+function saveCardEditor(){const a=me(),d=window._cardDraft;if(!a||!d)return;
+ const inp=$("#cardDraftIntro");if(inp)d.intro=inp.value.trim().slice(0,60);
+ a.gender=d.gender;a.namecard.look={...d.look};a.namecard.bg=d.bg;
+ a.namecard.intro=d.intro;ensureLook(a);window._cardDraft=null;
+ touch();closeModal();toast("🪪 "+L("名片已儲存！","Card saved!"));go("account")}
+function cancelCardEditor(){window._cardDraft=null;closeModal();
+ toast(L("已取消，名片冇改到。","Cancelled — card unchanged."))}
+function pageAccount(){if(magicFeatureOn()){pageAccountCard();return}pageAccountLegacy()}
+function pageAccountLegacy(){if(!requireMe())return;const a=me();
  $("#app").innerHTML=`<section class="card"><h2>👤 帳戶</h2>
  <div class="row" style="margin-top:10px">${avatarHTML(a,"lg")}
   <div><b style="font-size:1.2rem">${esc(a.name)}</b> ${isTester()?'<span class="tag warn">🧪 測試模式・免密碼・不作排名</span>':""} ${a.titles.length&&a.equippedTitle?`<span class="tag grape">${esc((TITLES.find(x=>x.id===a.equippedTitle)||{}).n||"")}</span>`:""}
@@ -2942,7 +3273,7 @@ function deleteMyAccount(){if(isTester()){toast("🧪 測試模式唔可以刪�
 function clearDevice(){if(isTester()){toast("🧪 測試模式唔可以清除裝置存檔，以免影響真實角色。");return}tripleConfirm("清除裝置自動存檔",()=>{
  localStorage.removeItem(LS_KEY);S={accounts:{},current:null,friends:{},nav:[...DEFAULT_NAV],navVersion:2,lang:"zh",annRead:{},adminRecords:[],annShown:{},tester:null,testerNav:null,preTester:null,xmasMusic:{on:true,vol:.35,song:0,x:null,y:null}};
  window._admVerified=false;save();toast("裝置存檔已清除。");go("home")})}
-function pageMore(){
+function pageMore(){refreshPageDefs();
  const nav=activeNav();const inNav=new Set(nav);
  const en=S.lang==="en";
  const tile=id=>{const d=PAGE_DEFS[id];
@@ -2952,7 +3283,9 @@ function pageMore(){
    <button class="btn sm ghost more-swap" onclick="swapNav('${id}')">⇄ ${en?"Swap into bar":"換入底欄"}</button></div>`};
  const sections=NAV_GROUPS.map(([g,zh,enName])=>{
   const ids=Object.keys(PAGE_DEFS).filter(id=>id!=="more"&&PAGE_DEFS[id].g===g&&!inNav.has(id)
-   &&(id!=="admin"||isAdmin()));
+   &&(id!=="admin"||isAdmin())
+   &&(id!=="shop"||magicFeatureOn())
+   &&!(id==="profile"&&magicFeatureOn()));
   if(!ids.length)return "";
   return `<div class="more-sec"><h3>${en?enName:zh}</h3>
    <div class="moregrid">${ids.map(tile).join("")}</div></div>`}).join("");
@@ -3029,13 +3362,21 @@ function openAnn(id){const x=ANNOUNCEMENTS.find(v=>v.id===id);S.annRead[id]=true
  openModal(`<span class="tag warn">${x.date}</span><h2 style="margin-top:8px">${esc(en&&x.titleEn?x.titleEn:x.title)}</h2>
  <p style="font-weight:600">${esc(en?x.bodyEn:x.body)}</p><button class="btn" onclick="closeModal();go('ann')">${L("關閉","Close")}</button>`)}
 function pageTutorial(){
- $("#app").innerHTML=`<section class="card"><h2>📖 新手教學</h2>
+ const feat=magicFeatureOn();
+ $("#app").innerHTML=`<section class="card"><div class="row"><h2 style="flex:1">📖 新手教學</h2>
+ <button class="btn sm ghost" data-go="more">🧭 ${L("返更多","Back to More")}</button>
+ <button class="btn sm ghost" data-go="home">🏝️ ${L("返主頁","Home")}</button></div>
  ${[["✨ 創角同密碼","第一次玩要創建角色：改名、揀年級同男/女角色，再設定自訂密碼（要入兩次確認）。密碼只保存在你部裝置，記喺心入面，唔好話俾任何人知，亦唔好傳俾任何人。年級創角後會鎖定，年級創角後鎖定。進度會自動保存在你部裝置，重新整理都唔會唔見。"],
   [L("🧪 測試員帳號已取消","🧪 Tester account removed"),L("測試員帳號同測試者入口已取消，唔再有免密碼測試模式。請用自己嘅合併帳戶（角色名＋密碼）登入，進度照常保留同自動同步。","The tester account and entry have been removed. Log in with your own unified account; progress is kept and syncs as usual.")],
-  ["🪪 名片角色點改樣貌？","去「更多 → 我的名片」就可以改晒成個造型：男女、面形、膚色、髮型、髮色、眼形、眉形、嘴形、腮紅雀斑、表情、魔法星空穿著（星空斗篷、魔法袍、星雲連身裙等）同配件（月亮魔法帽、星塵髮夾、月亮耳環等），每一項撳完即刻預覽，仲有一鍵隨機同回復預設。轉男女會保留自訂髮型同穿著。新樣貌會同步去主頁、頁首、排名同朋友名片頭像，備份碼會包埋樣貌；已完成星座會化成細徽記圍繞角色，未完成嘅完全隱藏。"],
+  feat?["🪪 帳戶・名片點改樣貌？","去「更多 → 帳戶・名片」，撳「✏️ 修改名片」先彈編輯介面：男女、面形、膚色、髮型、髮色、眼形、眉形、嘴形、腮紅雀斑、表情、穿著同配件（包括元旦配件：2027 眼鏡、煙花髮夾、倒數帽、氣球耳環、彩帶，係配件唔係衫），即時預覽，撳「💾 儲存名片」先生效，撳「取消」唔會改到。舊收藏保留。新樣貌會同步去主頁、頁首、排名同朋友名片頭像；已完成星座化成細徽記圍繞角色，未完成完全隱藏。"]
+  :["🪪 名片角色點改樣貌？","去「更多 → 我的名片」就可以改晒成個造型：男女、面形、膚色、髮型、髮色、眼形、眉形、嘴形、腮紅雀斑、表情、魔法星空穿著（星空斗篷、魔法袍、星雲連身裙等）同配件（月亮魔法帽、星塵髮夾、月亮耳環等），每一項撳完即刻預覽，仲有一鍵隨機同回復預設。轉男女會保留自訂髮型同穿著。新樣貌會同步去主頁、頁首、排名同朋友名片頭像，備份碼會包埋樣貌；已完成星座會化成細徽記圍繞角色，未完成嘅完全隱藏。"],
   ["💾 備份碼係咩？","去「備份／QR」撳一鍵備份，就會生成一串 MAKER1. 開頭嘅備份碼。複製保存好，或者自己保存備份碼。換新裝置時貼上自己保存嘅備份碼再入本機密碼，就可以恢復全部進度。密碼唔好傳俾任何人；備份碼只可以自己保存，或者用綠色「一按傳俾管理員記錄」傳俾管理員登記，唔好傳俾陌生人。"],
- ["📷 QR 點交換？","備份頁會生成 QR 圖片，圖片下面有你個名、年級同保存時間。朋友想更新排名，可以影低你嘅 QR 相片，再喺佢部裝置上載相片（唔好用原生相機掃描後點連結，嗰樣唔會更新排名）。支援拖放相片同 Ctrl+V 貼上。"],
- ["🏆 排名點合併？","朋友進度唔會自動同步，要靠備份碼或者 QR 合併。朋友俾你佢嘅碼，你唔入密碼貼上，就只會更新排名、睇名片同已發佈作品，唔會改到佢嘅進度。較舊嘅碼唔會覆蓋新進度，亦唔會重複計分。"],
+ ...(feat?[["☁️ 雲端帳戶同舊碼","用合併帳戶（角色名＋密碼）登入，進度自動同步雲端，換裝置登入就拎得返。舊 MAKER1. 備份碼只作首次匯入／緊急備份：撳 ☁️，喺金色高亮區貼碼或者上載 QR，預覽核對後確認載入並同步。密碼唔好傳俾任何人。"],
+ ["🏆 排名點更新？","雲端排名自動更新：登入合併帳戶後，自己同朋友嘅最新進度會自動入排名，唔使再上載朋友 QR 合併，亦唔使分享備份碼。排名頁有「🔄 刷新雲端排名」掣可以即刻更新。分類榜只列有已發佈作品嘅人，分數係該類已發佈作品分數總和。"],
+ ["🛍️ 商店喺邊？","去「更多 → 商店」：金幣買星塵（500 金幣 = 1 粒星塵，同小樹苗共用錢包）、貼紙購買、稱號／頭像解鎖、聖誕／元旦兌換全部集中一頁。獎勵頁保留已擁有、裝備同徽章。"],
+ ["🎆 元旦版同活動入口","上面三揀一：🎆元旦版（開心明亮、星空外圍煙花、全頁面冇聖誕元素）、🎄聖誕版、🌳正常版，舊收藏保留。「更多」活動入口跟版面變：元旦版顯示「元旦活動」、聖誕版顯示「聖誕活動」，撳入去係對應活動頁。星空煙花有氛圍開關，減少動畫設定會自動停。"]]
+ :[["📷 QR 點交換？","備份頁會生成 QR 圖片，圖片下面有你個名、年級同保存時間。朋友想更新排名，可以影低你嘅 QR 相片，再喺佢部裝置上載相片（唔好用原生相機掃描後點連結，嗰樣唔會更新排名）。支援拖放相片同 Ctrl+V 貼上。"],
+ ["🏆 排名點合併？","朋友進度唔會自動同步，要靠備份碼或者 QR 合併。朋友俾你佢嘅碼，你唔入密碼貼上，就只會更新排名、睇名片同已發佈作品，唔會改到佢嘅進度。較舊嘅碼唔會覆蓋新進度，亦唔會重複計分。"]]),
  ["🌌 星空專屬頁面","撳底部導航「🌌 星空」，或者撳主頁嘅星空卡，就會入到「我的魔幻星空」專屬頁：目前星座大圖、點亮星星按鈕、星塵餘額、今日已儲星塵、已完成星座收藏、暗影雲挑戰同星塵來源表都喺晒嗰度。完成咗嘅星座可以撳嚟睇完成日期、星數同解鎖獎勵。底部頁面選擇只顯示常用六個：主頁、繪畫、編程、科學、星空、更多；排名、獎勵、技巧教室、聖誕活動、每日任務、通告、帳戶、作品發佈等其餘全部喺「更多」頁面大格仔入面。長按底欄按鈕可以拖動重排；想將「更多」入面嘅頁面換入底欄，撳「⇄ 換入底欄」再揀一個現有按鈕換回更多，底欄最多六個，次序按每個角色分別記住。"],
  ["♈ 十二星座逐個完成","星空按黃道十二星座順序逐個完成：正中間係正在點亮嘅目前星座，已完成星座按真實天文位置全亮保留喺周圍；未去到嘅星座完全隱藏，唔知名稱、形狀、星數同位置，只會見到「已完成 X / 12」。完成目前星座後，佢會縮小移動去自己嘅天文位置，下一個星座先喺正中間出現，並解鎖佢嘅頭像、背景、貼紙同徽章。星空頁有「全圖」檢視睇完整星圖。完成全部 12 個就係銀河魔法星空！"],
  ["🎁 獎勵同魔幻星空","做繪畫、編程、科學活動會得到經驗、金幣、星星同星塵：一般活動約 4–7 星塵，每日任務每項 5 星塵，星塵每日最多儲 40。點亮每粒星所需星塵隨星座逐個遞增；完成全部 12 個星座係長期目標，慢慢玩逐粒點亮。星空進化會解鎖星空頭像、名片背景同貼紙。偶爾有暗影雲偷星塵，答啱小挑戰就可以驅散佢。徽章有隱藏成就，未解鎖只會見到 ❓，解鎖後先知係咩！稱號要佩戴先有效，提示型稱號每關只可以用一次。"],
@@ -3049,9 +3390,15 @@ function pageTutorial(){
    ["⏰ 時數點賺？每日免費15分鐘，一卷加15分鐘","魔法島有使用時數：每個角色每日免費 15 分鐘（跨日自動補返，唔累積），想玩耐啲就去「小樹苗學堂大冒險」完成試卷——每完成一卷加 15 分鐘。做法：喺小樹苗撳「一鍵存檔」生成 HK3. 存檔碼（或者 QR 圖），返魔法島去「⏰ 時數兌換」頁貼上存檔碼或者上載 QR 圖，系統會讀入面嘅試卷完成記錄加時數，唔使入密碼。同一份試卷記錄只可以兌換一次，貼返舊碼唔會重複加；第一次兌換時，歷史試卷最多計最近 4 卷（即最多一次加 60 分鐘），更舊嘅記錄作廢，之後新完成嘅卷逐卷計。賺返嘅時數可以保留，最多儲 120 分鐘；儲滿時多出嘅卷會留返未兌換，用咗啲時數再兌換都得。兌換要用返同一個角色名嘅小樹苗存檔碼。時數只會喺畫畫、編程、科學、技巧教室等遊玩頁面、而且你有操作嗰陣先倒數：連續 60 秒冇觸控／滑鼠／鍵盤操作會自動暫停（頁首顯示「⏸ 放置中，不扣時數」），切走 App 或者鎖屏都唔扣，返嚟一有操作就繼續。剩 5 分鐘同 1 分鐘會有提示，記得儲存作品；時數用完會鎖住遊玩頁面，但主頁、星空、作品簿、帳戶同兌換頁照入得，未儲存嘅畫布內容會保留，兌換加時後返去繼續畫。管理員同測試員不限時。"],
   ["❓ 常見問題","唔見咗進度？試下用最新備份碼加密碼恢復。貼碼冇反應？檢查有冇貼齊 MAKER1. 開頭嘅成串碼，錯誤原因會即時顯示。畫布畫唔到？用手指喺畫布上拖動就得，畫布唔會同頁面捲動打架。"]]
  .map(x=>`<h3 style="margin-top:18px">${x[0]}</h3><p style="font-weight:600;margin:6px 0">${x[1]}</p>`).join("")}
- <div class="row" style="margin-top:16px"><button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button>
+ <div class="row" style="margin-top:16px">
+ ${feat?`<button class="btn sun" onclick="magicRefreshRankings()">🔄 刷新雲端排名</button>
+ <button class="btn grape" data-go="shop">🛍️ 去商店</button>
+ <button class="btn" data-go="account">🪪 帳戶・名片</button>`
+ :`<button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button>
+ <button class="btn ghost" data-go="save">去備份頁</button>`}
  ${whatsappGroupBtn("wa","💬 開啟 WhatsApp 群組（同小樹苗小作文同一個）")}
- <button class="btn ghost" data-go="save">去備份頁</button></div></section>`}
+ <button class="btn ghost" data-go="more">🧭 返更多</button>
+ <button class="btn ghost" data-go="home">🏝️ 返主頁</button></div></section>`}
 /* ============ 繪畫工坊 ============ */
 let drawState={color:"#ff5a76",size:8,tool:"pen",stamp:"⭐",challenge:null,customTopic:"",textSize:48,undo:[],drawing:false,last:null,dirty:false,savedCanvas:null};
 const COLORS=["#17324f","#ff5a76","#ff8a3c","#ffc93c","#57c256","#12b5a5","#4a90d9","#7c6bd9","#ff8fb2","#8a5a33","#ffffff","#9fb3c8"];
@@ -5777,7 +6124,8 @@ function skyBoxHTML(a,big,interactive){const zp=zodiacProgress(a);
   :`${ZODIAC[zp.current].sym} ${L("正中間正在點亮","Now lighting in the centre")}：${ZODIAC[zp.current].n} ${ZODIAC_EN[zp.current]}・${L("已點亮","Lit")} ${zp.litIn} / ${zp.totalIn} ${L("粒星","stars")}・${L("每粒","each")} ${STAR_COST[zp.current]} ${L("星塵","stardust")}
    <div class="small">${L("已完成","Completed")} ${zp.done} / 12 ${L("個星座（按天文位置全亮保留喺周圍）","constellations (kept fully lit around at their astronomical places)")}</div>`;
  return `<div class="skybox">
-  <div class="chart-wrap" style="max-width:${big?600:520}px">${circularChartSVG(a,!!interactive,big?"big":"home")}</div>
+  <div class="chart-wrap sky-fw-wrap" style="max-width:${big?600:520}px">${circularChartSVG(a,!!interactive,big?"big":"home")}${skyFwHTML(a)}</div>
+  ${big?skyFwToolsHTML(a):""}
   <div class="sky-caption" style="text-align:center">${caption}</div>
   <div class="shoot" style="top:30px;right:80px"></div></div>`}
 
@@ -5831,9 +6179,10 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
   <span class="chip">${SKY_STAGES[st].e} ${SKY_STAGES[st].n}</span></div>
   <p class="bold" style="color:#e6e2ff;margin:6px 0 0">${cur?L("正中間就係正在點亮嘅目前星座，周圍係已完成星座嘅天文位置。完成目前星座，佢會移動去自己嘅位置，下一個先喺正中間出現；未去到嘅星座完全隱藏。","The constellation you are lighting sits in the centre, with completed ones around at their astronomical places. Finish it and it moves to its place; the next then appears in the centre. Constellations you have not reached stay completely hidden.")
    :L("12 個星座全部點亮，喺完整星圖上各在天文位置，你係銀河星空大師！","All 12 constellations are lit at their places on the full chart — you are a Galaxy Sky Master!")}</p>
-  <div class="chart-wrap" id="skyChartWrap">${circularChartSVG(a,true,"sky")}
+  <div class="chart-wrap sky-fw-wrap" id="skyChartWrap">${circularChartSVG(a,true,"sky")}${skyFwHTML(a)}
    ${burst?'<div class="skyburst" aria-hidden="true"><span>✨</span><span>🌟</span><span>✨</span></div>':""}
   </div>
+  ${skyFwToolsHTML(a)}
   <div class="chart-tools">
    ${cur?`<button class="btn sm ${window._skyView==="full"?"ghost":"sun"}" onclick="chartSetView('center')" aria-label="定位目前星座">🎯 ${L("定位目前星座","Centre current")}</button>
    <button class="btn sm ${window._skyView==="full"?"sun":"ghost"}" onclick="chartSetView('full')" aria-label="全圖檢視">🔭 ${L("全圖","Full chart")}</button>`:""}
@@ -5859,7 +6208,8 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
 
  <section class="card" style="border:3px solid #f9a825;background:linear-gradient(135deg,#fff8e1,#fff3e0)"><h2>🪙✨ ${L("共用錢包＋買星塵","Shared Wallet + Buy Stardust")}</h2>
  <p class="bold">${L("魔法島同小樹苗金幣共用同一個錢包，而家有","Magic Island and Sapling share one coin wallet. You have")} <b>🪙 ${a.coins}</b> ${L("金幣。可以用","coins. Buy stardust at")} <b>500 ${L("金幣買 1 粒星塵","coins = 1 stardust")}</b>${L("，買返嚟嘅星塵唔計每日賺星塵上限。","; bought stardust does not count towards the daily earning cap.")}</p>
- <button class="btn sun" onclick="document.getElementById('magic-cloud-btn').click()">✨ ${L("用金幣買星塵（500：1）","Buy stardust (500:1)")}</button></section>
+ ${magicFeatureOn()?`<button class="btn sun" data-go="shop">🛍️ ${L("去商店買星塵（500：1）","Buy stardust in Shop (500:1)")}</button>`
+  :`<button class="btn sun" onclick="document.getElementById('magic-cloud-btn').click()">✨ ${L("用金幣買星塵（500：1）","Buy stardust (500:1)")}</button>`}</section>
 
  <section class="card"><h2>♈ ${L("星座收藏","Constellation Collection")}（${zp.done} / 12）</h2>
  <p class="muted bold">${L("呢度只列已完成同目前星座，撳一下可以睇完成日期、主要星同解鎖獎勵。未去到嘅星座完全隱藏，唔會列出嚟。","Only completed and current constellations are listed — tap one for its completion date, main stars and rewards. Constellations you have not reached are completely hidden.")}</p>
@@ -5893,7 +6243,8 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
  <div class="swatchrow" style="margin-top:8px">${SKY_BGS.slice(0,Math.min(SKY_BGS.length,zp.done+1)).map(bg=>`<span class="swatch" style="background:${bg};width:56px;border-radius:14px;display:inline-block" aria-hidden="true"></span>`).join("")}
  <button class="btn sm grape" data-go="profile">🪪 ${L("去名片揀背景","Choose on my card")}</button></div>`
  :`<p class="bold">${L("完成第一個星座，就會解鎖佢嘅頭像、名片背景、貼紙同徽章，喺度預覽同使用。","Finish your first constellation to unlock its avatar, card background, sticker and badge — preview and use them here.")}</p>`}
- <div class="row" style="margin-top:14px"><button class="btn ghost" data-go="reward">🎁 ${L("睇稱號、徽章同貼紙商店","Titles, badges & sticker shop")}</button></div>
+ <div class="row" style="margin-top:14px">${magicFeatureOn()?`<button class="btn ghost" data-go="shop">🛍️ ${L("去商店","Go to Shop")}</button><button class="btn ghost" data-go="reward">🎁 ${L("睇已擁有獎勵","View owned rewards")}</button>`
+   :`<button class="btn ghost" data-go="reward">🎁 ${L("睇稱號、徽章同貼紙商店","Titles, badges & sticker shop")}</button>`}</div>
  </section>
 
  <section class="card"><h2>🌑☁️ ${L("暗影雲","Shadow Cloud")}</h2>
@@ -6109,6 +6460,104 @@ if(!isAdmin())return "";
    <button class="btn sm ghost" data-go="sky">🌌 星空解鎖</button>
    <button class="btn sm ghost" data-go="account">👤 改年級</button>
   </div></section>`}
+
+/* ===== 🛍️ 商店（12/27，衰魚先行）：所有購買／兌換集中；獎勵頁只留已擁有／裝備／徽章 ===== */
+function shopEventKind(){return magicEffectiveEvent()}
+function shopTitleVisible(tt){
+ const ny=tt.id.indexOf("ny_")===0,xm=tt.id.indexOf("x_")===0;
+ if(magicNyOn()&&xm)return false;
+ if(magicXmasOn()&&ny)return false;
+ return true}
+function shopStickerVisible(s){
+ if(magicNyOn()&&s.xmas)return false;
+ if(magicXmasOn()&&s.ny)return false;
+ return true}
+function shopBuySticker(id){const a=me();const s=STICKERS.find(x=>x.id===id);if(!a||!s)return;
+ if(a.stickers.includes(id)){buyOrEquipSticker(id);return}
+ if(s.xmas||s.ny){toast(L("活動限定貼紙要用活動材料兌換，唔可以用金幣買。","Event stickers are redeemed with event materials, not coins."));return}
+ if(canUnlock()){a.stickers.push(id);touch();toast("🔓 已免費永久解鎖貼紙 "+s.e+" "+s.n);go("shop");return}
+ if(a.coins<s.cost){toast("🪙 金幣唔夠，需要 "+s.cost+" 金幣（而家 "+a.coins+"）");return}
+ a.coins-=s.cost;a.stickers.push(id);touch();
+ toast("🔖 買到貼紙 "+s.e+" "+s.n+"！去獎勵頁貼上名片。");go("shop")}
+function shopBuyStardust(){
+ const el=document.getElementById("shopQty");
+ const qty=Math.max(1,Math.min(100,Math.floor(Number(el&&el.value)||1)));
+ if(window.__magicBuyStardust){window.__magicBuyStardust(qty);return}
+ const b=document.getElementById("magic-cloud-btn");if(b)b.click();
+ toast(L("請喺 ☁️ 共用錢包揀數量買星塵（500：1）。","Buy stardust in the cloud shared wallet (500:1)."))}
+function pageShop(){if(!requireMe())return;const a=me();const st=skyStage(a);
+ const ev=shopEventKind();
+ const nyApi=window.__magicNyShop||null;
+ const nyMats=nyApi?nyApi.mats():0;
+ $("#app").innerHTML=`
+ <section class="card"><h2>🛍️ ${L("商店","Shop")}</h2>
+ <p class="muted bold">${L("所有購買同兌換集中喺度；已擁有嘅嘢去獎勵頁裝備。","All buying and redemption is here; equip owned items in Rewards.")}</p>
+ <div class="row"><span class="chip">🪙 ${L("共用金幣","Shared coins")} ${a.coins}</span>
+ <span class="chip">✨ ${L("星塵","Stardust")} ${a.nutrients}</span>
+ <span class="chip">⭐ ${a.stars}</span>
+ <button class="btn sm ghost" data-go="reward">🎁 ${L("獎勵／裝備","Rewards / equip")}</button></div></section>
+
+ <section class="card" style="border:3px solid #f9a825;background:linear-gradient(135deg,#fff8e1,#fff3e0)">
+ <h2>🪙✨ ${L("金幣買星塵（共用錢包）","Buy stardust with coins (shared wallet)")}</h2>
+ <p class="bold">${L("魔法島同小樹苗共用同一個金幣錢包，","Magic Island and Sapling share one coin wallet. ")}<b>500 ${L("金幣 = 1 粒星塵","coins = 1 stardust")}</b>${L("，買返嚟嘅星塵唔計每日賺星塵上限。餘額邏輯同 ☁️ 共用錢包完全一樣。","; bought stardust does not count towards the daily cap. Same balance logic as the cloud wallet.")}</p>
+ <div class="row"><label class="bold" for="shopQty">${L("買幾多粒（1–100）","How many (1–100)")}</label>
+ <input id="shopQty" type="number" min="1" max="100" step="1" value="1" style="width:110px">
+ <button class="btn sun" onclick="shopBuyStardust()">✨ ${L("用金幣買星塵","Buy stardust")}</button></div>
+ <p class="small muted bold">${L("要先用合併帳戶登入雲端；未合併錢包請先開一次小樹苗登入。","Log in with your unified account first; open Sapling once to merge the wallet if needed.")}</p>
+ </section>
+
+ <section class="card"><h2>🔖 ${L("貼紙購買","Buy stickers")}</h2>
+ <p class="muted bold">${L("用金幣買貼紙；買咗之後去獎勵頁貼上名片。活動限定貼紙喺下面用材料兌換。","Buy stickers with coins, then put them on your card in Rewards. Event stickers are redeemed below.")}</p>
+ <div class="badgegrid">${STICKERS.filter(shopStickerVisible).map(s=>{
+   const owned=a.stickers.includes(s.id);
+   const eventOnly=!!(s.xmas||s.ny);
+   return `<button class="badgeitem ${a.cardStickers.includes(s.id)?"equipped":""}" onclick="shopBuySticker('${s.id}')">
+   <span class="bemo">${s.e}</span>${s.n}<br><span class="small muted">${owned?(a.cardStickers.includes(s.id)?L("名片展示中（撳除下）","On card (tap to remove)"):L("已擁有（撳貼上名片）","Owned (tap to put on card)")):eventOnly?L("活動兌換","Event redemption"):canUnlock()?"🔓 "+L("撳一下免費解鎖","Tap to unlock free"):"🪙 "+s.cost}</span></button>`}).join("")}
+ </div></section>
+
+ <section class="card"><h2>👑 ${L("稱號解鎖","Title unlocks")}</h2>
+ <p class="muted bold">${L("稱號冇金幣價：完成條件或者活動兌換解鎖；佩戴去獎勵頁。","Titles have no coin price: unlock by conditions or event redemption; wear them in Rewards.")}</p>
+ <div class="badgegrid">${TITLES.filter(shopTitleVisible).map(tt=>{
+   const owned=a.titles.includes(tt.id);const show=owned||canUnlock();
+   return `<button class="badgeitem ${owned?"":"locked"} ${a.equippedTitle===tt.id?"equipped":""}" onclick="equipTitle('${tt.id}')">
+   <span class="bemo">${show?tt.e:"🔒"}</span>${show?tt.n:"？？？"}<br>
+   <span class="tag grape">${tt.type}型</span><br><span class="small muted">${owned?tt.desc:canUnlock()?"🔓 撳一下免費解鎖（原條件："+tt.need+"）":L("解鎖：","Unlock: ")+tt.need}</span>
+   ${a.equippedTitle===tt.id?'<br><span class="tag warn">佩戴中</span>':""}</button>`}).join("")}
+ </div></section>
+
+ <section class="card"><h2>🎭 ${L("星空頭像徽記","Sky avatar badges")}</h2>
+ <p class="muted bold">${L("星空每進化一級免費解鎖對應徽記，唔使用金幣買；撳已解鎖嘅即使用。","Each sky stage unlocks its badge free — no coins needed. Tap an unlocked badge to use it.")}</p>
+ <div class="row">${AVATARS.map((av,i)=>{const unlocked=i<=st||(a.unlockedAvatars||[]).includes(i);
+   const show=unlocked||canUnlock();
+   return `<button class="levelbtn ${a.avatar===i&&!a.avatarSymbol?"on":""}" onclick="pickAvatar(${i})" style="${show?"":"opacity:.4"}" title="${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓 撳一下免費解鎖":"🔒 未解鎖"}">${show?av:"🔒"}<span class="lstars">${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓免費解鎖":SKY_STAGES[i].n}</span></button>`}).join("")}</div>
+ </section>
+
+ ${ev==="newyear"?`<section class="card"><h2>🧧 ${L("元旦兌換","New Year redemption")}</h2>
+ <p class="muted bold">⭐ ${L("倒數星星","Countdown stars")}：<b>${nyMats}</b>・${L("每件 5 粒，兌換後永久保留。","5 each, kept forever.")}</p>
+ <div class="row"><button class="btn sun" onclick="magicNyGift()">🧧 ${L("領每日元旦禮包","Claim daily gift")}</button>
+ <button class="btn ghost" data-go="xmas">🧧 ${L("元旦活動頁","New Year event page")}</button></div>
+ <div class="badgegrid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-top:12px">
+ ${(nyApi?nyApi.items:[]).map(it=>{const has=nyApi&&nyApi.owned(a,it[0]);
+   return `<div class="xmas-item ${has?"owned":""}"><div style="font-size:2.4rem">${it[2]}</div><div>${esc(it[3])}</div>
+   ${has?`<span class="tag green">✅ ${L("已收藏","Collected")}</span>`
+    :`<div style="margin-top:8px"><button class="btn sm ${nyMats>=5?"sun":"ghost"}" onclick="magicNyRedeem('${it[0]}')">${L("兌換（5 粒）","Redeem (5)")}</button></div>`}</div>`}).join("")}
+ </div></section>`
+ :`<section class="card"><h2>🎄 ${L("聖誕兌換","Christmas redemption")}</h2>
+ <p class="muted bold">${XMAS_MATS.map(m=>m.e+" "+xmasMat(a,m.id)).join("　")}・${xmasActive()?L("活動進行中","Event running"):L("活動已結束，已兌換獎勵永久保留","Event ended; redeemed rewards kept forever")}</p>
+ <div class="badgegrid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
+ ${XMAS_ITEMS.map(it=>{const owned=xmasOwnedItem(a,it);
+   const costTxt=Object.entries(it.cost).map(([k,v])=>{const m=XMAS_MATS.find(x=>x.id===k);return m.e+v}).join(" ");
+   const missing=Object.entries(it.cost).some(([k,v])=>xmasMat(a,k)<v);
+   return `<div class="xmas-item ${owned?"owned":""}"><div style="font-size:2.4rem">${it.e}</div>
+   <div>${L(it.n,it.en)}</div><div class="small muted">${L("需要","Cost")}: ${costTxt}</div>
+   ${owned?`<span class="tag green">${L("已兌換 ✓ 永久保留","Redeemed ✓ kept forever")}</span>`
+    :xmasActive()?`<div style="margin-top:8px"><button class="btn sm ${missing?"ghost":"sun"}" onclick="redeemXmas('${it.id}')">${missing?L("材料唔夠","Not enough materials"):L("兌換","Redeem")}</button></div>`
+    :`<span class="tag">${L("活動已結束","Event ended")}</span>`}</div>`}).join("")}
+ </div>
+ <div class="row" style="margin-top:12px"><button class="btn ghost" data-go="xmas">🎄 ${L("聖誕活動頁","Christmas event page")}</button></div>
+ </section>`}
+ `}
+
 function pageReward(){if(!requireMe())return;const a=me();const st=skyStage(a);
  $("#app").innerHTML=`
  ${unlockPanelHTML()}
@@ -6137,22 +6586,22 @@ function pageReward(){if(!requireMe())return;const a=me();const st=skyStage(a);
   const show=unlocked||canUnlock();
   return `<button class="levelbtn ${a.avatar===i&&!a.avatarSymbol?"on":""}" onclick="pickAvatar(${i})" style="${show?"":"opacity:.4"}" title="${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓 撳一下免費解鎖":"🔒 未解鎖"}">${show?av:"🔒"}<span class="lstars">${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓免費解鎖":SKY_STAGES[i].n}</span></button>`}).join("")}</div>
   ${canUnlock()?'<p class="small bold">🔓 '+unlockWho()+'：撳任何未解鎖頭像即免費解鎖同使用，唔扣星塵。</p>':""}</section>
- <section class="card"><h2>👑 稱號技能</h2><p class="muted bold">佩戴中嘅稱號先有效。${a.gender==="girl"?"女生特效係彩虹星雲光暈 🌈":"男生特效係流星尾焰 ☄️"}，強度同對方一樣。</p>
- <div class="badgegrid">${TITLES.map(tt=>{const owned=a.titles.includes(tt.id);const show=owned||canUnlock();
+ <section class="card"><h2>👑 ${magicFeatureOn()?L("我的稱號（裝備）","My titles (equip)"):"稱號技能"}</h2>${magicFeatureOn()?`<p class="muted bold">${L("未擁有嘅稱號去商店睇解鎖條件／活動兌換。","See Shop for locked title conditions and event redemption.")} <button class="btn sm grape" data-go="shop">🛍️ ${L("去商店","Shop")}</button></p>`:""}<p class="muted bold">佩戴中嘅稱號先有效。${a.gender==="girl"?"女生特效係彩虹星雲光暈 🌈":"男生特效係流星尾焰 ☄️"}，強度同對方一樣。</p>
+ <div class="badgegrid">${TITLES.filter(tt=>!magicFeatureOn()||a.titles.includes(tt.id)||canUnlock()).filter(tt=>!(magicNyOn()&&tt.id.indexOf("x_")===0)).map(tt=>{const owned=a.titles.includes(tt.id);const show=owned||canUnlock();
   return `<button class="badgeitem ${owned?"":"locked"} ${a.equippedTitle===tt.id?"equipped":""}" onclick="equipTitle('${tt.id}')">
   <span class="bemo">${show?tt.e:"🔒"}</span>${show?tt.n:"？？？"}<br>
   <span class="tag grape">${tt.type}型</span><br><span class="small muted">${owned?tt.desc:canUnlock()?"🔓 撳一下免費解鎖（原條件："+tt.need+"）":"解鎖："+tt.need}</span>
   ${a.equippedTitle===tt.id?'<br><span class="tag warn">佩戴中</span>':""}</button>`}).join("")}</div></section>
  <section class="card"><h2>🏅 徽章</h2><p class="muted bold">有啲係隱藏成就，未解鎖只會見到 ❓，解鎖後先知條件。已得徽章永久保留，撳一下可以放上名片。</p>
- <div class="badgegrid">${BADGES.map(b=>{const owned=a.badges.includes(b.id);
+ <div class="badgegrid">${BADGES.filter(b=>!(magicNyOn()&&(b.id==="x_badge1"||b.id==="x_badge2"))).map(b=>{const owned=a.badges.includes(b.id);
   const zFuture=/^z_\d+$/.test(b.id)&&+b.id.slice(2)>=zodiacProgress(a).done;
   const show=!zFuture&&(owned||!b.hidden||canUnlock());
   return `<button class="badgeitem ${owned?"":"locked"} ${a.cardBadges.includes(b.id)?"equipped":""}" onclick="toggleCardBadge('${b.id}')">
   <span class="bemo">${show?b.e:"❓"}</span>${show?b.n:"？？？"}<br>
   <span class="small muted">${zFuture?"隱藏成就":owned?b.desc:canUnlock()?"🔓 撳一下免費解鎖・"+b.desc:show?b.desc:"隱藏成就"}</span>
   ${a.cardBadges.includes(b.id)?'<br><span class="tag warn">名片展示中</span>':""}</button>`}).join("")}</div></section>
- <section class="card"><h2>🔖 貼紙商店</h2><p class="muted bold">用金幣買貼紙，貼上名片會有特效！</p>
- <div class="badgegrid">${STICKERS.map(s=>{const owned=a.stickers.includes(s.id);
+ <section class="card"><h2>🔖 ${magicFeatureOn()?L("我的貼紙（裝備）","My stickers (equip)"):"貼紙商店"}</h2><p class="muted bold">${magicFeatureOn()?L("買新貼紙去商店；呢度只貼／除下已擁有貼紙。","Buy new stickers in the Shop; here you only put on/remove owned stickers."):"用金幣買貼紙，貼上名片會有特效！"}</p>${magicFeatureOn()?`<div class="row"><button class="btn sm grape" data-go="shop">🛍️ ${L("去商店買貼紙","Buy stickers in Shop")}</button></div>`:""}
+ <div class="badgegrid">${STICKERS.filter(s=>!magicFeatureOn()||a.stickers.includes(s.id)||canUnlock()).filter(s=>!(magicNyOn()&&s.xmas)).map(s=>{const owned=a.stickers.includes(s.id);
   return `<button class="badgeitem ${a.cardStickers.includes(s.id)?"equipped":""}" onclick="buyOrEquipSticker('${s.id}')">
   <span class="bemo">${s.e}</span>${s.n}<br><span class="small muted">${owned?(a.cardStickers.includes(s.id)?"名片展示中":"撳一下貼上名片"):canUnlock()?"🔓 撳一下免費解鎖":"🪙 "+s.cost}</span></button>`}).join("")}
  ${ZODIAC.slice(0,zodiacProgress(a).done).map((z,i)=>`<button class="badgeitem ${a.cardStickers.includes("z"+i)?"equipped":""}" onclick="equipZodiacSticker(${i})">
@@ -6179,12 +6628,12 @@ function pickAvatar(i){const a=me();const unlocked=i<=skyStage(a)||(a.unlockedAv
  if(!unlocked&&!canUnlock()){toast(isAdmin()?"🔒 請先驗證管理員本機密碼先可免費解鎖頭像。":"🔒 星空進化到「"+SKY_STAGES[i].n+"」先解鎖呢個頭像。");return}
  a.unlockedAvatars=a.unlockedAvatars||[];const isNew=!unlocked&&!a.unlockedAvatars.includes(i);
  if(isNew)a.unlockedAvatars.push(i);
- a.avatar=i;a.avatarSymbol=null;touch();toast(isNew?"🔓 已免費永久解鎖頭像 "+AVATARS[i]+"「"+SKY_STAGES[i].n+"」":"🎭 頭像已更換");go(curPage==="sky"?"sky":"reward")}
+ a.avatar=i;a.avatarSymbol=null;touch();toast(isNew?"🔓 已免費永久解鎖頭像 "+AVATARS[i]+"「"+SKY_STAGES[i].n+"」":"🎭 頭像已更換");go(curPage==="sky"?"sky":curPage==="shop"?"shop":"reward")}
 function equipTitle(id){const a=me();const tt=TITLES.find(x=>x.id===id);
  if(!a.titles.includes(id)&&!canUnlock()){toast(isAdmin()?"🔒 請先驗證管理員本機密碼先可免費解鎖稱號。":`🔒 未解鎖：${tt.need}`);return}
  if(canUnlock()&&!a.titles.includes(id)){a.titles.push(id);toast(`🔓 已免費永久解鎖稱號「${tt.n}」`)}
  a.equippedTitle=a.equippedTitle===id?null:id;touch();
- toast(a.equippedTitle?`👑 已佩戴稱號「${tt.n}」：${tt.desc}`:"已除下稱號");go("reward")}
+ toast(a.equippedTitle?`👑 已佩戴稱號「${tt.n}」：${tt.desc}`:"已除下稱號");go(curPage==="shop"?"shop":"reward")}
 function toggleCardBadge(id){const a=me();
  if(!a.badges.includes(id)&&!canUnlock()){toast(isAdmin()?"🔒 請先驗證管理員本機密碼先可免費解鎖徽章。":"🔒 未解鎖呢個徽章");return}
  if(canUnlock()&&!a.badges.includes(id)){a.badges.push(id);const b=BADGES.find(x=>x.id===id);toast(`🔓 已免費永久解鎖徽章 ${b?b.e+"「"+b.n+"」":""}`)}
@@ -6197,17 +6646,17 @@ function buyOrEquipSticker(id){const a=me();const s=STICKERS.find(x=>x.id===id);
   else{if(a.coins<s.cost){toast(`🪙 金幣唔夠，需要 ${s.cost} 金幣`);return}
    a.coins-=s.cost;a.stickers.push(id);toast(`🔖 買到貼紙 ${s.e} ${s.n}！`)}}
  const i=a.cardStickers.indexOf(id);
- if(i>-1)a.cardStickers.splice(i,1);else{if(a.cardStickers.length>=4){toast("名片最多貼 4 張貼紙");touch();go("reward");return}a.cardStickers.push(id)}
- touch();go("reward")}
+ if(i>-1)a.cardStickers.splice(i,1);else{if(a.cardStickers.length>=4){toast("名片最多貼 4 張貼紙");touch();go(curPage==="shop"?"shop":"reward");return}a.cardStickers.push(id)}
+ touch();go(curPage==="shop"?"shop":"reward")}
 /* 名片 */
 const SKY_BGS=["linear-gradient(160deg,#131a4d,#3a2d8f)","linear-gradient(160deg,#2b2370,#ff8fb2)","linear-gradient(160deg,#0d1440,#12b5a5)","linear-gradient(160deg,#4a3a8f,#ffc93c)","linear-gradient(160deg,#bfe9ff,#ffe6f4)","linear-gradient(160deg,#ffe9f4,#fff7d6)"];
 function namecardHTML(a){
  const lk=ensureLook(a),nc=a.namecard;
  const _zd=zodiacProgress(a).done;
- const stickers=(a.cardStickers||[]).filter(id=>!(/^z\d+$/.test(id)&&+id.slice(1)>=_zd)).map((id,i)=>{const s=STICKERS.find(x=>x.id===id)||(/^z\d+$/.test(id)?{e:ZODIAC[+id.slice(1)].sym,fx:"✨"}:null);if(!s)return"";
+ const stickers=(a.cardStickers||[]).filter(id=>!(/^z\d+$/.test(id)&&+id.slice(1)>=_zd)).filter(id=>!(typeof magicNyOn==="function"&&magicNyOn()&&String(id).indexOf("x_")===0)).map((id,i)=>{const s=STICKERS.find(x=>x.id===id)||(/^z\d+$/.test(id)?{e:ZODIAC[+id.slice(1)].sym,fx:"✨"}:null);if(!s)return"";
   const style=i===0?"left:10px;top:10px":i===1?"right:12px;top:14px":i===2?"left:12px;bottom:12px":"right:12px;bottom:12px";
   return `<span style="${style}">${s.e}<small>${s.fx}</small></span>`}).join("");
- const title=a.equippedTitle?TITLES.find(x=>x.id===a.equippedTitle):null;
+ const title=a.equippedTitle&&!(typeof magicNyOn==="function"&&magicNyOn()&&String(a.equippedTitle).indexOf("x_")===0)?TITLES.find(x=>x.id===a.equippedTitle):null;
  const lightBg=/#bfe9ff|#ffe9f4/.test(nc.bg||"");
  return `<div class="namecard${lightBg?" nc-light":""}" style="background:${nc.bg||SKY_BGS[0]}">
   <div class="nc-stickers">${stickers}</div>
@@ -6229,7 +6678,8 @@ function refreshProfile(){
  const y=window.scrollY||0;
  pageProfile();
  window.scrollTo({top:y,behavior:"instant"})}
-function pageProfile(){if(!requireMe())return;const a=me();const lk=ensureLook(a);const nc=a.namecard;
+function pageProfile(){if(magicFeatureOn()){pageAccountCard();return}pageProfileLegacy()}
+function pageProfileLegacy(){if(!requireMe())return;const a=me();const lk=ensureLook(a);const nc=a.namecard;
  const optGrid=(field,list,cur)=>`<div class="look-grid" role="group">${list.map((o,i)=>
   `<button class="look-opt ${cur===i?"on":""}" aria-pressed="${cur===i}" onclick="setLook('${field}',${i})"><span class="emo" aria-hidden="true">${o.e}</span>${o.n}</button>`).join("")}</div>`;
  const swatches=(field,list,cur)=>`<div class="look-swatches" role="group">${list.map(o=>
@@ -6265,7 +6715,8 @@ function pageProfile(){if(!requireMe())return;const a=me();const lk=ensureLook(a
   <p class="muted bold" style="margin:4px 0 0">星空斗篷同星雲裙擺有星座紋，角色拎住星星魔法棒，身邊有漂浮小星星同流星光點；已完成星座會化成細徽記圍繞角色。</p>
   <div class="look-lab">衫款</div>${optGrid("outfit",LOOK_OUTFITS,lk.outfit)}
   <div class="look-lab">衫嘅顏色</div>${swatches("outfitColor",LOOK_OUTFIT_COLORS,lk.outfitColor)}
-  <div class="look-lab">配件</div>${optGrid("accessory",LOOK_ACCESSORIES,lk.accessory)}
+  <div class="look-lab">配件</div>${(()=>{const list=LOOK_ACCESSORIES.map((o,i)=>({o,i})).filter(x=>(magicFeatureOn()||!x.o.ny)&&!(magicNyOn()&&x.o.id==="santa"));
+   return `<div class="look-grid" role="group">${list.map(x=>`<button class="look-opt ${lk.accessory===x.i?"on":""}" aria-pressed="${lk.accessory===x.i}" onclick="setLook('accessory',${x.i})"><span class="emo" aria-hidden="true">${x.o.e}</span>${x.o.n}</button>`).join("")}</div>`})()}
  </div>
  <div class="look-sec"><h3>🎲 造型工具</h3>
   <div class="row" style="margin-top:10px">
@@ -6312,7 +6763,7 @@ function randomLook(){
   eye:pick(LOOK_EYES),brow:pick(LOOK_BROWS),mouth:pick(LOOK_MOUTHS),
   blush:pick(LOOK_BLUSH),expr:pick(LOOK_EXPRS),
   outfit:a.gender==="girl"?pick(LOOK_OUTFITS):pick(LOOK_OUTFITS.filter(o=>o.id!=="dress").map(o=>LOOK_OUTFITS.indexOf(o))),
-  outfitColor:pickC(LOOK_OUTFIT_COLORS),accessory:pick(LOOK_ACCESSORIES)};
+  outfitColor:pickC(LOOK_OUTFIT_COLORS),accessory:(()=>{const pool=LOOK_ACCESSORIES.map((o,i)=>i).filter(i=>(magicFeatureOn()||!LOOK_ACCESSORIES[i].ny)&&!(magicNyOn()&&LOOK_ACCESSORIES[i].id==='santa'));return pool[pick(pool)]})()};
  ensureLook(a);window._lookReset=false;touch();
  toast("🎲 新造型登場！唔鍾意可以再撳，或者逐樣自己揀。");
  pageProfile();window.scrollTo({top:0,behavior:"instant"})}
@@ -6382,7 +6833,8 @@ function pageRank(){const isCatTab=["draw","code","sci"].includes(rankTab);
  const podium=[people[1],people[0],people[2]].filter(Boolean);
  $("#app").innerHTML=`<section class="card" style="background:linear-gradient(180deg,#1b2160,#2b2370);color:#fff;border-color:#4a3a8f">
  <h2 style="color:#fff">🏆 星空排名榜</h2>
-  <p class="bold" style="color:#e6e2ff">撳任何一位創客，可以睇佢嘅名片同已發佈作品。朋友進度靠備份碼／QR 合併，唔會自動同步。</p>
+  <p class="bold" style="color:#e6e2ff">撳任何一位創客，可以睇佢嘅名片同已發佈作品。${magicFeatureOn()?L("☁️ 雲端排名自動更新：登入合併帳戶後，朋友進度會自動同步入排名，唔使再上載 QR 或者分享備份碼合併。","☁️ Cloud rankings update automatically once you log in — no QR upload or backup-code merging needed.")
+  :"朋友進度靠備份碼／QR 合併，唔會自動同步。"}</p>
 ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-radius:14px;padding:10px 13px">🧪 ${L("測試模式：測試員唔會出現喺總排名、繪畫／畫作榜／編程／科學排名、頒獎台或者最近記錄，測試成績同作品唔影響任何用戶。","Test mode: the tester never appears in the total/drawing/artwork/coding/science rankings, podium or recent records, and tester scores/works affect nobody.")}</p>`:""}
  <div class="seg rank-tabs" role="tablist">${tabs.map(tb=>`<button role="tab" aria-selected="${rankTab===tb[0]}" class="${rankTab===tb[0]?"on":""}" onclick="rankTab='${tb[0]}';go('rank')">${tb[1]}</button>`).join("")}</div>
  <div class="row" style="margin:12px 0">${whatsappGroupBtn("wa","💚 "+L("去 WhatsApp 睇作品","See artworks on WhatsApp"))}</div>
@@ -6398,9 +6850,17 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-rad
   <br><span class="small muted">${GRADES[p.grade-1]}・Lv.${levelOf(p)}${isCatTab?"・📮 "+rankWorksCount(p,rankTab)+L("件已發佈作品"," published works"):""}・⭐${p.stars}・🌌 已完成星座 ${zodiacProgress(p).done}/12・✨星塵 ${p.nutrients||0}</span></span>
   <b>${rankScore(p,rankTab)} 分</b></button>`}).join("")}
  <p class="small" style="color:#cfe4ff">最近記錄：${people.slice(0,3).map(p=>esc(p.name)+"（"+fmtTime(p.savedAt||Date.now())+"）").join("、")}</p>`
- :`<p class="bold" style="color:#ffe9a8;line-height:1.6">${rankTab==="draw"?"🎨 ":rankTab==="code"?"🤖 ":rankTab==="sci"?"🔬 ":"🏆 "}${rankEmptyMsg(rankTab)}${isCatTab?"":" "+L("創建角色或者合併朋友備份碼，排名就會出現！","Create a character or merge a friend's backup code and the ranking will appear!")}</p>`}
- <div class="row" style="margin-top:12px"><button class="btn" data-go="save">📷 上載朋友 QR 合併排名</button>
- <button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button></div></section>`}
+ :`<p class="bold" style="color:#ffe9a8;line-height:1.6">${rankTab==="draw"?"🎨 ":rankTab==="code"?"🤖 ":rankTab==="sci"?"🔬 ":"🏆 "}${rankEmptyMsg(rankTab)}${isCatTab?"":magicFeatureOn()?" "+L("登入合併帳戶並發佈作品，雲端排名就會自動出現！","Log in and publish a work — cloud rankings will appear automatically!")
+   :" "+L("創建角色或者合併朋友備份碼，排名就會出現！","Create a character or merge a friend's backup code and the ranking will appear!")}</p>`}
+ ${magicFeatureOn()?`<div class="row" style="margin-top:12px">
+  <button class="btn sun" onclick="magicRefreshRankings()">🔄 ${L("刷新雲端排名","Refresh cloud rankings")}</button>
+  <span class="small bold" style="color:#cfe4ff">☁️ ${L("舊碼首次匯入／緊急備份喺 ☁️ 雲端面板入面，排名頁唔再需要 QR 合併。","Old-code first import / emergency backup stays in the cloud panel; no QR merging needed here.")}</span></div>`
+ :`<div class="row" style="margin-top:12px"><button class="btn" data-go="save">📷 上載朋友 QR 合併排名</button>
+ <button class="btn wa" onclick="shareSaveWhatsApp()">💬 分享備份碼</button></div>`}</section>`}
+function magicRefreshRankings(){
+ if(window.__magicRefreshRankings){window.__magicRefreshRankings();
+  toast("🔄 "+L("正在刷新雲端排名…","Refreshing cloud rankings…"));return}
+ const b=document.getElementById("magic-cloud-btn");if(b)b.click()}
 function findPerson(key){const a=me();
  if(a&&normName(a.name)===key)return a;
  return (S.friends||{})[key]||Object.values(S.friends||{}).find(f=>normName(f.name)===key)}
@@ -7894,11 +8354,11 @@ pageCode=function(){
   function walletSuccessToast(msg) {
     walletToast("✅ 已成功購買星塵！", msg, "success");
   }
-  function buyStardust() {
+  function buyStardust(qtyOverride) {
     var a = currentAccount();
     if (!cloud || !a || busy) { setStatus("請先用合併帳戶登入，先可以用金幣買星塵。"); return; }
     var qtyEl = document.getElementById("magic-wallet-qty");
-    var qty = Math.floor(Number(qtyEl && qtyEl.value) || 0);
+    var qty = Math.floor(Number(qtyOverride != null ? qtyOverride : (qtyEl && qtyEl.value)) || 0);
     if (qty < 1 || qty > 100) { setStatus("買星塵數量要係 1 至 100 粒。"); return; }
     var cost = qty * 500;
     if (!window.confirm("用 " + cost + " 共用金幣買 " + qty +
@@ -8349,6 +8809,8 @@ pageCode=function(){
     });
   }
 
+  window.__magicRefreshRankings = function () { doCommunity(false); };
+  window.__magicBuyStardust = function (qty) { buyStardust(qty); };
   function doCommunity(auto) {
     if (busy) return;
     if (!cloud) { if (!auto) setStatus("請先登入雲端帳戶，先可以更新雲端排名。"); return; }
@@ -8745,7 +9207,10 @@ pageCode=function(){
 
 /* 雲端版唔再需要「一按傳俾管理員記錄」：隱藏相關按鈕同說明 */
 (function () {
+  var _hideBusy = false, _hideTimer = null;
   function hideAdminSend() {
+    if (_hideBusy) return; _hideBusy = true;
+    try {
     document.querySelectorAll("button, a").forEach(function (el) {
       if ((el.textContent || "").includes("一按傳俾管理員記錄")) el.style.display = "none";
     });
@@ -8756,14 +9221,20 @@ pageCode=function(){
           .replace(/「?💚?\s*一按傳俾管理員記錄」?[^。]*。?/g, "");
       }
     });
+    } finally { _hideBusy = false; }
   }
+  function queueHide() { if (_hideTimer) return;
+    _hideTimer = setTimeout(function () { _hideTimer = null; hideAdminSend(); }, 250); }
   hideAdminSend();
-  new MutationObserver(hideAdminSend).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(queueHide).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 /* 清理殘留文案 */
 (function () {
+  var _cleanBusy = false, _cleanTimer = null;
   function clean() {
+    if (_cleanBusy) return; _cleanBusy = true;
+    try {
     document.querySelectorAll("p, div, span, li").forEach(function (el) {
       if (el.children.length === 0 && el.textContent) {
         var t = el.textContent
@@ -8773,9 +9244,12 @@ pageCode=function(){
         if (t !== el.textContent) el.textContent = t;
       }
     });
+    } finally { _cleanBusy = false; }
   }
+  function queueClean() { if (_cleanTimer) return;
+    _cleanTimer = setTimeout(function () { _cleanTimer = null; clean(); }, 250); }
   clean();
-  new MutationObserver(clean).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(queueClean).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
 /* 使用量統計：開頁記錄一次（只計次數，唔記個人資料） */
@@ -8870,10 +9344,13 @@ pageCode=function(){
       if (t.indexOf("⭐") < 0) h.textContent = "⭐ " + t;
     });
   }
+  var _scanTimer = null;
+  function queueScan() { if (_scanTimer || document.hidden) return;
+    _scanTimer = setTimeout(function () { _scanTimer = null; scan(); }, 400); }
   scan();
-  setInterval(scan, 1500);
+  setInterval(queueScan, 3000);
   try {
-    new MutationObserver(function () { setTimeout(scan, 300); })
+    new MutationObserver(queueScan)
       .observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) {}
 })();
@@ -9043,7 +9520,7 @@ function wrapChart(){
       var stage=stageNo(a);
       var bursts=Math.min(6,1+Math.floor((stage-1)/2));
       var g='<g class="ea-ny-outer" pointer-events="none">';
-      g+='<circle cx="300" cy="300" r="292" fill="none" stroke="#e5b83b" '+
+      g+='<circle cx="300" cy="300" r="292" fill="none" stroke="#f2b84b" '+
         'stroke-width="2.5" stroke-dasharray="4 9" opacity="0.85"/>';
       for(var i=0;i<bursts;i++){
         var ang=(i/bursts)*Math.PI*2- Math.PI/2;
@@ -9124,7 +9601,7 @@ function fireworks(stage,salvo){
     fx.smoke.push({x:r.x,y:r.y,r:8,life:70});
   }
   function frame(){
-    ctx.fillStyle="rgba(16,26,58,0.28)";ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="rgba(43,74,143,0.30)";ctx.fillRect(0,0,W,H);
     ctx.fillStyle="#fff";
     for(var s=0;s<36;s++)ctx.fillRect((s*97)%W,(s*57)%(H*0.7),2,2);
     fx.rockets=fx.rockets.filter(function(r){
@@ -9229,6 +9706,47 @@ function ownedHas(a,item){
   var arr=a[item[1]]||[];
   return arr.indexOf(item[0])>=0;
 }
+function claimGift(){
+  var a=acct();if(!a||!canNy()){openPanel();return false}
+  var today=new Date();
+  var todayKey=today.getFullYear()+"-"+(today.getMonth()+1)+"-"+today.getDate();
+  var isJan1=today.getFullYear()===2027&&today.getMonth()===0&&today.getDate()===1;
+  var s2=nyStore(a);
+  if(s2.giftDay===todayKey){alert("🧧 今日禮包已領，聽日再嚟！");return false}
+  var amount=isJan1?10:5;
+  s2.giftDay=todayKey;nySave(a,s2);
+  a.nutrients=(a.nutrients||0)+amount;
+  try{save();renderHeader()}catch(e){}
+  confetti();alert("🧧 已成功領取元旦禮包：+"+amount+" 星塵！");
+  return true;
+}
+function redeemItem(id){
+  var a=acct();if(!a||!canNy()){openPanel();return false}
+  registerItems();
+  var item=ITEMS.filter(function(x){return x[0]===id})[0];
+  if(!item)return false;
+  if(ownedHas(a,item)){alert("已經收藏咗啦！");return false}
+  var s2=nyStore(a);
+  if((s2.mats||0)<5){
+    alert("倒數星星唔夠，要 5 粒先兌換到（而家 "+(s2.mats||0)+
+      "）。完成繪畫／編程／科學活動可以儲。");return false;
+  }
+  s2.mats-=5;nySave(a,s2);
+  if(!Array.isArray(a[item[1]]))a[item[1]]=[];
+  a[item[1]].push(id);
+  try{save();renderHeader()}catch(e){}
+  confetti();alert("✅ 已成功兌換元旦限定收藏！");
+  return true;
+}
+window.__magicNyShop={
+  items:ITEMS,
+  mats:function(){var a=acct();return a?(nyStore(a).mats||0):0},
+  owned:function(a,id){var it=ITEMS.filter(function(x){return x[0]===id})[0];
+    return !!(a&&it&&ownedHas(a,it))},
+  gift:function(){return claimGift()},
+  redeem:function(id){return redeemItem(id)},
+  open:function(){openPanel()}
+};
 function openPanel(){
   var a=acct();if(!a)return;
   if(!canNy()){
@@ -9254,7 +9772,7 @@ function openPanel(){
     '<button type="button" class="btn" id="ea-magic-close">✕ 關閉</button></div>'+
     (early?'<p class="dim small">你係衰魚，元旦活動先行可用；其他用戶 12 月 27 日先開通。</p>':"")+
     '<div style="position:relative;border-radius:16px;overflow:hidden;'+
-    'background:linear-gradient(#101a3a,#24356e);color:#fff;padding:1rem">'+
+    'background:linear-gradient(160deg,#4fc3f7,#7ed6c9 55%,#ffd54f);color:#17324f;padding:1rem">'+
     '<div style="text-align:center;font-size:2.2rem;font-weight:900;letter-spacing:.08em">2027</div>'+
     '<div id="ea-magic-ny-count" style="text-align:center;font-weight:800"></div>'+
     '<canvas id="ea-magic-ny-canvas" style="display:block;width:100%;height:240px"></canvas>'+
@@ -9297,38 +9815,13 @@ function openPanel(){
   $("ea-magic-ny-fire").addEventListener("click",function(){fireworks(stage,true)});
   $("ea-magic-ny-confetti").addEventListener("click",confetti);
   $("ea-magic-ny-music").addEventListener("click",music);
-  $("ea-magic-ny-look").addEventListener("click",function(){
-    var s2=nyStore(a);s2.look=s2.look===false?true:false;nySave(a,s2);
-    try{render()}catch(e){}
-    openPanel();
-  });
   var gift=$("ea-magic-ny-gift");
   if(gift)gift.addEventListener("click",function(){
-    var s2=nyStore(a);
-    if(s2.giftDay===todayKey)return;
-    var amount=isJan1?10:5;
-    s2.giftDay=todayKey;nySave(a,s2);
-    a.nutrients=(a.nutrients||0)+amount;
-    try{save();render()}catch(e){}
-    confetti();alert("🧧 已成功領取元旦禮包：+"+amount+" 星塵！");
-    openPanel();
+    if(claimGift())openPanel();
   });
   wrap.querySelectorAll("[data-ea-magic-item]").forEach(function(b){
     b.addEventListener("click",function(){
-      var id=b.getAttribute("data-ea-magic-item");
-      var item=ITEMS.filter(function(x){return x[0]===id})[0];
-      if(ownedHas(a,item)){alert("已經收藏咗啦！");return}
-      var s2=nyStore(a);
-      if((s2.mats||0)<5){
-        alert("倒數星星唔夠，要 5 粒先兌換到（而家 "+(s2.mats||0)+
-          "）。完成繪畫／編程／科學活動可以儲。");return;
-      }
-      s2.mats-=5;nySave(a,s2);
-      if(!Array.isArray(a[item[1]]))a[item[1]]=[];
-      a[item[1]].push(id);
-      try{save();render()}catch(e){}
-      confetti();alert("✅ 已成功兌換元旦限定收藏！");
-      openPanel();
+      if(redeemItem(b.getAttribute("data-ea-magic-item")))openPanel();
     });
   });
 }
@@ -9343,26 +9836,12 @@ document.addEventListener("click",function(ev){
   if(ev.target.id==="nyBannerOpen"){openPanel()}
 });
 function ensureEntry(){
-  var a=acct();
-  var show=!!a&&(canNy()||a.name==="衰魚");
-  var btn=$("ea-magic-entry");
-  if(!show){if(btn)btn.remove();return}
-  if(!btn){
-    btn=document.createElement("button");btn.id="ea-magic-entry";btn.type="button";
-    btn.style.cssText="position:fixed;right:10px;top:30%;z-index:99980;"+
-      "background:linear-gradient(135deg,#b91c1c,#e5b83b);color:#fff;border:0;"+
-      "border-radius:999px;padding:.65rem .9rem;font-weight:900;"+
-      "box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer";
-    btn.textContent="🧧 元旦活動"+(isEarlyAdmin()&&Date.now()<DEC27?"👑":"");
-    btn.addEventListener("click",openPanel);
-    document.body.appendChild(btn);
-  }
+  /* 唔再用浮動掣：之前 fixed 喺右邊遮住「更多」格仔（教學／本機記錄簿撳唔到）。
+     入口改用主頁橫額＋「更多 → 元旦活動」。 */
+  var btn=$("ea-magic-entry");if(btn)btn.remove();
 }
 function init(){
   registerItems();wrapChart();wrapReward();ensureEntry();
-  var obs=new MutationObserver(function(){ensureEntry()});
-  obs.observe(document.body,{childList:true,subtree:true});
-  setInterval(ensureEntry,5000);
 }
 if(document.readyState==="loading")
   document.addEventListener("DOMContentLoaded",init);
@@ -9379,7 +9858,7 @@ else init();
 if(window.__unifiedChatOverlay)return;window.__unifiedChatOverlay=true;
 var APP=location.pathname.indexOf("/magic")===0?"magic":"sapling";
 var POS_KEY="unified-chat-pos-v1";
-var state={open:false,room:"lobby",to:null,toName:"",users:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:false,error:"",credKey:""};
+var state={open:false,room:"lobby",to:null,toName:"",users:[],online:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:false,error:"",credKey:""};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function creds(){
   var keys=[APP==="magic"?"magic-cloud-v1":"sapling-cloud-v1","unified-cloud-v1",
@@ -9536,7 +10015,7 @@ function renderTabs(){
   });
   document.getElementById("uchat-title").textContent="💬 即時通訊 · "+roomLabel();
   var friendBadge=state.incoming.length+dmUnreadTotal();
-  document.getElementById("uchat-friends").innerHTML="👥 朋友"+
+  document.getElementById("uchat-friends").innerHTML="👥 朋友"+(state.online.length?" 🟢"+state.online.length:"")+
     (friendBadge?" ("+friendBadge+")":"")+redDot(friendBadge);
 }
 function fmtTime(at){
@@ -9610,6 +10089,12 @@ function renderUsers(){
   var html="";
   if(state.me)html+="<div style='color:#666;font-size:13px;margin:2px 2px 8px'>我係：<b>"+esc(state.me.name)+"</b>（朋友加你嗰陣輸入呢個角色名）</div>";
   if(state.error)html+="<div class='uchat-empty' style='color:#c62828'>"+esc(state.error)+"<br><button type='button' class='uchat-act' data-action='retry'>再試一次</button></div>";
+  html+="<div class='uchat-sec'>🟢 在線名單（"+state.online.length+" 人）</div>";
+  if(!state.online.length){html+="<div class='uchat-empty'>而家冇其他人上線。<br>朋友開 App 登入後會喺度出現。</div>"}
+  else{html+=state.online.map(function(u){
+    var act=u.isMe?"<span style='color:#888'>(我)</span>":u.relation==="friend"?"<button type='button' class='uchat-act' data-action='dm' data-key='"+esc(u.key)+"' data-name='"+esc(u.name)+"'>私訊</button>":u.relation==="outgoing"?"<span style='color:#888'>已送申請</span>":u.relation==="incoming"?"<span style='color:#888'>等你接受申請</span>":"<button type='button' class='uchat-act' data-action='add-online' data-key='"+esc(u.key)+"' data-name='"+esc(u.name)+"'>➕ 加好友</button>";
+    return "<div class='uchat-row'><span class='uchat-dot on'></span><span class='grow'><b>"+esc(u.name)+"</b><br><small style='color:#666'>🟢 在線 · "+(u.app==="magic"?"🏝️ 魔法島":"🌱 小樹苗")+"</small></span>"+act+"</div>";
+  }).join("")}
   html+="<div class='uchat-sec'>➕ 加好友</div>"+
     "<form class='uchat-add' id='uchat-add-form'><input id='uchat-add-name' maxlength='12' autocomplete='off' placeholder='輸入朋友角色名，例如：豆豆'>"+
     "<button type='submit'>送申請</button></form>"+
@@ -9663,6 +10148,7 @@ function renderUsers(){
       var action=b.getAttribute("data-action"),key=b.getAttribute("data-key"),name=b.getAttribute("data-name")||"";
       if(action==="retry"){refreshState().then(renderUsers);return}
       if(action==="dm"){openRoom("dm:"+[state.me.key,key].sort().join("|"),key,name);return}
+      if(action==="add-online"){api("/api/chat/friend/request",{method:"POST",body:{app:APP,to:name}}).then(function(d){alert(d.status==="accepted"?"🎉 你哋已經係朋友，可以私訊啦！":"📩 已送好友申請俾「"+name+"」，等對方接受。");return refreshState()}).then(renderUsers).catch(function(err){alert(err.message)});return}
       if(action==="remove"&&!confirm("移除朋友「"+name+"」？之後唔可以再私訊，要重新加好友。"))return;
       api("/api/chat/friend/respond",{method:"POST",body:{app:APP,to:key,action:action}})
         .then(function(){return refreshState()}).then(renderUsers)
@@ -9673,7 +10159,7 @@ function renderUsers(){
 function refreshState(){
   if(!cred())return Promise.resolve();
   return api("/api/chat/state?app="+APP).then(function(d){
-    state.me=d.me;state.users=d.users||[];state.incoming=d.incoming||[];
+    state.me=d.me;state.users=d.users||[];state.online=d.online||[];state.incoming=d.incoming||[];
     state.outgoing=d.outgoing||[];state.unread=d.unread||{};state.total=d.totalUnread||0;state.pendingReports=d.pendingReports||0;
     state.error="";
     badge();if(state.open){renderTabs();if(state.view==="friends")renderUsers()}
