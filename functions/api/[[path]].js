@@ -189,6 +189,21 @@ async function ensureTables(db) {
     "score INTEGER NOT NULL, duration INTEGER NOT NULL, updated_at INTEGER NOT NULL, " +
     "PRIMARY KEY (week, name_key))").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_messages (" +
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, " +
+    "sender_key TEXT NOT NULL, sender_name TEXT NOT NULL, app TEXT NOT NULL, " +
+    "body TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_room_id ON chat_messages(room, id)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_reads (" +
+    "name_key TEXT NOT NULL, room TEXT NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, " +
+    "updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, room))").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_presence (" +
+    "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, app TEXT NOT NULL, " +
+    "last_seen INTEGER NOT NULL)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -1202,6 +1217,142 @@ async function handleChallengeResult(request, env) {
   return json({ ok: true, counted: account.name_key !== ADMIN_NAME_KEY });
 }
 
+
+/* ---------- 即時通訊（大堂＋私訊，兩邊 App 共用同一批訊息） ---------- */
+function chatRoomFor(meKey, toKey) {
+  if (!toKey || toKey === "lobby") return "lobby";
+  return "dm:" + [meKey, toKey].sort().join("|");
+}
+function chatRoomAllowed(room, meKey) {
+  if (room === "lobby") return true;
+  if (!room.startsWith("dm:")) return false;
+  return room.slice(3).split("|").includes(meKey);
+}
+async function chatTouchPresence(db, account, app) {
+  await db.prepare(
+    "INSERT INTO chat_presence (name_key, name, app, last_seen) VALUES (?, ?, ?, ?) " +
+    "ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, app = excluded.app, last_seen = excluded.last_seen")
+    .bind(account.name_key, account.name, app, Date.now()).run();
+}
+async function chatAuth(request, env, body, url) {
+  const app = appOf(body, url);
+  if (!app) return { error: err("唔支援呢個 App。", 400) };
+  const account = await authenticate(request, env.DB, app);
+  if (!account) return { error: err("請先登入雲端帳戶先用即時通訊。", 401) };
+  await chatTouchPresence(env.DB, account, app);
+  return { app, account };
+}
+async function handleChatState(request, env, url) {
+  const a = await chatAuth(request, env, null, url);
+  if (a.error) return a.error;
+  const db = env.DB, me = a.account;
+  const now = Date.now();
+  const usersRes = await db.prepare(
+    "SELECT name_key, name FROM accounts UNION SELECT name_key, name FROM accounts_magic").all();
+  const presRes = await db.prepare("SELECT name_key, app, last_seen FROM chat_presence").all();
+  const pres = {};
+  for (const r of presRes.results || []) pres[r.name_key] = r;
+  const users = (usersRes.results || [])
+    .filter((u) => u.name_key !== me.name_key)
+    .map((u) => {
+      const pr = pres[u.name_key];
+      return { key: u.name_key, name: u.name, app: pr ? pr.app : null,
+               online: !!(pr && now - pr.last_seen < 45000),
+               lastSeen: pr ? pr.last_seen : 0 };
+    })
+    .sort((x, y) => (y.online - x.online) || (y.lastSeen - x.lastSeen) || x.name.localeCompare(y.name));
+  const unreadRes = await db.prepare(
+    "SELECT m.room AS room, COUNT(*) AS n FROM chat_messages m " +
+    "LEFT JOIN chat_reads r ON r.name_key = ? AND r.room = m.room " +
+    "WHERE m.sender_key != ? AND m.id > COALESCE(r.last_id, 0) " +
+    "AND (m.room = 'lobby' OR m.room LIKE ?) GROUP BY m.room")
+    .bind(me.name_key, me.name_key, "dm:%" + me.name_key + "%").all();
+  const unread = {};
+  let total = 0;
+  for (const r of unreadRes.results || []) {
+    if (!chatRoomAllowed(r.room, me.name_key)) continue;
+    unread[r.room] = r.n; total += r.n;
+  }
+  return json({ ok: true, me: { key: me.name_key, name: me.name }, users, unread, totalUnread: total });
+}
+async function handleChatMessages(request, env, url) {
+  const a = await chatAuth(request, env, null, url);
+  if (a.error) return a.error;
+  const db = env.DB, me = a.account;
+  const room = String(url.searchParams.get("room") || "lobby");
+  if (!chatRoomAllowed(room, me.name_key)) return err("唔可以睇呢個對話。", 403);
+  const after = Math.max(0, parseInt(url.searchParams.get("after") || "0", 10) || 0);
+  const res = after > 0
+    ? await db.prepare(
+        "SELECT id, sender_key, sender_name, app, body, created_at FROM chat_messages " +
+        "WHERE room = ? AND id > ? ORDER BY id ASC LIMIT 100").bind(room, after).all()
+    : await db.prepare(
+        "SELECT * FROM (SELECT id, sender_key, sender_name, app, body, created_at FROM chat_messages " +
+        "WHERE room = ? ORDER BY id DESC LIMIT 60) ORDER BY id ASC").bind(room).all();
+  const messages = (res.results || []).map((m) => ({
+    id: m.id, fromKey: m.sender_key, fromName: m.sender_name, app: m.app,
+    body: m.body, at: m.created_at, mine: m.sender_key === me.name_key,
+  }));
+  if (messages.length) {
+    const lastId = messages[messages.length - 1].id;
+    await db.prepare(
+      "INSERT INTO chat_reads (name_key, room, last_id, updated_at) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT(name_key, room) DO UPDATE SET last_id = MAX(last_id, excluded.last_id), updated_at = excluded.updated_at")
+      .bind(me.name_key, room, lastId, Date.now()).run();
+  }
+  return json({ ok: true, room, messages });
+}
+async function handleChatSend(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const db = env.DB, me = a.account;
+  const text = String(body.body == null ? "" : body.body)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 500);
+  if (!text) return err("訊息唔可以空白。", 400);
+  const toKey = body.to ? nameKey(body.to) : "lobby";
+  if (toKey !== "lobby" && toKey === me.name_key) return err("唔可以傳訊息俾自己。", 400);
+  if (toKey !== "lobby") {
+    const target = await db.prepare(
+      "SELECT name_key FROM accounts WHERE name_key = ? UNION SELECT name_key FROM accounts_magic WHERE name_key = ?")
+      .bind(toKey, toKey).first();
+    if (!target) return err("搵唔到呢位朋友。", 404);
+  }
+  const room = chatRoomFor(me.name_key, toKey);
+  const now = Date.now();
+  const last = await db.prepare(
+    "SELECT created_at FROM chat_messages WHERE sender_key = ? ORDER BY id DESC LIMIT 1")
+    .bind(me.name_key).first();
+  if (last && now - last.created_at < 600) return err("傳得太快，停一停再傳。", 429);
+  const ins = await db.prepare(
+    "INSERT INTO chat_messages (room, sender_key, sender_name, app, body, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(room, me.name_key, me.name, a.app, text, now).run();
+  const id = ins && ins.meta ? ins.meta.last_row_id : null;
+  if (id) {
+    await db.prepare(
+      "INSERT INTO chat_reads (name_key, room, last_id, updated_at) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT(name_key, room) DO UPDATE SET last_id = MAX(last_id, excluded.last_id), updated_at = excluded.updated_at")
+      .bind(me.name_key, room, id, now).run();
+  }
+  return json({ ok: true, room, message: { id, fromKey: me.name_key, fromName: me.name,
+    app: a.app, body: text, at: now, mine: true } });
+}
+async function handleChatDelete(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const id = parseInt(body.id, 10);
+  if (!id) return err("訊息編號唔正確。", 400);
+  const msg = await env.DB.prepare("SELECT sender_key FROM chat_messages WHERE id = ?").bind(id).first();
+  if (!msg) return err("搵唔到呢句訊息。", 404);
+  if (msg.sender_key !== a.account.name_key && a.account.name_key !== ADMIN_NAME_KEY)
+    return err("只可以刪除自己嘅訊息。", 403);
+  await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?").bind(id).run();
+  return json({ ok: true });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -1245,6 +1396,10 @@ export async function onRequest(context) {
     if (path === "/api/group/action" && request.method === "POST") return handleGroupAction(request, env);
     if (path === "/api/challenge" && request.method === "GET") return handleChallengeGet(request, env, url);
     if (path === "/api/challenge/result" && request.method === "POST") return handleChallengeResult(request, env);
+    if (path === "/api/chat/state" && request.method === "GET") return handleChatState(request, env, url);
+    if (path === "/api/chat/messages" && request.method === "GET") return handleChatMessages(request, env, url);
+    if (path === "/api/chat/send" && request.method === "POST") return handleChatSend(request, env);
+    if (path === "/api/chat/delete" && request.method === "POST") return handleChatDelete(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
