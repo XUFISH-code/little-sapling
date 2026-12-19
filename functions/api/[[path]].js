@@ -180,6 +180,15 @@ async function ensureTables(db) {
     "name_key TEXT PRIMARY KEY, name TEXT NOT NULL, app TEXT NOT NULL, " +
     "created_at INTEGER NOT NULL, seen_at INTEGER)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS group_rooms (" +
+    "code TEXT PRIMARY KEY, host_key TEXT NOT NULL, state TEXT NOT NULL, " +
+    "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS challenge_results (" +
+    "week TEXT NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL, " +
+    "score INTEGER NOT NULL, duration INTEGER NOT NULL, updated_at INTEGER NOT NULL, " +
+    "PRIMARY KEY (week, name_key))").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -971,6 +980,228 @@ async function handleAdminArtworkReview(request, env) {
   return json({ ok: true, id, status: decision, reviewedAt: now });
 }
 
+
+/* ---------- 四人英語小組討論（衰魚先行；其他用戶 2027-01-01 香港時間起） ---------- */
+const GROUP_PUBLIC_AT = Date.UTC(2026, 11, 31, 16, 0, 0); // 2027-01-01 00:00 HKT
+const GROUP_ORDERS = [[1,0,2,3],[2,0,3,1],[3,0,1,2]];
+const GROUP_AI_NAMES = ["豆豆","玥希","阿晴","小晴"];
+function groupGate(account) {
+  if (!account) return err("請先登入雲端帳戶。", 401);
+  if (account.name_key !== ADMIN_NAME_KEY && Date.now() < GROUP_PUBLIC_AT)
+    return err("四人英語小組討論會喺 1 月 1 日正式上線，敬請期待！", 403);
+  return null;
+}
+function groupPublicState(st, account) {
+  return { code: st.code, topic: st.topic, host: st.host,
+    members: st.members.map(m => ({ name: m.name, ai: !!m.ai, me: m.key === account.name_key })),
+    started: !!st.started, phase: st.phase, step: st.step,
+    utterances: st.utterances, endVotes: st.endVotes,
+    finished: !!st.finished, scores: st.scores || null,
+    mvp: st.mvp || null, consensus: st.consensus || null,
+    speaking: st.speaking || null, updatedAt: st.updatedAt };
+}
+async function groupLoad(db, code) {
+  const row = await db.prepare("SELECT code, host_key, state FROM group_rooms WHERE code = ?")
+    .bind(code).first();
+  if (!row) return null;
+  try { return JSON.parse(row.state); } catch { return null; }
+}
+async function groupSave(db, st) {
+  st.updatedAt = Date.now();
+  await db.prepare("UPDATE group_rooms SET state = ?, updated_at = ? WHERE code = ?")
+    .bind(JSON.stringify(st), st.updatedAt, st.code).run();
+}
+function groupScoreMember(st, idx) {
+  const mine = st.utterances.filter(u => u.who === idx);
+  if (!mine.length) return { name: st.members[idx].name, ai: !!st.members[idx].ai,
+    score: 0, parts: { participation:0, content:0, reasons:0, interaction:0, grammar:0 },
+    comment: "未有發言，下次試下講一句 I think ... because ..." };
+  let words = 0, reasons = 0, interact = 0, grammar = 100;
+  for (const u of mine) {
+    const t = String(u.text || "");
+    words += t.split(/\s+/).filter(Boolean).length;
+    if (/\bbecause\b/i.test(t)) reasons++;
+    if (/\b(agree|disagree|good point|also|however|but)\b/i.test(t)) interact++;
+    if (/\bI is\b|\bI very like\b|\bhow many money\b/i.test(t)) grammar -= 15;
+  }
+  const participation = Math.min(25, mine.length * 9);
+  const content = Math.min(25, Math.round(words / Math.max(1, mine.length) * 1.6));
+  const reasonScore = Math.min(20, reasons * 8);
+  const interaction = Math.min(15, interact * 6);
+  const grammarScore = Math.max(0, Math.min(15, Math.round(grammar / 100 * 15)));
+  const score = Math.min(100, participation + content + reasonScore + interaction + grammarScore);
+  return { name: st.members[idx].name, ai: !!st.members[idx].ai, score,
+    parts: { participation, content, reasons: reasonScore, interaction, grammar: grammarScore },
+    comment: reasons ? "有講原因，做得好！" : "下次加 because 講埋原因會更高分。" };
+}
+function groupFinish(st) {
+  st.finished = true;
+  st.scores = st.members.map((m, i) => groupScoreMember(st, i));
+  const best = Math.max(...st.scores.map(x => x.score));
+  st.mvp = st.scores.filter(x => x.score === best).map(x => x.name);
+  const finals = st.utterances.filter(u => u.phase === 3);
+  if (finals.length < 4) st.consensus = { reached: null, agree: 0,
+    text: "未完成三階段，未判定共識" };
+  else {
+    let agree = 0;
+    for (const u of finals) {
+      const t = String(u.text || "");
+      if (/do not fully agree|not fully agree|disagree/i.test(t)) continue;
+      if (/agree|consensus/i.test(t)) agree++;
+    }
+    st.consensus = { reached: agree === 4, agree,
+      text: agree === 4 ? "✅ 達成共識！四個人都同意" : "🤔 未完全達成共識（" + agree + "/4 同意）" };
+  }
+}
+async function handleGroupCreate(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = groupGate(account); if (gate) return gate;
+  const body = await readJsonBody(request); if (!body) return err("請求格式唔正確。");
+  const topic = Math.max(0, Math.min(3, Math.floor(Number(body.topic) || 0)));
+  await env.DB.prepare("DELETE FROM group_rooms WHERE updated_at < ?")
+    .bind(Date.now() - 7 * 24 * 3600 * 1000).run();
+  let code = "";
+  for (let tries = 0; tries < 20 && !code; tries++) {
+    const cand = String(Math.floor(100000 + Math.random() * 900000));
+    if (!(await groupLoad(env.DB, cand))) code = cand;
+  }
+  if (!code) return err("開房失敗，請再試。", 500);
+  const st = { code, topic, host: account.name,
+    members: [{ key: account.name_key, name: account.name, ai: false }],
+    started: false, phase: 1, step: 0, utterances: [], endVotes: [],
+    finished: false, scores: null, mvp: null, consensus: null,
+    speaking: null, updatedAt: Date.now() };
+  await env.DB.prepare(
+    "INSERT INTO group_rooms (code, host_key, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(code, account.name_key, JSON.stringify(st), Date.now(), Date.now()).run();
+  return json({ ok: true, room: groupPublicState(st, account) });
+}
+async function handleGroupJoin(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = groupGate(account); if (gate) return gate;
+  const body = await readJsonBody(request); if (!body) return err("請求格式唔正確。");
+  const code = String(body.code || "").replace(/\D/g, "").slice(0, 6);
+  const st = await groupLoad(env.DB, code);
+  if (!st) return err("搵唔到呢個房間碼，請核對再試。", 404);
+  if (!st.members.some(m => m.key === account.name_key)) {
+    if (st.started) return err("討論已經開始，唔可以中途加入。", 409);
+    if (st.members.filter(m => !m.ai).length >= 4) return err("房間已經滿 4 人。", 409);
+    st.members.push({ key: account.name_key, name: account.name, ai: false });
+    await groupSave(env.DB, st);
+  }
+  return json({ ok: true, room: groupPublicState(st, account) });
+}
+async function handleGroupGet(request, env, url) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = groupGate(account); if (gate) return gate;
+  const code = String(url.searchParams.get("code") || "").replace(/\D/g, "").slice(0, 6);
+  const st = await groupLoad(env.DB, code);
+  if (!st) return err("搵唔到呢個房間。", 404);
+  if (!st.members.some(m => m.key === account.name_key))
+    return err("你唔喺呢個房間入面。", 403);
+  return json({ ok: true, room: groupPublicState(st, account) });
+}
+async function handleGroupAction(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = groupGate(account); if (gate) return gate;
+  const body = await readJsonBody(request); if (!body) return err("請求格式唔正確。");
+  const code = String(body.code || "").replace(/\D/g, "").slice(0, 6);
+  const st = await groupLoad(env.DB, code);
+  if (!st) return err("搵唔到呢個房間。", 404);
+  const myIdx = st.members.findIndex(m => m.key === account.name_key);
+  if (myIdx < 0) return err("你唔喺呢個房間入面。", 403);
+  const action = String(body.action || "");
+  if (action === "start") {
+    if (st.members[0].key !== account.name_key) return err("只有房主可以開始討論。", 403);
+    if (!st.started) {
+      st.started = true; st.phase = 1; st.step = 0;
+      for (const name of GROUP_AI_NAMES) {
+        if (st.members.length >= 4) break;
+        if (!st.members.some(m => m.name === name))
+          st.members.push({ key: "ai:" + name, name, ai: true });
+      }
+    }
+  } else if (action === "speaking") {
+    st.speaking = { name: account.name, ts: Date.now() };
+  } else if (action === "utterance") {
+    if (!st.started || st.finished) return err("討論未開始或者已經結束。", 409);
+    const order = GROUP_ORDERS[st.phase - 1];
+    if (st.step >= order.length) return err("呢個階段已經完成。", 409);
+    const who = order[st.step];
+    const member = st.members[who];
+    const isAiTurn = !!member.ai;
+    if (!isAiTurn && member.key !== account.name_key)
+      return err("未輪到你發言。", 409);
+    if (isAiTurn && st.members[0].key !== account.name_key)
+      return err("等房主推進 AI 發言。", 409);
+    const text = String(body.text || "").trim().slice(0, 500);
+    if (!/[A-Za-z]{2,}/.test(text)) return err("請用英文講一句完整句子。");
+    st.utterances.push({ who, name: member.name, ai: isAiTurn,
+      phase: st.phase, text, ts: Date.now() });
+    st.speaking = null;
+    st.step++;
+    if (st.step >= order.length && st.phase < 3) { st.phase++; st.step = 0; }
+  } else if (action === "endvote") {
+    if (!st.started || st.finished) return err("討論未開始或者已經結束。", 409);
+    const i = st.endVotes.indexOf(account.name);
+    if (i >= 0) st.endVotes.splice(i, 1); else st.endVotes.push(account.name);
+    const humans = st.members.filter(m => !m.ai);
+    const humanVoted = humans.every(m => st.endVotes.includes(m.name));
+    if (humanVoted) {
+      for (const m of st.members)
+        if (!st.endVotes.includes(m.name)) st.endVotes.push(m.name);
+      groupFinish(st);
+    }
+  } else return err("唔識呢個動作。");
+  await groupSave(env.DB, st);
+  return json({ ok: true, room: groupPublicState(st, account) });
+}
+
+
+/* ---------- 朋友挑戰週榜（衰魚先行；其他用戶 2026-12-27 香港時間起，衰魚唔入榜） ---------- */
+const CHALLENGE_PUBLIC_AT = Date.UTC(2026, 11, 26, 16, 0, 0); // 2026-12-27 00:00 HKT
+function challengeGate(account) {
+  if (!account) return err("請先登入雲端帳戶。", 401);
+  if (account.name_key !== ADMIN_NAME_KEY && Date.now() < CHALLENGE_PUBLIC_AT)
+    return err("朋友挑戰週榜會喺 12 月 27 日正式上線，敬請期待！", 403);
+  return null;
+}
+function challengeWeek(v) {
+  const w = String(v || "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : null;
+}
+async function handleChallengeGet(request, env, url) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = challengeGate(account); if (gate) return gate;
+  const week = challengeWeek(url.searchParams.get("week"));
+  if (!week) return err("週次格式唔正確。");
+  const rows = await env.DB.prepare(
+    "SELECT name, score, duration, updated_at FROM challenge_results " +
+    "WHERE week = ? AND name_key != ? ORDER BY score DESC, duration ASC LIMIT 50")
+    .bind(week, ADMIN_NAME_KEY).all();
+  return json({ ok: true, week, results: (rows.results || []).map(r => ({
+    name: r.name, score: r.score, duration: r.duration, updatedAt: r.updated_at })) });
+}
+async function handleChallengeResult(request, env) {
+  const account = await authenticate(request, env.DB, "sapling");
+  const gate = challengeGate(account); if (gate) return gate;
+  const body = await readJsonBody(request); if (!body) return err("請求格式唔正確。");
+  const week = challengeWeek(body.week);
+  if (!week) return err("週次格式唔正確。");
+  const score = Math.max(0, Math.min(100, Math.round(Number(body.score) || 0)));
+  const duration = Math.max(0, Math.min(7200, Math.round(Number(body.duration) || 0)));
+  if (account.name_key !== ADMIN_NAME_KEY) {
+    await env.DB.prepare(
+      "INSERT INTO challenge_results (week, name_key, name, score, duration, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(week, name_key) DO UPDATE SET " +
+      "name = excluded.name, score = excluded.score, duration = excluded.duration, " +
+      "updated_at = excluded.updated_at WHERE excluded.score > challenge_results.score " +
+      "OR (excluded.score = challenge_results.score AND excluded.duration < challenge_results.duration)")
+      .bind(week, account.name_key, account.name, score, duration, Date.now()).run();
+  }
+  return json({ ok: true, counted: account.name_key !== ADMIN_NAME_KEY });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -1008,6 +1239,12 @@ export async function onRequest(context) {
     if (path === "/api/artworks/mine" && request.method === "GET") return handleArtworksMine(request, env);
     if (path === "/api/admin/artworks" && request.method === "GET") return handleAdminArtworks(request, env);
     if (path === "/api/admin/artworks/review" && request.method === "POST") return handleAdminArtworkReview(request, env);
+    if (path === "/api/group/create" && request.method === "POST") return handleGroupCreate(request, env);
+    if (path === "/api/group/join" && request.method === "POST") return handleGroupJoin(request, env);
+    if (path === "/api/group" && request.method === "GET") return handleGroupGet(request, env, url);
+    if (path === "/api/group/action" && request.method === "POST") return handleGroupAction(request, env);
+    if (path === "/api/challenge" && request.method === "GET") return handleChallengeGet(request, env, url);
+    if (path === "/api/challenge/result" && request.method === "POST") return handleChallengeResult(request, env);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
