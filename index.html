@@ -714,6 +714,7 @@ input[type=range].music-tempo{flex:1;min-width:8rem;accent-color:var(--red);heig
 .tree-sway{transform-origin:160px 205px;animation:tree-sway 4.5s ease-in-out infinite}
 /* 聖誕樹豐富裝飾：夜空場景、閃爍燈串、樹頂星光暈、場景落雪 */
 .tree-scene.xmas-night{background:linear-gradient(180deg,#081a3d 0%,#12315e 44%,#1d4a63 74%,#2c5f6e 100%)}
+.tree-scene.ny-night{background:linear-gradient(180deg,#0b1030 0%,#1b2452 45%,#33265e 78%,#4a2c5a 100%);box-shadow:inset 0 0 0 2px rgba(229,184,59,.55)}
 .xmas-twinkle{transform-box:fill-box;transform-origin:center;animation:xmas-twinkle 1.7s ease-in-out infinite}
 @keyframes xmas-twinkle{0%,100%{opacity:.4;transform:scale(.78)}50%{opacity:1;transform:scale(1.2)}}
 .xmas-glow{animation:xmas-glow 2.6s ease-in-out infinite}
@@ -12102,6 +12103,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-ny-sapling-look-fix",date:"2026年12月19日",
+   title:"🎆 元旦版小樹苗修正：衰魚先行即刻睇到，12月27日全體登場",
+   items:["之前元旦外觀只加咗金色陰影、預設仲要關閉，衰魚先行都睇唔到元旦版小樹苗，已經修正。",
+     "而家衰魚登入後，中央小樹苗同成片森林即刻換上元旦造型：2027 燈飾、彩帶、倒數鐘、氣球同煙花夜空，隨成長階段越嚟越豐富；森林旁邊可以切返正常版。",
+     "其他用戶聖誕造型照舊去到 12 月 26 日，12 月 27 日元旦活動開始先一齊轉元旦版。"]},
   {id:"2026-12-19-chat-report-admin-progress",date:"2026年12月19日",
    title:"🚨 即時通訊加舉報：唔好嘅訊息可以舉報俾管理員",
    items:["大堂或者朋友私訊入面，見到唔好嘅訊息，撳訊息旁邊「🚨舉報」就可以舉報俾管理員衰魚，仲可以寫原因。",
@@ -31675,9 +31681,113 @@ function currentTreeVariety(u){
   var tree=ensureTree(u);
   return treeVarietyFor(u&&u.id,tree.forest.length);
 }
+var NY_TREE_START=new Date(2026,11,27,0,0,0,0).getTime();
+var NY_TREE_END=new Date(2027,0,1,23,59,59,999).getTime();
+/* 衰魚先行預覽元旦版小樹苗：目前角色係衰魚，而且雲端 session
+   都係衰魚（或者已用衰魚密碼驗證管理員），12 月 27 日前就
+   先睇到元旦造型，覆蓋聖誕造型；其他用戶照舊聖誕去到 12/26，
+   12/27 先一齊轉元旦。之前元旦外觀只加咗金色陰影、預設仲要
+   關閉，所以衰魚睇唔到元旦版小樹苗，今次接返入樹本身。 */
+function nyTreeEarlyAdmin(){
+  try{
+    var u=(typeof navUser==="function")?navUser():null;
+    if(!u||!isAdminAccount(u))return false;
+    var keys=["unified-cloud-v1","sapling-cloud-v1","magic-cloud-v1","unified-remember-v1"];
+    for(var i=0;i<keys.length;i++){
+      try{
+        var v=JSON.parse(localStorage.getItem(keys[i])||"null");
+        if(v&&v.token&&userNameKey(v.name)===userNameKey(ADMIN_ACCOUNT_NAME))return true;
+      }catch(e){}
+    }
+    return !!canUseAdminLedger(u);
+  }catch(e){return false}
+}
+function newYearTreeActive(now){
+  now=now==null?Date.now():now;
+  if(now>NY_TREE_END)return false;
+  return now>=NY_TREE_START||nyTreeEarlyAdmin();
+}
 function eventTreeTheme(){
+  if(newYearTreeActive())return {id:"newyear",name:"元旦",emoji:"🎆"};
   if(xmasActive())return {id:"christmas",name:"聖誕",emoji:"🎄"};
   return null;
+}
+function nyFireworkBurst(cx,cy,r,color){
+  var h='<g stroke="'+color+'" stroke-width="2.4" stroke-linecap="round" opacity=".92">';
+  for(var i=0;i<12;i++){
+    var a=i*Math.PI/6;
+    h+='<path d="M'+(cx+Math.cos(a)*r*0.28).toFixed(1)+' '+(cy+Math.sin(a)*r*0.28).toFixed(1)+
+      ' L'+(cx+Math.cos(a)*r).toFixed(1)+' '+(cy+Math.sin(a)*r).toFixed(1)+'"/>';
+    h+='<circle cx="'+(cx+Math.cos(a)*r).toFixed(1)+'" cy="'+(cy+Math.sin(a)*r).toFixed(1)+
+      '" r="2.2" fill="'+color+'" stroke="none"/>';
+  }
+  return h+"</g>";
+}
+function nyTreeBackdrop(idx){
+  var h='<rect x="0" y="0" width="320" height="260" fill="#101a3a"/>';
+  for(var i=0;i<42;i++){
+    h+='<circle cx="'+((i*73)%320)+'" cy="'+((i*41)%150)+'" r="'+(i%3?1.3:2.1)+
+      '" fill="#ffffff" opacity="'+(0.45+(i%4)*0.14)+'"/>';
+  }
+  h+='<circle cx="282" cy="34" r="17" fill="#fff3c4"/><circle cx="275" cy="29" r="15" fill="#101a3a" opacity=".82"/>';
+  var bursts=[[52,48,25,"#ffd166"],[268,76,29,"#ff8fab"],[92,92,19,"#7ee0ff"],[232,38,18,"#b8f26d"],[160,30,15,"#e5b83b"]];
+  var n=Math.min(bursts.length,2+Math.ceil((idx+1)/3));
+  for(var b=0;b<n;b++)h+=nyFireworkBurst(bursts[b][0],bursts[b][1],bursts[b][2],bursts[b][3]);
+  h+='<text x="160" y="30" font-size="25" font-weight="900" letter-spacing="4" text-anchor="middle" fill="#ffd166">2027</text>';
+  /* 城市倒數剪影 */
+  h+='<g fill="#0a0f28">';
+  [[0,196,34,64],[30,210,26,50],[252,202,30,58],[280,188,40,72],[224,218,30,42],[52,220,28,40]].forEach(function(r){
+    h+='<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'"/>';
+  });
+  h+='</g><g fill="#ffd166">';
+  for(var w=0;w<26;w++){
+    var wx=(w*37)%316+2,wy=202+((w*23)%48);
+    if(wx>78&&wx<242&&wy<226)continue;
+    h+='<rect x="'+wx+'" y="'+wy+'" width="4" height="5" opacity=".9"/>';
+  }
+  h+='</g>';
+  h+='<ellipse cx="160" cy="244" rx="158" ry="22" fill="#24356e"/>';
+  h+='<ellipse cx="160" cy="236" rx="92" ry="14" fill="#33477e"/>';
+  return h;
+}
+function nyTreeDecor(idx,seed){
+  var topY=idx<=1?118:Math.max(42,128-idx*7);
+  var midY=topY+42+idx*2,lowY=midY+38;
+  var half=idx<=1?48:62+idx*5;
+  var h="";
+  /* 金銀彩帶花環，隨階段多一層 */
+  var garlands=[[topY+18,half*0.72,"#ffd166"],[midY,half*0.9,"#e8f2ff"],[lowY,half,"#ff8fab"]];
+  var layers=idx<=2?1:idx<=6?2:3;
+  for(var g=0;g<layers;g++){
+    var gy=garlands[g][0],gh=garlands[g][1];
+    h+='<path d="M'+(160-gh)+' '+gy+' Q160 '+(gy+24)+' '+(160+gh)+' '+gy+
+      '" stroke="'+garlands[g][2]+'" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="7 5"/>';
+  }
+  /* 彩色燈飾，階段愈高愈多 */
+  var colors=["#ffd166","#ff5d8f","#7ee0ff","#b8f26d","#c792ff","#ffffff"];
+  var lights=10+idx*2;
+  for(var i=0;i<lights;i++){
+    var t=i/(lights-1),row=i%layers;
+    var lx=160-garlands[row][1]+t*garlands[row][1]*2;
+    var ly=garlands[row][0]+Math.sin(t*Math.PI)*20+4;
+    h+='<circle class="xmas-twinkle" style="animation-delay:'+((i*0.17)%1.7).toFixed(2)+
+      's" cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="4.4" fill="'+colors[i%colors.length]+'"/>';
+  }
+  /* 氣球 */
+  [[42,118,"#ff5d8f"],[278,108,"#7ee0ff"],[58,162,"#ffd166"],[264,158,"#b8f26d"]].forEach(function(b,i){
+    if(idx<4&&i>1)return;
+    h+='<path d="M'+b[0]+' '+(b[1]+18)+' q6 18-2 34" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".75"/>';
+    h+='<ellipse cx="'+b[0]+'" cy="'+b[1]+'" rx="15" ry="19" fill="'+b[2]+'"/>';
+    h+='<ellipse cx="'+(b[0]-5)+'" cy="'+(b[1]-7)+'" rx="4" ry="7" fill="#ffffff" opacity=".55"/>';
+  });
+  /* 倒數時鐘掛飾＋2027 牌 */
+  h+='<g><circle cx="160" cy="'+(lowY+34)+'" r="17" fill="#fff8e1" stroke="#e5b83b" stroke-width="4"/>';
+  h+='<path d="M160 '+(lowY+34)+' L160 '+(lowY+23)+' M160 '+(lowY+34)+' L168 '+(lowY+39)+
+    '" stroke="#7a4a12" stroke-width="3" stroke-linecap="round"/></g>';
+  h+='<g><rect x="126" y="226" width="68" height="24" rx="8" fill="#b91c1c" stroke="#ffd166" stroke-width="2.5"/>';
+  h+='<text x="160" y="243" font-size="16" font-weight="900" letter-spacing="2" text-anchor="middle" fill="#ffffff">2027</text></g>';
+  if(idx>=11)h+=nyFireworkBurst(160,34,24,"#ffd166");
+  return h;
 }
 /* 森林造型選擇（2026-12-17）：主題活動期間，森林旁邊可揀
    「活動版」定「正常版」。揀正常版就回復各棵樹品種原貌同
@@ -32334,7 +32444,9 @@ function treeSvg(tree,ownerId){
     v.emoji+" "+v.name+(theme?"，"+theme.name+"活動期間係"+theme.emoji+
       theme.name+"樹造型":"")+'，而家係'+
     info.stage.name+'階段，健康度 '+treeHealth(tree)+'%，有 '+tree.pests+' 隻害蟲">';
-  if(theme){
+  if(theme&&theme.id==="newyear"){
+    h+=nyTreeBackdrop(idx);
+  }else if(theme){
     h+=xmasNightBackdrop(idx);
     /* 雪地 */
     h+='<ellipse cx="160" cy="244" rx="158" ry="22" fill="#eaf4ff"/>';
@@ -32365,7 +32477,7 @@ function treeSvg(tree,ownerId){
       }
     }
   }
-  if(theme){
+  if(theme&&theme.id==="christmas"){
     h+=xmasMangerBack(idx);
     h+='<g transform="rotate('+lean+' 160 218)">'+
       xmasTreeGroup(idx,healthy,tv)+"</g>";
@@ -32509,6 +32621,7 @@ function treeSvg(tree,ownerId){
     }
     h+="</g></g>";
   }
+  if(theme&&theme.id==="newyear")h+=nyTreeDecor(idx,seed);
   /* 害蟲 */
   var bugSpots=idx<=1?[[196,150],[124,176],[214,186],[106,202],[238,160],[84,168]]
     :[[104,96],[218,92],[160,52],[88,142],[234,140],[160,150]];
@@ -32533,8 +32646,9 @@ function forestMiniTreeSvg(record,index,ownerId){
   var hgt=Math.round(w*(v.shape==="bamboo"?1.5:1.28));
   var h='<svg viewBox="0 0 80 102" width="'+w+'" height="'+hgt+'" aria-hidden="true">';
   h+='<ellipse cx="40" cy="96" rx="26" ry="5" fill="'+
-    (theme?"#eaf4ff":"#7ec850")+'" opacity="'+(theme?"1":".55")+'"/>';
-  if(theme){
+    (theme&&theme.id==="newyear"?"#33477e":theme?"#eaf4ff":"#7ec850")+
+    '" opacity="'+(theme?"1":".55")+'"/>';
+  if(theme&&theme.id==="christmas"){
     /* 聖誕樹造型：松綠深淺、闊窄、裝飾配色、樹頂飾物按呢棵樹變化 */
     var greenSets=[["#0f6338","#147a45","#1c9455"],
       ["#0e5f4a","#12805e","#1a9e72"],["#175433","#1e6b3f","#2a8a52"],
@@ -32642,6 +32756,19 @@ function forestMiniTreeSvg(record,index,ownerId){
     h+=treeAccentSvg(v,pts,0.52,seed+7);
     h+='<text x="40" y="13" font-size="11" text-anchor="middle">✨</text>';
   }
+  if(theme&&theme.id==="newyear"){
+    var nyColors=["#ffd166","#ff5d8f","#7ee0ff","#b8f26d","#ffffff"];
+    h+='<path d="M18 42 Q40 54 62 42" stroke="#ffd166" stroke-width="2.4" fill="none" stroke-dasharray="4 3"/>';
+    h+='<path d="M14 64 Q40 78 66 64" stroke="#e8f2ff" stroke-width="2.4" fill="none" stroke-dasharray="4 3"/>';
+    for(var ni=0;ni<9;ni++){
+      var nx=17+ni*5.75,ny2=(ni%2?64:42)+Math.sin(ni/8*Math.PI)*9;
+      h+='<circle class="xmas-twinkle" style="animation-delay:'+((ni*0.19+index*0.13)%1.7).toFixed(2)+
+        's" cx="'+nx.toFixed(1)+'" cy="'+ny2.toFixed(1)+'" r="3" fill="'+nyColors[(ni+tv.index)%nyColors.length]+'"/>';
+    }
+    h+='<text x="40" y="14" font-size="13" text-anchor="middle">🎆</text>';
+    h+='<rect x="24" y="84" width="32" height="12" rx="4" fill="#b91c1c" stroke="#ffd166"/>';
+    h+='<text x="40" y="93.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="#ffffff">2027</text>';
+  }
   return h+"</svg>";
 }
 /* 森林分層位置：第 index 棵完成樹固定企喺邊個位（x／y 係
@@ -32687,8 +32814,11 @@ function forestMiniHtml(u,record,index){
    深淺地面企，成個場景似一片森林而唔係平面一排 */
 function forestGroundSvg(){
   var theme=activeTreeTheme();
-  var far=theme?"#16324f":"#5da85c",back=theme?"#b9d4ef":"#8fd07a",
-      mid=theme?"#dbeafe":"#6fbf57",front=theme?"#ffffff":"#4da544";
+  var isNy=theme&&theme.id==="newyear";
+  var far=isNy?"#1b2452":theme?"#16324f":"#5da85c",
+      back=isNy?"#24356e":theme?"#b9d4ef":"#8fd07a",
+      mid=isNy?"#2c4478":theme?"#dbeafe":"#6fbf57",
+      front=isNy?"#3a5a8c":theme?"#ffffff":"#4da544";
   var canopy="";
   [4,13,22,31,40,49,58,67,76,85,94].forEach(function(cx,i){
     canopy+='<ellipse cx="'+cx+'" cy="'+(15+(i%3)*2.4)+'" rx="7.5" ry="'+
@@ -32741,7 +32871,7 @@ function forestSceneHtml(u,opts){
   var toolbar=(lookToggle||zoomBtns)
     ?'<div class="forest-toolbar">'+lookToggle+zoomBtns+"</div>":"";
   return '<div class="tree-scene'+(opts.compact?" forest-scene-compact":"")+
-    (activeTreeTheme()?" xmas-night":"")+'">'+rain+toolbar+
+    (activeTreeTheme()?(activeTreeTheme().id==="newyear"?" xmas-night ny-night":" xmas-night"):"")+'">'+rain+toolbar+
     '<div class="forest-stage" style="--forest-zoom:'+zoom+
     ";--forest-h:"+stageH+"rem;--forest-density:"+density.toFixed(2)+'">'+
     forestGroundSvg()+minis+
@@ -32863,7 +32993,7 @@ function treeSceneHtml(u,full){
       return '<span class="rain-drop" style="left:'+left+'%;animation-delay:'+(i*0.09)+'s" aria-hidden>💧</span>';
     }).join("");
   }
-  return '<div class="tree-scene'+(activeTreeTheme()?" xmas-night":"")+'">'+rain+treeSvg(tree,u.id)+"</div>";
+  return '<div class="tree-scene'+(activeTreeTheme()?(activeTreeTheme().id==="newyear"?" xmas-night ny-night":" xmas-night"):"")+'">'+rain+treeSvg(tree,u.id)+"</div>";
 }
 function treeSummaryCardHtml(u){
   var tree=ensureTree(u),info=treeStageInfo(tree);
@@ -37399,9 +37529,11 @@ function nyHtml(u){
     '<button type="button" class="btn" id="ea-ny-music">🎹 元旦音樂</button></div></div>'+
     '<p>🌱 小樹苗成長階段 <b>'+stage+' / 12</b>：煙花隨階段越嚟越豐富'+
     '（而家每輪約 '+Math.min(6,1+Math.floor((stage-1)/2))+' 發）。'+
-    '活動版外觀會俾森林加金色新年光環，正常版隨時切返。</p>'+
-    '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'+
-    '<button type="button" class="btn" id="ea-ny-look">🎄 活動版外觀：'+(store.look?"開":"關")+'</button>'+
+    '元旦活動版外觀預設開：小樹苗同森林換上 2027 燈飾、彩帶、倒數鐘同煙花夜空；正常版隨時切返。衰魚先行期間會覆蓋聖誕造型預覽。</p>'+
+    '<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">'+
+    '<span style="font-weight:900">小樹苗頁面造型：</span>'+
+    '<button type="button" class="btn" data-ea-ny-look="event" style="'+(store.look===false?"":"background:#b91c1c;color:#fff")+'">🎆 元旦活動版</button>'+
+    '<button type="button" class="btn" data-ea-ny-look="normal" style="'+(store.look===false?"background:#2f8f4e;color:#fff":"")+'">🌳 正常版</button>'+
     '<button type="button" class="btn btn-red" id="ea-ny-gift" '+(claimed?"disabled":"")+'>'+
     (claimed?"🧧 今日禮包已領":"🧧 領每日元旦禮包（"+(isJan1?176:88)+" 金幣"+(isJan1?"，元旦雙倍！":"")+"）")+
     '</button></div>'+
@@ -37553,7 +37685,7 @@ function nyMusic(){
 }
 function applyNyLook(u){
   var store=nyStore(u);
-  document.body.classList.toggle("ea-ny-look",!!store.look&&can16());
+  document.body.classList.toggle("ea-ny-look",store.look!==false&&can16());
 }
 
 /* ---------- 四人英語小組討論 ---------- */
@@ -37997,9 +38129,14 @@ function renderPanelBody(u){
     $("ea-ny-fire").addEventListener("click",function(){nyFireworks(stage,true)});
     $("ea-ny-confetti").addEventListener("click",nyConfetti);
     $("ea-ny-music").addEventListener("click",nyMusic);
-    $("ea-ny-look").addEventListener("click",function(){
-      var store=nyStore(u);store.look=!store.look;nySave(u,store);
-      applyNyLook(u);renderPanelBody(u);
+    body.querySelectorAll("[data-ea-ny-look]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var look=b.getAttribute("data-ea-ny-look");
+        var store=nyStore(u);store.look=look==="event";store.nyLookMigrated=1;nySave(u,store);
+        try{setTreeLook(look)}catch(e){}
+        applyNyLook(u);try{render()}catch(e){}renderPanelBody(u);
+        alert(look==="event"?"🎆 已轉元旦活動版：小樹苗同森林換上元旦造型！":"🌳 已轉正常版：小樹苗回復品種原貌。");
+      });
     });
     var gift=$("ea-ny-gift");
     if(gift)gift.addEventListener("click",function(){
@@ -38069,6 +38206,17 @@ function ensureEntry(){
     document.body.appendChild(btn);
   }
   refreshEntryBadge();
+  /* 一次性修正：之前元旦外觀預設關閉，衰魚先行都睇唔到；
+     而家預設開活動版，之後用戶自己切正常版會照跟選擇。 */
+  if(isEarlyAdmin()){
+    var nySt=nyStore(u);
+    if(!nySt.nyLookMigrated){
+      nySt.look=true;nySt.nyLookMigrated=1;nySave(u,nySt);
+      try{
+        if(treeLookPref()==="normal"){setTreeLook("event");render();}
+      }catch(e){}
+    }
+  }
   applyNyLook(u);
 }
 function injectStyle(){
