@@ -12103,6 +12103,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-ny-page-look-toggle-fix",date:"2026年12月19日",
+   title:"🎆 元旦活動版切換修正：撳活動版成頁即刻轉元旦夜空",
+   items:["之前撳「活動版」只係加咗少少金色陰影，成頁睇落冇變，已經修正。",
+     "而家撳「🎆 活動版」成頁即刻換上元旦夜空：深藍煙花背景、金邊卡片、紅金底部導航，小樹苗同森林同時換元旦造型；撳「🌳 正常版」即刻回復原貌。森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。",
+     "衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後，森林旁邊一樣可以切換活動版／正常版。"]},
   {id:"2026-12-19-chat-unread-red-dot",date:"2026年12月19日",
    title:"🔴 即時通訊未睇訊息紅點提示",
    items:["有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。",
@@ -31859,6 +31864,27 @@ function activeTreeTheme(){
   if(treeLookPref()==="normal")return null;
   return eventTreeTheme();
 }
+/* 元旦活動版唔止棵樹，成頁都要轉：森林旁邊掣同元旦面板掣
+   共用同一個選擇。之前兩個掣各自記一份（treeLook 同
+   ny store.look），森林掣撳咗活動版，頁面嗰份冇跟住改，
+   之後仲俾 overlay 嘅 applyNyLook 用舊值覆蓋返，所以
+   「撳咗活動版頁面冇變」。而家撳邊邊都同步兩份。 */
+function syncNyPageLook(look){
+  var ev=eventTreeTheme();
+  var on=look==="event"&&!!ev&&ev.id==="newyear";
+  try{document.body.classList.toggle("ea-ny-look",on);}catch(e){}
+  try{
+    var u=(typeof navUser==="function")?navUser():null;
+    if(u&&ev&&ev.id==="newyear"){
+      var key="hk-sapling-ny2027-"+userNameKey(u.name);
+      var store={};
+      try{store=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){}
+      store.look=look==="event";store.nyLookMigrated=1;
+      localStorage.setItem(key,JSON.stringify(store));
+    }
+  }catch(e){}
+  return on;
+}
 function mixHex(a,b,t){
   function ch(c,i){return parseInt(c.substr(i,2),16);}
   var r=Math.round(ch(a,1)+(ch(b,1)-ch(a,1))*t),
@@ -32967,13 +32993,19 @@ function bindForestButtons(){
   app.querySelectorAll("[data-tree-look]").forEach(function(b){
     b.addEventListener("click",function(){
       var look=b.getAttribute("data-tree-look");
-      if(look===treeLookPref())return;
+      /* 就算已經揀咗活動版都要照套用一次：之前頁面同森林
+         兩份選擇唔同步嗰陣，撳活動版會俾呢度直接 return，
+         頁面永遠唔轉。 */
       setTreeLook(look);
+      syncNyPageLook(look);
       render();
+      syncNyPageLook(look);
       var ev=eventTreeTheme();
       toast(look==="normal"
-        ?"🌳 已轉正常版：森林回復品種原貌，"+(ev?ev.name:"")+"活動照常進行！"
-        :(ev?ev.emoji:"🎄")+" 已轉活動版：成片森林換上"+(ev?ev.name:"")+"造型！");
+        ?"🌳 已轉正常版：頁面同森林回復原貌，"+(ev?ev.name:"")+"活動照常進行！"
+        :ev&&ev.id==="newyear"
+          ?"🎆 已轉元旦活動版：成頁換上元旦夜空，小樹苗同森林都係元旦造型！"
+          :(ev?ev.emoji:"🎄")+" 已轉活動版：成片森林換上"+(ev?ev.name:"")+"造型！");
     });});
   app.querySelectorAll("[data-forest-zoom]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -38138,8 +38170,10 @@ function renderPanelBody(u){
         var look=b.getAttribute("data-ea-ny-look");
         var store=nyStore(u);store.look=look==="event";store.nyLookMigrated=1;nySave(u,store);
         try{setTreeLook(look)}catch(e){}
-        applyNyLook(u);try{render()}catch(e){}renderPanelBody(u);
-        alert(look==="event"?"🎆 已轉元旦活動版：小樹苗同森林換上元旦造型！":"🌳 已轉正常版：小樹苗回復品種原貌。");
+        applyNyLook(u);try{render()}catch(e){}applyNyLook(u);
+        /* 閂返面板先睇到成頁轉咗，唔好留喺面板入面以為冇變 */
+        closePanel();
+        alert(look==="event"?"🎆 已轉元旦活動版：成頁換上元旦夜空，小樹苗同森林都係元旦造型！":"🌳 已轉正常版：頁面同小樹苗回復原貌。");
       });
     });
     var gift=$("ea-ny-gift");
@@ -38226,9 +38260,32 @@ function ensureEntry(){
 function injectStyle(){
   if($("ea-style"))return;
   var st=document.createElement("style");st.id="ea-style";
-  st.textContent="body.ea-ny-look .paper{box-shadow:0 0 0 2px rgba(229,184,59,.65),"+
-    "0 10px 30px rgba(185,28,28,.18)}"+
-    "body.ea-ny-look{--gold:#e5b83b}";
+  /* 元旦活動版係成頁主題，唔止金色陰影：深藍煙花夜空底、
+     金邊卡片、紅金導航，撳完即刻睇得出轉咗。卡片保持淺色
+     底，題目文字照舊易讀。 */
+  st.textContent=
+    "body.ea-ny-look{--bg:#101a3a;--surface:#fff8e6;--surface2:#fff0c9;"+
+    "--border:#e5b83b;--gold:#e5b83b;--nav-bg:rgba(16,26,58,.97);"+
+    "--sky1:#101a3a;--sky2:#24356e;--grid:rgba(185,28,28,.13);"+
+    "background-color:#101a3a;background-attachment:fixed;"+
+    "background-image:"+
+    "radial-gradient(circle at 12% 16%,rgba(255,209,102,.8) 0 2px,transparent 4px),"+
+    "radial-gradient(circle at 84% 10%,rgba(255,143,171,.8) 0 2px,transparent 4px),"+
+    "radial-gradient(circle at 68% 30%,rgba(126,224,255,.7) 0 2px,transparent 4px),"+
+    "radial-gradient(circle at 26% 44%,rgba(255,255,255,.75) 0 1.5px,transparent 3px),"+
+    "radial-gradient(circle at 92% 52%,rgba(255,209,102,.65) 0 2px,transparent 4px),"+
+    "radial-gradient(circle at 6% 68%,rgba(184,242,109,.6) 0 2px,transparent 4px),"+
+    "linear-gradient(180deg,#0b1230 0,#101a3a 34%,#24356e 72%,#3b1d3f 100%)}"+
+    "body.ea-ny-look .paper{border:2px solid #e5b83b;"+
+    "box-shadow:0 0 0 2px rgba(229,184,59,.35),0 14px 34px rgba(0,0,0,.45)}"+
+    "body.ea-ny-look nav.tabs{border-top:2px solid #e5b83b}"+
+    "body.ea-ny-look nav.tabs button{color:#ffe9a8}"+
+    "body.ea-ny-look nav.tabs button[aria-pressed=\"true\"]"+
+    "{color:#ffd166;background:rgba(185,28,28,.6)}"+
+    "body.ea-ny-look .lang-switch{color:#ffe9a8;border-color:#e5b83b}"+
+    "body.ea-ny-look .forest-look{background:rgba(16,26,58,.97);border-color:#e5b83b}"+
+    "body.ea-ny-look .forest-look button{color:#ffe9a8}"+
+    "body.ea-ny-look .forest-look button.on{background:#b91c1c;color:#fff}";
   document.head.appendChild(st);
 }
 function init(){
