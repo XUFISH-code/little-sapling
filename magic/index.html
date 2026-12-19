@@ -894,6 +894,7 @@ const stickerIcon=(s,rem)=>s&&s.img?`<img src="${s.img}" alt="" aria-hidden="tru
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id":"a60-chat-report-auto-judge","date":"2026-12-19","title":"🚨【即時更新】舉報自動判斷：正常訊息唔刪唔禁言","titleEn":"🚨 Reports are auto-judged: normal messages are not deleted or muted","body":"即時通訊舉報改為 App 自動判斷內容：粗口、色情或言語人身攻擊（例如辱罵、叫人去死）先會刪訊息＋禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。\n正常訊息就算俾人舉報都唔刪、唔禁言，唔會再出現講句「？」都俾人禁言。之前用舊規則罰錯嘅正常訊息，App 會自動推翻同解除禁言。\n真係違規被罰嘅玩家，照舊可以撳 💬 即時通訊入面「🙋 反駁」，寫理由俾衰魚處理。","bodyEn":"Instant-chat reports are now auto-judged by content: only profanity, sexual content or personal attacks (such as insults or telling someone to die) delete the message and mute the sender (24 hours, then 3 days, then 7 days).\nNormal messages are not deleted and their senders are not muted, even if reported — saying '?' will no longer get anyone muted. Mutes wrongly given to normal messages under the old rule are overturned and lifted automatically.\nPlayers muted for a real violation can still tap Appeals in instant chat and send their reasons to the admin."},
 {"id":"a59-invite-qr-fix","date":"2026-12-19","title":"🎁【即時更新】邀請朋友 QR 修復：唔再成日出錯","titleEn":"🎁 Invite friends QR fixed: no more frequent errors","body":"邀請 QR 之前成日出錯，而家修好：QR 圖唔再靠外部網絡載入工具，開名片就畫到；登入憑證過期或者網絡一時唔穩，App 會自動試其他登入同重試，之前成功載入嘅 QR 亦會保留顯示，唔會成版變錯誤。\n朋友掃碼嗰邊亦修好：就算部機已經登入咗舊帳戶（例如家長部機），邀請碼都會記住，新朋友註冊全新合併帳戶成功，雙方照有獎勵；自己邀請自己同舊帳戶登入仍然唔計。\n如果 QR 圖真係畫唔到，畫面會講明同俾「再試一次」，亦可以複製邀請連結傳俾朋友，一樣有獎勵。","bodyEn":"The invite QR kept erroring; it is fixed now. The QR image no longer depends on loading an external tool, expired sign-in tokens and brief network drops are retried automatically, and your last successfully loaded QR stays visible instead of the whole section turning into an error.\nScanning is fixed too: even if the device is already logged into an existing account, the invite code is saved, so a new friend registering a brand-new merged account still earns both sides the rewards. Self-invites and existing-account logins still do not count.\nIf the QR image really cannot be drawn, the page now says so with a Try again button, and copying the invite link works with the same rewards."},
 {"id": "a58-limited-three-stickers", "date": "2026-12-19", "title": "🐱【限定貼紙】三張限定貼紙登場", "titleEn": "🐱 Three limited stickers are here", "body": "三張新貼紙「開心貓貓限定」「粉紅兔兔限定」「紫色小惡魔限定」只限衰魚、豆豆、玥希三個帳戶，小樹苗同魔法島都可以貼上名片。\n衰魚直接擁有；豆豆、玥希要先喺小樹苗解鎖第一棵智慧古樹（成長達 2180 點完成第一棵樹）先得到。\n完成之後開小樹苗等雲端同步，再返魔法島重新整理，貼紙就會自動出現喺獎勵／商店。其他帳戶唔會見到呢張貼紙。", "bodyEn": "The three new limited stickers (Happy Cat, Pink Bunny and Purple Little Devil) are only for 衰魚, 豆豆 and 玥希, in both Little Sapling and Magic Island.\n衰魚 owns it right away. 豆豆 and 玥希 must first unlock their first Wisdom Ancient Tree in Little Sapling (2,180 growth).\nAfter that, open Little Sapling to sync, then refresh Magic Island and the sticker will appear in Rewards/Shop. Other accounts will not see it."},
 {"id": "a56-chat-auto-report-appeal", "date": "2026-12-19", "title": "🚨【即時更新】舉報自動處理＋可反駁俾衰魚", "body": "所有即時通訊舉報改由 App 即刻自動處理，唔使等管理員確認：被舉報訊息即刻刪除，發送者即刻禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。\n防刷舉報：同一句訊息只處理一次；同一人 7 日內重複舉報同一玩家只刪訊息、唔再加禁言；管理員衰魚唔會被自動禁言。\n被罰玩家可以撳 💬 即時通訊入面「🙋 反駁」，寫理由俾衰魚。等衰魚處理期間禁言暫時維持；衰魚接受反駁就會解除禁言，駁回就維持懲罰。", "bodyEn": "All instant-chat reports are now handled automatically at once, without waiting for admin confirmation: the reported message is deleted and the sender is muted (24 hours the first time, 3 days the second, and 7 days from the third time).\nAnti-spam safeguards: each message is handled only once; repeat reports by the same person against the same player within 7 days only delete the message without adding another mute; the admin cannot be auto-muted.\nA muted player can tap Appeals in instant chat and send their reasons to the admin. The mute stays while the admin reviews it; if the appeal is accepted the mute is lifted, and if it is rejected the mute stays.", "titleEn": "🚨 Reports are now handled automatically, with appeals to the admin"},
@@ -9992,7 +9993,7 @@ panel.id="uchat-panel";
 panel.innerHTML="<div id='uchat-head'><b id='uchat-title'>💬 即時通訊</b><button id='uchat-friends' type='button'>👥 朋友</button><button id='uchat-close' type='button'>✕</button></div>"+
 "<div id='uchat-tabs'><button type='button' data-room='lobby' class='on'>🏠 大堂</button></div>"+
 "<div id='uchat-users'></div><div id='uchat-msgs'></div>"+
-"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。禁粗口同色情內容；舉報會由 App 即刻自動處理（刪訊息＋禁言），被罰玩家可以撳「🙋 反駁」向衰魚提出理由。</div>"+
+"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。禁粗口、色情同言語人身攻擊；舉報會由 App 即刻自動判斷，真係違規先刪訊息＋禁言，正常訊息唔刪唔禁言。被罰玩家可以撳「🙋 反駁」向衰魚提出理由。</div>"+
 "<form id='uchat-form'><input id='uchat-input' maxlength='500' autocomplete='off' placeholder='打訊息…'><button id='uchat-send' type='submit'>傳送</button></form>";
 document.body.appendChild(btn);document.body.appendChild(panel);
 
@@ -10105,7 +10106,7 @@ panel.addEventListener("click",function(e){
     return;
   }
   if(repBtn){
-    var reason=prompt("🚨 舉報呢句訊息？\nApp 會即刻自動處理：刪除訊息並禁言發送者（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。對方可以反駁向衰魚提出理由。\n可以寫原因（唔寫都得），只有被舉報嗰句會俾衰魚睇。","");
+    var reason=prompt("🚨 舉報呢句訊息？\nApp 會即刻自動判斷：粗口、色情或言語人身攻擊先刪除訊息並禁言發送者（第一次 24 小時、第二次 3 日、第三次或以後 7 日）；正常訊息唔刪唔禁言。對方可以反駁向衰魚提出理由。\n可以寫原因（唔寫都得），只有被舉報嗰句會俾衰魚睇。","");
     if(reason===null)return;
     if(contentViolation(reason)){alert("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。");return}
     api("/api/chat/report",{method:"POST",body:{app:APP,id:Number(repBtn.getAttribute("data-report")),reason:reason}})
@@ -10356,7 +10357,7 @@ function renderAppeals(){
 function renderReports(){
   var box=document.getElementById("uchat-users");
   var html="<div class='uchat-sec'>🚨 舉報自動處理記錄（待處理反駁 "+state.pendingReports+"）</div>"+
-    "<div style='color:#888;font-size:13px;margin:0 2px 10px'>所有舉報已由 App 自動刪訊息＋禁言，你只需要處理玩家反駁。只顯示被舉報嗰句，唔會公開其他私訊。</div>";
+    "<div style='color:#888;font-size:13px;margin:0 2px 10px'>所有舉報已由 App 自動判斷：違規先刪訊息＋禁言，正常訊息唔刪唔禁言；你只需要處理玩家反駁。只顯示被舉報嗰句，唔會公開其他私訊。</div>";
   if(!state.reports.length)html+="<div class='uchat-empty'>未有舉報 🎉</div>";
   html+=state.reports.map(function(r){
     var status=r.appealStatus==="pending"?"🙋 待處理反駁":r.status==="overturned"?"✅ 反駁成功，懲罰取消":r.status==="pending"?"⏳ 待自動處理":r.status==="resolved"?"🤖 已自動處理":"🙈 已略過";

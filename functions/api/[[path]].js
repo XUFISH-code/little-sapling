@@ -1754,6 +1754,43 @@ function chatContentViolation(text) {
   }
   return null;
 }
+/* 舉報自動判斷：粗口／色情沿用上面過濾；另外言語人身攻擊都算違規。
+   正常訊息（例如「？」「呢題好難」「我好蠢」講自己）唔刪、唔禁言。 */
+const CHAT_PERSONAL_ATTACK_TERMS = [
+  "廢物", "废物", "白痴", "低能兒", "低能儿", "智障", "弱智", "人渣", "畜生",
+  "醜八怪", "丑八怪", "肥豬", "肥猪", "死肥仔", "死肥妹", "死肥佬",
+  "冇人鍾意你", "没人喜欢你", "無人鍾意你", "冇人鍾意", "没人喜欢",
+  "去死", "打死你", "殺咗你", "杀了你", "弄死你", "小心我打你", "我打死你",
+  "你係垃圾", "你是垃圾", "你真係垃圾", "你真是垃圾",
+];
+function chatReportViolation(text) {
+  const base = chatContentViolation(text);
+  if (base) return base;
+  const raw = String(text == null ? "" : text);
+  const normalized = chatNormalizeForFilter(raw);
+  const compact = chatCompactForFilter(raw);
+  if (CHAT_PERSONAL_ATTACK_TERMS.some((term) => compact.includes(term))) {
+    return "personal-attack";
+  }
+  // 針對人嘅辱罵：你／佢／他／她／你們 + 貶低詞（講自己「我好蠢」唔計）
+  if (/(你|佢|他|她|你們|你们|你地|你哋).{0,6}(蠢|傻瓜|笨蛋|低能|白痴|弱智|智障|廢物|废物|冇用|没用|垃圾|醜|丑|肥豬|肥猪|討厭|讨厌|人渣)/.test(compact) ||
+      /^(蠢|傻瓜|笨蛋|低能|白痴|弱智|智障|廢物|废物|人渣|畜生|醜八怪|丑八怪)$/.test(compact)) {
+    return "personal-attack";
+  }
+  // SB = 傻逼縮寫；英文針對人嘅辱罵／叫人去死
+  if (/(^|[^a-z])sb([^a-z]|$)/i.test(normalized) ||
+      /\b(kill yourself|go die|nobody likes you|no one likes you)\b/i.test(normalized) ||
+      /\b(you|youre|you're|he|she|they|him|her)\b[^.!?]{0,24}\b(idiot|moron|loser|stupid|dumb|ugly|fatty|retard|retarded|useless|worthless)\b/i.test(normalized) ||
+      /^\s*(idiot|moron|loser|stupid|dumb|ugly|fatty|retard|retarded|useless|worthless)[!.。\s]*$/i.test(normalized)) {
+    return "personal-attack";
+  }
+  return null;
+}
+function chatViolationLabel(violation) {
+  return violation === "sexual" ? "色情內容"
+    : violation === "profanity" ? "粗口"
+    : violation === "personal-attack" ? "言語人身攻擊" : "";
+}
 function chatFilteredBody(body) {
   // 舊訊息如果含有而家禁止嘅內容，讀取時遮住，唔會再展示俾小朋友睇。
   return chatContentViolation(body)
@@ -2096,8 +2133,9 @@ async function handleChatDelete(request, env) {
 
 
 /* ---------- 舉報自動處理＋反駁（申訴） ----------
-   所有舉報由 App 即刻自動處理，唔使等衰魚確認：
-   - 被舉報訊息即刻刪除，發送者即刻禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。
+   所有舉報由 App 即刻自動判斷，唔使等衰魚確認：
+   - 粗口、色情或言語人身攻擊：訊息即刻刪除，發送者即刻禁言（第一次 24 小時、第二次 3 日、第三次或以後 7 日）。
+   - 正常訊息：唔刪訊息、唔禁言，舉報自動略過（防亂舉報蝦人）。
    - 防刷：同一舉報者 7 日內再次舉報同一人，只刪訊息、唔再加禁言；
      同一舉報者 24 小時內已觸發 10 次禁言，之後只刪訊息；
      同一句訊息只處理一次；管理員衰魚唔會被自動禁言（自動略過）。
@@ -2110,6 +2148,15 @@ async function autoProcessReport(db, report, now = Date.now()) {
       muteLevel: report ? Number(report.mute_level || 0) : 0,
       mutedUntil: report ? Number(report.muted_until || 0) : 0,
       autoAction: report ? (report.auto_action || "") : "", deletedMessage: false };
+  }
+  const violation = chatReportViolation(report.body || "");
+  if (!violation) {
+    await db.prepare(
+      "UPDATE chat_reports SET status = 'dismissed', reviewed_at = ?, mute_level = 0, " +
+      "muted_until = NULL, auto_action = 'auto-normal-no-violation' WHERE id = ?")
+      .bind(now, report.id).run();
+    return { status: "dismissed", muteLevel: 0, mutedUntil: 0,
+      autoAction: "auto-normal-no-violation", deletedMessage: false, violation: null };
   }
   if (report.reported_key === ADMIN_NAME_KEY) {
     await db.prepare(
@@ -2158,26 +2205,67 @@ async function autoProcessReport(db, report, now = Date.now()) {
     "UPDATE chat_reports SET status = 'resolved', reviewed_at = ?, mute_level = ?, " +
     "muted_until = ?, auto_action = ? WHERE id = ?")
     .bind(now, muteLevel, mutedUntil || null, autoAction, report.id).run();
-  return { status: "resolved", muteLevel, mutedUntil, autoAction, deletedMessage: true };
+  return { status: "resolved", muteLevel, mutedUntil, autoAction, deletedMessage: true, violation };
 }
 let chatReportsLastAutoAt = 0;
+async function overturnNormalAutoMutes(db, now) {
+  // 舊規則「一舉報就禁言」罰錯嘅正常訊息，按新判斷自動推翻同解除禁言；
+  // 衰魚已駁回反駁嘅唔郁（管理員決定優先）。
+  const rows = await db.prepare(
+    "SELECT id, reported_key, body, appeal_status FROM chat_reports " +
+    "WHERE status = 'resolved' AND mute_level > 0 AND auto_action = 'auto-muted' " +
+    "AND (appeal_status IS NULL OR appeal_status IN ('none', 'pending')) " +
+    "ORDER BY created_at ASC LIMIT 50").all();
+  const affected = new Set();
+  for (const r of rows.results || []) {
+    if (chatReportViolation(r.body || "")) continue;
+    await db.prepare(
+      "UPDATE chat_reports SET status = 'overturned', reviewed_at = ?, mute_level = 0, " +
+      "muted_until = NULL, auto_action = 'auto-normal-overturned', " +
+      "appeal_status = CASE WHEN appeal_status = 'pending' THEN 'accepted' ELSE appeal_status END, " +
+      "appeal_reviewed_at = CASE WHEN appeal_status = 'pending' THEN ? ELSE appeal_reviewed_at END " +
+      "WHERE id = ?").bind(now, now, r.id).run();
+    affected.add(r.reported_key);
+  }
+  for (const key of affected) {
+    const other = await db.prepare(
+      "SELECT id, mute_level, muted_until FROM chat_reports WHERE reported_key = ? " +
+      "AND status = 'resolved' AND mute_level > 0 AND muted_until > ? " +
+      "ORDER BY muted_until DESC LIMIT 1").bind(key, now).first();
+    if (other) {
+      await db.prepare(
+        "INSERT INTO chat_mutes (name_key, muted_until, level, report_id, updated_at) " +
+        "VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
+        "muted_until = excluded.muted_until, level = excluded.level, " +
+        "report_id = excluded.report_id, updated_at = excluded.updated_at")
+        .bind(key, Number(other.muted_until || 0), Number(other.mute_level || 0), other.id, now).run();
+    } else {
+      await db.prepare("DELETE FROM chat_mutes WHERE name_key = ?").bind(key).run();
+    }
+  }
+}
 async function autoProcessPendingReports(db, now = Date.now(), force = false) {
-  // 舊版留低嘅待處理舉報都自動處理；通訊輪詢頻密，每個 isolate 最多每分鐘掃一次。
+  // 舊版留低嘅待處理舉報都自動判斷；通訊輪詢頻密，每個 isolate 最多每分鐘掃一次。
   if (!force && now - chatReportsLastAutoAt < 60000) return;
   chatReportsLastAutoAt = now;
+  await overturnNormalAutoMutes(db, now);
   const rows = await db.prepare(
-    "SELECT id, message_id, reporter_key, reported_key, status, mute_level, muted_until, auto_action " +
+    "SELECT id, message_id, reporter_key, reported_key, body, status, mute_level, muted_until, auto_action " +
     "FROM chat_reports WHERE status = 'pending' ORDER BY created_at ASC LIMIT 50").all();
   for (const r of rows.results || []) await autoProcessReport(db, r, now);
 }
 function autoReportMessage(result, reportedName) {
+  if (result.autoAction === "auto-normal-no-violation")
+    return "🤖 已自動判斷：呢句係正常訊息，冇粗口、色情或言語人身攻擊，所以唔刪訊息、唔禁言。";
   if (result.autoAction === "admin-exempt")
     return "🤖 已自動處理：管理員訊息唔會被自動刪除或禁言，呢宗舉報已自動略過。";
   if (result.muteLevel > 0)
-    return "🤖 已自動處理：訊息已刪除，「" + reportedName + "」即刻禁言至 " +
+    return "🤖 已自動判斷為" + (chatViolationLabel(result.violation) || "違規內容") +
+      "：訊息已刪除，「" + reportedName + "」即刻禁言至 " +
       new Date(result.mutedUntil).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }) +
       "（第 " + result.muteLevel + " 次）。對方可以撳「反駁」向衰魚提出理由。";
-  return "🤖 已自動處理：訊息已刪除。為防重複刷舉報，今次唔再加禁言。";
+  return "🤖 已自動判斷為" + (chatViolationLabel(result.violation) || "違規內容") +
+    "：訊息已刪除。為防重複刷舉報，今次唔再加禁言。";
 }
 async function handleChatReport(request, env) {
   const body = await readJsonBody(request);
@@ -2201,7 +2289,7 @@ async function handleChatReport(request, env) {
     return err("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。", 400);
   const now = Date.now();
   const existing = await env.DB.prepare(
-    "SELECT id, message_id, reporter_key, reported_key, reported_name, status, " +
+    "SELECT id, message_id, reporter_key, reported_key, reported_name, body, status, " +
     "mute_level, muted_until, auto_action FROM chat_reports WHERE message_id = ? " +
     "ORDER BY id ASC LIMIT 1").bind(id).first();
   if (existing) {
@@ -2209,7 +2297,10 @@ async function handleChatReport(request, env) {
     return json({ ok: true, duplicate: true, id: existing.id, auto: true,
       status: result.status, muteLevel: result.muteLevel,
       mutedUntil: result.mutedUntil, autoAction: result.autoAction,
-      message: "呢句訊息已經舉報過，App 已自動處理，唔會重複懲罰。" });
+      violation: result.violation || null,
+      message: result.autoAction === "auto-normal-no-violation"
+        ? "呢句訊息已經舉報過，App 已自動判斷為正常訊息，唔刪訊息、唔禁言，唔會重複處理。"
+        : "呢句訊息已經舉報過，App 已自動處理，唔會重複懲罰。" });
   }
   const ins = await env.DB.prepare(
     "INSERT INTO chat_reports (message_id, room, reporter_key, reporter_name, " +
@@ -2220,11 +2311,12 @@ async function handleChatReport(request, env) {
   const reportId = ins && ins.meta ? ins.meta.last_row_id : null;
   const result = await autoProcessReport(env.DB, {
     id: reportId, message_id: id, reporter_key: me.name_key,
-    reported_key: msg.sender_key, status: "pending",
+    reported_key: msg.sender_key, body: msg.body, status: "pending",
   }, now);
   return json({ ok: true, id: reportId, auto: true, status: result.status,
     muteLevel: result.muteLevel, mutedUntil: result.mutedUntil,
     autoAction: result.autoAction, deletedMessage: result.deletedMessage,
+    violation: result.violation || null,
     message: autoReportMessage(result, msg.sender_name) });
 }
 async function handleChatAppeal(request, env) {
