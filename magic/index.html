@@ -13929,6 +13929,113 @@ window.__ncPics=PICS;window.__ncState=NC;
   setInterval(check,8000);setTimeout(check,3000);
 })();
 </script>
+
+<script>
+/* 📌 預熱通告常駐置頂＋每次登入彈出（2026-12-19 用戶指示）
+   12月27日六大新功能預熱通告：通告頁永遠排第一（置頂），
+   每次登入（開 App 已登入／重新登入／換帳戶登入）都彈出一次，
+   關閉後今次登入唔再彈，下次登入再彈。12月27日 00:00（香港時間）
+   功能正式上線後自動停止置頂彈出，唔再彈過期預熱。 */
+(function(){
+  "use strict";
+  var TEASER_ID="a43-dec27-teaser-six-updates";
+  var EXPIRES=Date.UTC(2026,11,26,16,0,0); /* 2026-12-27 00:00 HKT */
+  if(Date.now()>=EXPIRES)return;
+  if(typeof ANNOUNCEMENTS==="undefined")return;
+  var idx=-1;
+  for(var i=0;i<ANNOUNCEMENTS.length;i++)if(ANNOUNCEMENTS[i]&&ANNOUNCEMENTS[i].id===TEASER_ID){idx=i;break;}
+  if(idx<0)return;
+  var teaser=ANNOUNCEMENTS.splice(idx,1)[0];
+  teaser.pinned=true;
+  if(teaser.title&&teaser.title.indexOf("📌")<0)teaser.title="📌【置頂】"+teaser.title;
+  if(teaser.titleEn&&teaser.titleEn.indexOf("📌")<0)teaser.titleEn="📌 [Pinned] "+teaser.titleEn;
+  ANNOUNCEMENTS.unshift(teaser);
+
+  var doneFor=null,lastId=null,idSince=0,showing=false;
+  function sessionName(){
+    var keys=["unified-cloud-v1","magic-cloud-v1","sapling-cloud-v1"];
+    for(var i=0;i<keys.length;i++){
+      try{var c=JSON.parse(localStorage.getItem(keys[i])||"null");
+        if(c&&c.token&&c.name)return String(c.name);}catch(e){}
+    }
+    return null;
+  }
+  function identity(){
+    var gate=document.getElementById("magic-login-gate");
+    if(gate&&gate.style.display!=="none"&&gate.offsetParent!==null)return null;
+    var name=sessionName();if(!name)return null;
+    try{
+      if(typeof me==="function"){var a=me();if(!a||!a.name)return null;}
+    }catch(e){}
+    return name;
+  }
+  function markSeen(){
+    try{
+      if(typeof S!=="undefined"){
+        S.annRead=S.annRead||{};S.annShown=S.annShown||{};
+        S.annRead[TEASER_ID]=true;S.annShown[TEASER_ID]=true;
+        if(typeof save==="function")save();
+        if(typeof renderHeader==="function")renderHeader();
+      }
+    }catch(e){}
+  }
+  function busy(){
+    if(document.hidden)return true;
+    var mb=document.getElementById("modalBack");
+    if(mb&&mb.classList.contains("on"))return true;
+    return false;
+  }
+  function show(id){
+    showing=true;
+    var en=false;
+    try{en=(typeof S!=="undefined"&&S.lang==="en");}catch(e){}
+    var title=(en&&teaser.titleEn)?teaser.titleEn:teaser.title;
+    var body=(en&&teaser.bodyEn)?teaser.bodyEn:teaser.body;
+    var escFn=(typeof esc==="function")?esc:function(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");};
+    try{
+      openModal('<span class="tag warn">📌 '+(en?"Pinned sneak peek":"置頂預熱通告")+"・"+escFn(teaser.date)+"</span>"+
+        '<h2 style="margin-top:8px">'+escFn(title)+"</h2>"+
+        '<p class="dim" style="font-weight:600;line-height:1.7">'+
+        (en?"This pinned announcement pops up at every login until the 27 December launch. You can re-read it any time at the top of the Announcements page."
+           :"呢則置頂預熱通告喺 12 月 27 日上線之前，每次登入都會彈出；之後隨時可以去「通告」頁最頂翻睇。")+"</p>"+
+        '<p style="font-weight:600;white-space:pre-line">'+escFn(body)+"</p>"+
+        '<div class="row" style="margin-top:14px;flex-wrap:wrap">'+
+        '<button class="btn ghost" id="pinned-teaser-view">'+(en?"📣 Announcements":"📣 查看通告頁")+"</button>"+
+        '<button class="btn" id="pinned-teaser-ok">'+(en?"Got it!":"知道啦！")+"</button></div>");
+    }catch(e){showing=false;return;}
+    function dismiss(goAnn){
+      markSeen();doneFor=id;showing=false;
+      try{closeModal();}catch(e){}
+      if(goAnn){try{go("ann");}catch(e){}}
+    }
+    var ok=document.getElementById("pinned-teaser-ok");
+    var view=document.getElementById("pinned-teaser-view");
+    if(ok)ok.addEventListener("click",function(){dismiss(false);});
+    if(view)view.addEventListener("click",function(){dismiss(true);});
+    /* 用戶撳背景關閉彈窗都當今次登入已睇，唔好即刻再彈 */
+    var mb=document.getElementById("modalBack");
+    if(mb){
+      var obs=new MutationObserver(function(){
+        if(showing&&!mb.classList.contains("on")){
+          markSeen();doneFor=id;showing=false;obs.disconnect();
+        }
+      });
+      obs.observe(mb,{attributes:true,attributeFilter:["class"]});
+    }
+  }
+  function tick(){
+    if(Date.now()>=EXPIRES)return;
+    var id=identity();
+    if(id!==lastId){lastId=id;idSince=Date.now();if(!id)doneFor=null;}
+    if(!id||showing||doneFor===id)return;
+    if(Date.now()-idSince<1200)return;
+    if(busy())return;
+    show(id);
+  }
+  setInterval(tick,700);setTimeout(tick,1200);
+})();
+</script>
+
 </body>
 </html>
 

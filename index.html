@@ -42380,5 +42380,120 @@ setInterval(scheduleEnsure,2500);
   setInterval(check,5000);setTimeout(check,2500);
 })();
 </script>
+
+<script>
+/* 📌 預熱通告常駐置頂＋每次登入彈出（2026-12-19 用戶指示）
+   12月27日六大新功能預熱通告：通告頁永遠排第一（置頂），
+   每次登入（開 App 已登入／重新登入／換帳戶登入）都彈出一次，
+   關閉後今次登入唔再彈，下次登入再彈。12月27日 00:00（香港時間）
+   功能正式上線後自動停止置頂彈出，唔再彈過期預熱。 */
+(function(){
+  "use strict";
+  var TEASER_ID="2026-12-19-dec27-teaser-six-updates";
+  var EXPIRES=Date.UTC(2026,11,26,16,0,0); /* 2026-12-27 00:00 HKT */
+  if(Date.now()>=EXPIRES)return;
+  if(typeof ANNOUNCEMENTS==="undefined")return;
+  var idx=-1;
+  for(var i=0;i<ANNOUNCEMENTS.length;i++)if(ANNOUNCEMENTS[i]&&ANNOUNCEMENTS[i].id===TEASER_ID){idx=i;break;}
+  if(idx<0)return;
+  var teaser=ANNOUNCEMENTS.splice(idx,1)[0];
+  teaser.pinned=true;
+  if(teaser.title&&teaser.title.indexOf("📌")<0)teaser.title="📌【置頂】"+teaser.title;
+  if(teaser.titleEn&&teaser.titleEn.indexOf("📌")<0)teaser.titleEn="📌 [Pinned] "+teaser.titleEn;
+  ANNOUNCEMENTS.unshift(teaser);
+
+  var doneFor=null,lastId=null,idSince=0,showing=false;
+  function sessionName(){
+    var keys=["unified-cloud-v1","sapling-cloud-v1","magic-cloud-v1"];
+    for(var i=0;i<keys.length;i++){
+      try{var c=JSON.parse(localStorage.getItem(keys[i])||"null");
+        if(c&&c.token&&c.name)return String(c.name);}catch(e){}
+    }
+    return null;
+  }
+  function identity(){
+    var gate=document.getElementById("sapling-login-gate");
+    if(gate&&gate.style.display!=="none"&&gate.offsetParent!==null)return null;
+    var name=sessionName();if(!name)return null;
+    try{
+      if(typeof currentUser==="function"){var u=currentUser();if(!u||!u.name)return null;}
+    }catch(e){}
+    return name;
+  }
+  function markSeen(){
+    try{
+      if(typeof announceSeenIds==="function"&&typeof saveAnnounceSeen==="function"){
+        var seen=announceSeenIds()||[];
+        if(seen.indexOf(TEASER_ID)<0){seen.push(TEASER_ID);saveAnnounceSeen(seen);}
+      }
+    }catch(e){}
+  }
+  function busy(){
+    if(document.hidden)return true;
+    var bg=document.getElementById("announce-bg");
+    if(bg)return true;
+    try{
+      if(typeof ui!=="undefined"&&(ui.modal||ui.pwModal||ui.finished||ui.moreOpen||ui.essayDrawerOpen))return true;
+    }catch(e){}
+    var ov=document.getElementById("overlay");
+    if(ov&&ov.innerHTML.trim())return true;
+    return false;
+  }
+  function show(id){
+    showing=true;
+    var en=false;
+    try{en=(typeof uiLangState!=="undefined"&&uiLangState.lang==="en");}catch(e){}
+    var ov=document.getElementById("overlay");if(!ov){showing=false;return;}
+    var card="";
+    try{card=announceCardHtml(teaser,true);}catch(e){card="<h3>"+(en&&teaser.titleEn?teaser.titleEn:teaser.title)+"</h3>";}
+    ov.innerHTML='<div class="modal-bg" id="pinned-teaser-bg">'+
+      '<div class="modal" role="dialog" aria-modal="true" aria-label="'+(en?"Pinned sneak peek announcement":"置頂預熱通告")+'">'+
+      '<div class="flex items-c" style="justify-content:space-between;margin-bottom:.6rem">'+
+      "<h2>"+(en?"📌 Pinned sneak peek":"📌 置頂預熱通告")+"</h2>"+
+      '<button type="button" class="icon-btn" id="pinned-teaser-close" aria-label="'+(en?"Close":"關閉")+'">✕</button></div>'+
+      '<p class="dim small" style="margin:0 0 1rem;line-height:1.8">'+
+      (en?"This pinned announcement pops up at every login until the 27 December launch. You can re-read it any time at the top of the Announcements page."
+         :"呢則置頂預熱通告喺 12 月 27 日上線之前，每次登入都會彈出；之後隨時可以去「通告」頁最頂翻睇。")+"</p>"+
+      '<div class="stack" style="--x:0">'+card+"</div>"+
+      '<div class="flex gap-s" style="margin-top:1.1rem;flex-wrap:wrap">'+
+      '<button type="button" class="btn btn-ghost flex1" id="pinned-teaser-view" style="min-width:9rem">'+(en?"📣 Announcements page":"📣 查看通告頁")+"</button>"+
+      '<button type="button" class="btn btn-red flex1" id="pinned-teaser-ok" style="min-width:9rem">'+(en?"Got it!":"知道了！")+"</button>"+
+      "</div></div></div>";
+    function dismiss(goNotice){
+      markSeen();doneFor=id;showing=false;ov.innerHTML="";
+      document.removeEventListener("keydown",onKey);
+      if(goNotice){
+        try{
+          if(typeof enterNoticePage==="function")enterNoticePage();
+          ui.finished=null;ui.moreOpen=false;ui.tab="notice";ui.notice="";ui.error="";
+          window.scrollTo(0,0);render();
+        }catch(e){}
+      }
+    }
+    function onKey(e){if(e.key==="Escape")dismiss(false);}
+    document.addEventListener("keydown",onKey);
+    document.getElementById("pinned-teaser-close").addEventListener("click",function(){dismiss(false);});
+    document.getElementById("pinned-teaser-ok").addEventListener("click",function(){dismiss(false);});
+    document.getElementById("pinned-teaser-view").addEventListener("click",function(){dismiss(true);});
+    document.getElementById("pinned-teaser-bg").addEventListener("click",function(e){
+      if(e.target.id==="pinned-teaser-bg")dismiss(false);});
+    var ok=document.getElementById("pinned-teaser-ok");if(ok)ok.focus();
+  }
+  function tick(){
+    if(Date.now()>=EXPIRES)return;
+    var id=identity();
+    if(id!==lastId){lastId=id;idSince=Date.now();if(!id)doneFor=null;}
+    if(!id||showing||doneFor===id)return;
+    /* 原有未讀通告彈窗如果已經包含預熱通告，唔好重複彈第二次 */
+    var bg=document.getElementById("announce-bg");
+    if(bg&&bg.textContent.indexOf("12月27日")>=0){doneFor=id;return;}
+    if(Date.now()-idSince<900)return;
+    if(busy())return;
+    show(id);
+  }
+  setInterval(tick,700);setTimeout(tick,1000);
+})();
+</script>
+
 </body>
 </html>
