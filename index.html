@@ -12120,7 +12120,8 @@ var ANNOUNCEMENTS=[
    title:"🎆 元旦活動版切換修正：所有頁面變新年版，唔見聖誕元素",
    items:["之前撳「活動版」只係加咗少少金色陰影，成頁睇落冇變，已經修正。",
      "而家撳「🎆 活動版」所有頁面即刻變新年版：深藍煙花夜空、金邊卡片、紅金底部導航、元旦橫額同彩紙星光；聖誕雪花、聖誕橫額、聖誕音樂掣同聖誕兌換區全部唔會出現，全部新年。小樹苗同森林同時換元旦造型。",
-     "撳「🌳 正常版」即刻回復原貌；森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後一樣可以切換。"]},
+     "撳「🌳 正常版」即刻回復原貌；森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後一樣可以切換。",
+     "🏅 舊活動限定收藏唔會消失：已兌換嘅徽章、稱號、貼紙同成就永久保留，活動版頁面只係唔顯示舊活動元素，切返正常版隨時睇返。"]},
   {id:"2026-12-19-chat-unread-red-dot",date:"2026年12月19日",
    title:"🔴 即時通訊未睇訊息紅點提示",
    items:["有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。",
@@ -29467,10 +29468,21 @@ function bindRanking(){
 /* 聖誕兌換區：活動期間可以兌換，完咗就只展示已換到嘅收藏 */
 function xmasExchangeHtml(u){
   if(nyPageLookOn()){
+    /* 舊活動限定收藏唔會消失：活動版頁面只係唔顯示舊活動元素，
+       已兌換嘅徽章／稱號／貼紙／成就照舊保留喺存檔，
+       切返正常版隨時睇返、佩戴同佈置。 */
+    var kept=0;
+    try{
+      var ownedOld={};
+      S.redemptions.filter(function(r){return r.userId===u.id;})
+        .forEach(function(r){ownedOld[r.rewardId]=1;});
+      kept=XMAS_ALL_ITEMS.filter(function(i){return ownedOld[i.id];}).length;
+    }catch(e){}
     return '<section class="card" style="padding:1.25rem;border:2px solid #e5b83b" aria-label="元旦限定收藏">'+
       '<div class="ny-banner" style="margin:-.35rem -.35rem 0">'+
       '<p style="margin:0;font-size:1.25rem;font-weight:900">🎆🧧 元旦限定收藏</p>'+
-      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">元旦徽章、稱號、貼紙同頭像喺右邊「🎆 新功能」→「🧧 元旦活動」兌換，換到永久保留。12月27日至31日每日禮包，1月1日雙倍金幣。</p></div></section>';
+      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">元旦徽章、稱號、貼紙同頭像喺右邊「🎆 新功能」→「🧧 元旦活動」兌換，換到永久保留。12月27日至31日每日禮包，1月1日雙倍金幣。</p>'+
+      '<p class="small" style="margin:.45rem 0 0;line-height:1.8">🏅 舊活動限定收藏保留：你已換到 <b>'+kept+' 件</b>，唔會消失。活動版頁面只係唔顯示舊活動元素；切返「🌳 正常版」隨時睇返、佩戴同佈置。</p></div></section>';
   }
   var st=xmasState();
   var owned={};
