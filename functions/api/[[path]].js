@@ -2636,7 +2636,8 @@ async function handleResetDiag(request, env) {
   for (const [app, table] of Object.entries(APP_TABLES)) {
     const found = await env.DB.prepare(
       "SELECT name_key, name, version, updated_at FROM " + table +
-      " WHERE name LIKE ?").bind("%夜%闌%").all();
+      " WHERE name LIKE ? OR name LIKE ? OR name LIKE ?")
+      .bind("%夜%", "%闌%", "%蘭%").all();
     out.tables[app] = (found && found.results ? found.results : []);
   }
   try {
