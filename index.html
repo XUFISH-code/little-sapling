@@ -12135,6 +12135,15 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-shop-open-now",date:"2026年12月19日",
+   title:"🛍️🪪【即時更新】商店＋名片融合提前開通：所有人即刻用到",
+   titleEn:"🛍️🪪 Shop and merged profile card are open now for everyone",
+   items:["唔使等 12 月 27 日：「商店」頁今日起所有人即刻用到，喺「更多 → 商店」入去，亦可以長按拖到底部。金幣買稱號／頭像／貼紙、星塵購買入口（500 金幣 = 1 粒星塵）、聖誕兌換全部集中喺商店。",
+     "「獎勵」頁保留已擁有、裝備同徽章成就，唔再重複購買入口；金幣餘額同共用錢包照舊，舊收藏永久保留。",
+     "🪪 名片同「我的」融合頁面亦即刻俾所有人用：「我的」頁直接顯示名片，撳「修改名片」先彈編輯介面，改邊樣即時預覽，儲存／取消清清楚楚。元旦配件、元旦限定兌換同其他 12 月 27 日新功能照原定日期開通。"],
+   itemsEn:["No need to wait until 27 December: the Shop is open to everyone from today. Find it under More → Shop, or long-press to drag it to the bottom bar. Buy titles, avatars and stickers with coins, buy stardust (500 coins = 1 stardust), and redeem Christmas items, all in the Shop.",
+     "Rewards keeps owned items, equipping and badges, without duplicate buying entries. Your coin balance and shared wallet are unchanged, and old collections are kept forever.",
+     "🪪 The merged profile card page is also open to everyone now: your card shows on the Me page, tap Edit card to open the editor with live preview, then save or cancel. New Year accessories, New Year redemption and the other 27 December features still open on their original date."]},
   {id:"2026-12-19-invite-qr-rewards",date:"2026年12月19日",
    title:"🎁【即時更新】名片加邀請 QR：朋友註冊成功，雙方有獎勵",
    titleEn:"🎁 Invite QR on your profile card: both friends get rewards",
@@ -23462,8 +23471,8 @@ function renderMain(){
   else if(ui.tab==="learn"||ui.tab==="wrong")body=learnHtml(u);
   else if(ui.tab==="rank")body=rankingHtml(u);
   else if(ui.tab==="rewards")body=rewardsHtml(u);
-  else if(ui.tab==="shop")body=dec27FeatureOn()?shopHtml(u):rewardsHtml(u);
-  else if(ui.tab==="card")body=(dec27FeatureOn()&&(!ui.cardViewId||ui.cardViewId===u.id))?meHtml(u):cardHtml(u);
+  else if(ui.tab==="shop")body=shopFeatureOn()?shopHtml(u):rewardsHtml(u);
+  else if(ui.tab==="card")body=(cardFusionOn()&&(!ui.cardViewId||ui.cardViewId===u.id))?meHtml(u):cardHtml(u);
   else if(ui.tab==="tree")body=treeHtml(u);
   else if(ui.tab==="save")body=saveHtml(u);
   else if(ui.tab==="guide")body=guideHtml(u);
@@ -23482,8 +23491,8 @@ function renderMain(){
   else if(ui.tab==="learn"||ui.tab==="wrong")bindLearn(u);
   else if(ui.tab==="rank")bindRanking();
   else if(ui.tab==="rewards")bindRewards(u);
-  else if(ui.tab==="shop"){if(dec27FeatureOn())bindShop(u);else bindRewards(u);}
-  else if(ui.tab==="card"){if(dec27FeatureOn()&&(!ui.cardViewId||ui.cardViewId===u.id))bindMe(u);else bindCard(u);}
+  else if(ui.tab==="shop"){if(shopFeatureOn())bindShop(u);else bindRewards(u);}
+  else if(ui.tab==="card"){if(cardFusionOn()&&(!ui.cardViewId||ui.cardViewId===u.id))bindMe(u);else bindCard(u);}
   else if(ui.tab==="tree")bindTree(u);
   else if(ui.tab==="save")bindSave();
   else if(ui.tab==="guide")bindGuide();
@@ -23648,9 +23657,9 @@ function navIsCustomOrder(){
     layout.more.join(",")!==NAV_DEFAULT_MORE.join(",");
 }
 function navVisiblePages(list){
-  /* 商店 12/27 先上線（衰魚先行）：未到日期唔顯示入口，
+  /* 商店 2026-12-19 已提前開通俾所有人：入口即刻顯示，
      但用戶自訂佈局入面嘅位置保留，到期自動出現返。 */
-  return list.filter(function(id){return id!=="shop"||dec27FeatureOn();});
+  return list.filter(function(id){return id!=="shop"||shopFeatureOn();});
 }
 function navHtml(){
   var layout=navLayout();
@@ -25346,7 +25355,7 @@ function xmasBannerHtml(u){
     '<p class="small" style="margin:.4rem 0 0;line-height:1.8">'+sub+"</p>"+
     '<p class="small" style="margin:.45rem 0 0;line-height:1.8">中文 🍬 · 英文 🔔 · 數學 🌟 · 常識 ❄️ · 70分或以上再有 🎁。答對愈多，物資愈多！</p>'+
     (u?'<div style="margin-top:.7rem">'+xmasMaterialsRowHtml(u)+"</div>"+
-      '<button type="button" class="btn btn-xmas" data-go-tab="'+(dec27FeatureOn()?"shop":"rewards")+'" '+
+      '<button type="button" class="btn btn-xmas" data-go-tab="'+(shopFeatureOn()?"shop":"rewards")+'" '+
       'style="margin-top:.8rem;padding:.6rem 1.2rem">🎁 去兌換限定獎勵</button>'+
       xmasMusicSettingsHtml()
       :"")+
@@ -25920,7 +25929,7 @@ function bindHome(u){
     b.addEventListener("click",function(){
       ui.tab="speak";window.scrollTo(0,0);render();});});
   document.getElementById("home-card-btn").addEventListener("click",function(){
-    if(dec27FeatureOn()){ui.tab="me";ui.cardViewId=null;openCardEditor(u);window.scrollTo(0,0);render();}
+    if(cardFusionOn()){ui.tab="me";ui.cardViewId=null;openCardEditor(u);window.scrollTo(0,0);render();}
     else{ui.tab="card";ui.cardViewId=null;ui.cardMottoEditing=false;window.scrollTo(0,0);render();}});
   document.getElementById("switch-btn").addEventListener("click",function(){ui.modal="picker";render();});
   document.getElementById("copy-save-quick").addEventListener("click",function(){
@@ -29815,7 +29824,7 @@ function rewardsHtml(u){
     .forEach(function(r){owned[r.rewardId]=1;});
   var badges=badgesForUser(u,Object.keys(owned));
   var progress=Math.min(100,Math.round(sum.levelInto/sum.levelNeeded*100));
-  var shopGated=dec27FeatureOn();
+  var shopGated=shopFeatureOn();
   function shopSection(icon,title,hint,items){
     return rewardShopSectionHtml(u,icon,title,hint,items,shopGated);
   }
@@ -29967,14 +29976,14 @@ function shopHtml(u){
   return '<div class="stack"><div>'+
     '<h2 style="font-size:1.5rem">🛍️ 商店</h2>'+
     '<p class="dim small" style="margin:.3rem 0 0;line-height:1.7">'+esc(u.name)+
-    '，所有購買同兌換集中喺呢度：金幣買稱號／頭像／貼紙、星塵、聖誕／元旦限定。已擁有同裝備去「獎勵」頁睇。</p></div>'+
+    '，所有購買同兌換集中喺呢度：金幣買稱號／頭像／貼紙、星塵、聖誕限定'+(dec27FeatureOn()?"／元旦限定":"（元旦限定兌換 12 月 27 日開通）")+'。已擁有同裝備去「獎勵」頁睇。</p></div>'+
     noticesHtml()+adminUnlockBannerHtml(u)+
     '<section class="paper" style="padding:1.25rem;border:3px solid #f9a825;background:linear-gradient(135deg,#fff8e1,#fff3e0)"><h3>🪙✨ 共用錢包＋買星塵</h3>'+
     '<p class="small" style="line-height:1.7">小樹苗同魔法島金幣共用同一個錢包，而家有 <b>🪙 '+sum.coins+
     '</b> 金幣。可以用 <b>500 金幣買 1 粒魔法島星塵</b>，買返嚟嘅星塵唔計每日賺星塵上限。</p>'+
     '<button type="button" class="btn" data-open-wallet-exchange>✨ 用金幣買星塵（500：1）</button></section>'+
     xmasExchangeHtml(u,false)+
-    nyShopHtml(u)+
+    (dec27FeatureOn()?nyShopHtml(u):'<section class="card" style="padding:1.25rem"><h3>🎆🧧 元旦限定兌換</h3><p class="small" style="line-height:1.8">元旦限定兌換 12 月 27 日開通，敬請期待；商店其他購買同聖誕兌換而家已經可以用。</p></section>')+
     rewardShopSectionHtml(u,"🎁","成長階段頭像（每級送一款）",
       "每升一個階段自動送一款頭像，未解鎖會標 🔒 同仲差幾多成長點；已得到嘅撳「裝備頭像」就換做用戶頭像。你而家正在成長第 "+
       (ensureTree(u).forest.length+1)+" 棵樹，已經得到 "+stageAvatarsOwnedCount(u)+" 款；頭像永久保留。",
@@ -29983,7 +29992,7 @@ function shopHtml(u){
       "每個稱號只有一種能力，一共 "+SHOP_TITLES.length+" 款金幣商店稱號——每款一種能力，只計佩戴緊嗰款，唔疊加。稱號跟等級進級（一至五階）。",
       SHOP_TITLES,false)+
     rewardShopSectionHtml(u,"🎨","貼紙收藏",
-      "用金幣換領可愛貼紙，一共 "+SHOP_STICKERS.length+" 款，換領後去「我的」頁撳「修改名片」貼上名片。名片另有免費基本貼紙。",
+      "用金幣換領可愛貼紙，一共 "+SHOP_STICKERS.length+" 款，換領後去"+(cardFusionOn()?"「我的」頁撳「修改名片」":"「名片」頁")+"貼上名片。名片另有免費基本貼紙。",
       SHOP_STICKERS,false)+
   "</div>";
 }
@@ -30037,7 +30046,7 @@ function bindRewards(u){
     });});
   app.querySelectorAll("[data-go-card]").forEach(function(b){
     b.addEventListener("click",function(){
-      if(dec27FeatureOn()){ui.tab="me";ui.cardViewId=null;openCardEditor(u);}
+      if(cardFusionOn()){ui.tab="me";ui.cardViewId=null;openCardEditor(u);}
       else{ui.tab="card";ui.cardViewId=null;}
       ui.notice="";ui.error="";
       window.scrollTo(0,0);render();});});
@@ -31679,7 +31688,7 @@ function guideHtml(u){
       '<li><span class="tick" aria-hidden>🪙</span><span><b>賺金幣</b>：答對一題 +5 金幣 · 挑戰題答對額外 +5 金幣 · 分數加成只計最高一級、唔會疊加：60–89 分 +10 金幣 · 90–99 分 +15 金幣 · 滿分 +25 金幣。佩戴🪙金幣型稱號交卷金幣再按百分比加成，🍀幸運型有機會觸發基礎金幣雙倍。</span></li>'+
       '<li><span class="tick" aria-hidden>⬆</span><span><b>經驗值</b>：等於你嘅分數，合格再 +20，挑戰題答對每題再 +'+CHALLENGE_XP+'。佩戴稱號可以再加經驗：⬆️經驗型全科按百分比加、📚專精型指定科目加得更多、⚔️挑戰型每題挑戰答對再加、🔥連對型每連續答對 5 題獎一次、🌈逆轉型未合格時加成鼓勵再試（成績頁會列明加咗幾多；每個稱號只有一種能力）。儲夠就升級，試卷跟住變長變難。</span></li>'+
       '<li><span class="tick" aria-hidden>🏅</span><span><b>成就徽章共 '+BADGES.length+' 款</b>，分入門／成績／科目／堅持／挑戰與等級／小樹苗／🎵 編曲／🎄 聖誕限定／🔒 隱藏成就九類——有首次85分、十五連勝、四科滿分、百卷之王、十四日堅持、挑戰二百題、淋水達人、編曲大師等徽章。喺「獎勵」頁睇到每款徽章嘅解鎖條件，未解鎖嘅會灰色顯示；已經取得嘅徽章會永久保留，唔會消失。<b>隱藏成就有 12 款</b>：未獲得之前只會顯示「？？？」，名稱同獲得條件都唔可以查看，要自己摸索；達成嗰刻先會揭曉名稱同內容，之後仲可以貼上名片展示。</span></li>'+
-      '<li><span class="tick" aria-hidden>👑</span><span><b>稱號佩戴同能力加成</b>：去「我的」頁「👑 稱號佩戴」，可以換領同佩戴 '+allTitles.length+' 款稱號（'+titles+' 款金幣商店稱號，12 月 27 日起（衰魚先行）喺「商店」頁換領，之前喺「獎勵」頁稱號商店；另外 '+xmasTitles+' 款係聖誕限定）。<b>每個稱號只有一種能力</b>，而家共有 '+titleAbilityTypesText()+'：⬆️經驗型交卷經驗 +%（上限 15%）；✂️去錯型每題機率自動去掉一個錯誤選項（上限 5%）；🪙金幣型交卷金幣 +%（上限 30%）；🌱養分型考試養分 +%（上限 40%）；🔍提示型每份卷只可用 1 次主動提示（自己揀時機用，一階至五階相同，唔隨進級增加）；⚔️挑戰型挑戰題答對每題額外經驗（上限 +8）；📚專精型指定科目經驗 +%（上限 25%，其他科目冇加成，中、英、數、常識、科學各有一款）；🍀幸運型交卷機率觸發基礎金幣雙倍（上限 20%）；🔥連對型每連續答對 5 題額外經驗（上限 +15，可多次）；🌈逆轉型未合格時經驗 +%（上限 40%；💪永不放棄係入門款，一階 +0.5% → 五階 +2%，上限 2%）。只計佩戴緊嗰款、唔疊加，以開卷時佩戴嘅稱號為準；除下稱號就冇加成。<b>稱號進級</b>：稱號分一至五階，跟你嘅等級提升——Lv.1–2 一階、Lv.3–4 二階、Lv.5–6 三階、Lv.7–8 四階、Lv.9 或以上五階，每種能力有自己嘅成長同上限。升級嗰陣如果稱號跟住進級，成績頁會彈出「👑 稱號進級」提示，下一份卷就用新強度。各款一階→五階加成：'+titleBonusList+'。佩戴之後，稱號亦會顯示喺你名字旁邊，排名榜嘅頒獎台、名次同最近成績都睇得到；將最新存檔碼傳畀朋友更新排名（唔使密碼），朋友嗰邊都會顯示你嘅稱號。換咗或者除下稱號，記得一鍵存檔保管。</span></li>'+
+      '<li><span class="tick" aria-hidden>👑</span><span><b>稱號佩戴同能力加成</b>：去「我的」頁「👑 稱號佩戴」，可以換領同佩戴 '+allTitles.length+' 款稱號（'+titles+' 款金幣商店稱號，喺「商店」頁換領（「更多 → 商店」，所有人即刻用到）；另外 '+xmasTitles+' 款係聖誕限定）。<b>每個稱號只有一種能力</b>，而家共有 '+titleAbilityTypesText()+'：⬆️經驗型交卷經驗 +%（上限 15%）；✂️去錯型每題機率自動去掉一個錯誤選項（上限 5%）；🪙金幣型交卷金幣 +%（上限 30%）；🌱養分型考試養分 +%（上限 40%）；🔍提示型每份卷只可用 1 次主動提示（自己揀時機用，一階至五階相同，唔隨進級增加）；⚔️挑戰型挑戰題答對每題額外經驗（上限 +8）；📚專精型指定科目經驗 +%（上限 25%，其他科目冇加成，中、英、數、常識、科學各有一款）；🍀幸運型交卷機率觸發基礎金幣雙倍（上限 20%）；🔥連對型每連續答對 5 題額外經驗（上限 +15，可多次）；🌈逆轉型未合格時經驗 +%（上限 40%；💪永不放棄係入門款，一階 +0.5% → 五階 +2%，上限 2%）。只計佩戴緊嗰款、唔疊加，以開卷時佩戴嘅稱號為準；除下稱號就冇加成。<b>稱號進級</b>：稱號分一至五階，跟你嘅等級提升——Lv.1–2 一階、Lv.3–4 二階、Lv.5–6 三階、Lv.7–8 四階、Lv.9 或以上五階，每種能力有自己嘅成長同上限。升級嗰陣如果稱號跟住進級，成績頁會彈出「👑 稱號進級」提示，下一份卷就用新強度。各款一階→五階加成：'+titleBonusList+'。佩戴之後，稱號亦會顯示喺你名字旁邊，排名榜嘅頒獎台、名次同最近成績都睇得到；將最新存檔碼傳畀朋友更新排名（唔使密碼），朋友嗰邊都會顯示你嘅稱號。換咗或者除下稱號，記得一鍵存檔保管。</span></li>'+
       '<li><span class="tick" aria-hidden>🎆</span><span><b>技能特效類型（男生／女生唔同）</b>：技能觸發嗰陣會有特效，男生帳號同女生帳號各有一套（跟名片頁揀嘅性別）。👦 男生特效：'+titleEffectsListText("male")+'。👧 女生特效：'+titleEffectsListText("female")+'。考試卷頂、提示／去錯嗰題同成績頁都睇得到你嗰套特效；去「名片」頁改性別，特效主題會跟住變。特效只係外觀同氣氛，<b>能力強度男女完全一樣</b>，唔會唔公平。</span></li>'+
       '<li><span class="tick" aria-hidden>🎨</span><span><b>金幣商店</b>：用金幣換領 '+stickers+' 款貼紙收藏（動物、食物、太空、交通、音樂等主題，🪙 60–400 金幣一款），換領後去「我的」頁撳「修改名片」貼上個人名片佈置；名片仲有 '+freeStickers+' 款基本貼紙免費任用。換領之後記得一鍵存檔保管。</span></li>'+
       '<li><span class="tick" aria-hidden>🪪</span><span><b>個人名片</b>：去「名片」頁揀角色男女、面形樣貌（膚色、髮型、髮色、眼形、眉形、嘴形、表情）同穿著（衫款、衫色、配件），再用背景、邊框、貼紙同已解鎖徽章佈置自己張名片。詳見下面「🪪 個人名片」章節。</span></li>'+
@@ -32029,6 +32038,11 @@ function nyTreeEarlyAdmin(){
 var DEC27_FEATURE_START=new Date(2026,11,27,0,0,0,0).getTime();
 var JAN1_GROUP_START=new Date(2027,0,1,0,0,0,0).getTime();
 function dec27FeatureOn(){return Date.now()>=DEC27_FEATURE_START||nyTreeEarlyAdmin();}
+/* 商店頁 2026-12-19 提前開通：所有人即刻可用，唔使等 12/27；
+   其他 12/27 功能（名片融合、元旦配件／兌換等）照舊 dec27FeatureOn 門檻。 */
+function shopFeatureOn(){return true;}
+/* 名片融合頁面 2026-12-19 提前開通：所有人即刻可用；元旦配件照舊 12/27。 */
+function cardFusionOn(){return true;}
 function jan1GroupOn(){return Date.now()>=JAN1_GROUP_START||nyTreeEarlyAdmin();}
 function newYearTreeActive(now){
   now=now==null?Date.now():now;
@@ -34622,14 +34636,14 @@ function cardEditorHtml(u,card){
         CARD_SLOTS[ui.cardSlot].name+"</b>。",
       slotChips+
       stickerGroup("⭐ 基本貼紙","free","免費任用，即刻佈置。")+
-      stickerGroup("🎨 商店貼紙","shop",dec27FeatureOn()?"用金幣喺「商店」頁換領。":"用金幣喺「獎勵」頁「貼紙收藏」換領。")+
+      stickerGroup("🎨 商店貼紙","shop",shopFeatureOn()?"用金幣喺「商店」頁換領。":"用金幣喺「獎勵」頁「貼紙收藏」換領。")+
       stickerGroup("🎄 聖誕限定貼紙","xmas",
-        dec27FeatureOn()?"聖誕限定收藏永久保留；兌換入口喺「商店」頁。":"聖誕限定（至12月26日）：去「獎勵」頁用物資換領，永久保留。")+
+        shopFeatureOn()?"聖誕限定收藏永久保留；兌換入口喺「商店」頁。":"聖誕限定（至12月26日）：去「獎勵」頁用物資換領，永久保留。")+
       '<div class="flex gap-s" style="margin-top:1rem;flex-wrap:wrap">'+
         '<button type="button" class="btn btn-ghost flex1" id="card-sticker-remove" style="min-width:8rem">🧹 除走'+
           CARD_SLOTS[ui.cardSlot].name+"貼紙</button>"+
         '<button type="button" class="btn btn-ghost flex1" id="card-sticker-clear" style="min-width:8rem">🧹 清除全部貼紙</button>'+
-        '<button type="button" class="btn btn-xmas flex1" data-go-tab="'+(dec27FeatureOn()?"shop":"rewards")+'" style="min-width:10rem">🎄 去兌換聖誕貼紙</button>'+
+        '<button type="button" class="btn btn-xmas flex1" data-go-tab="'+(shopFeatureOn()?"shop":"rewards")+'" style="min-width:10rem">🎄 去兌換聖誕貼紙</button>'+
       "</div>")+
     section("🏅","徽章展示",
       "揀最多 <b>4 款</b>已解鎖徽章展示喺名片上面（而家展示緊 "+card.badges.length+
@@ -34914,7 +34928,7 @@ function meHtml(u){
         btn='<button type="button" class="btn btn-ghost" data-me-title-wear="'+item.id+'" '+
           'aria-pressed="false" aria-label="佩戴稱號'+esc(item.name)+'">佩戴</button>';
         sub="已擁有，撳「佩戴」換上";
-      }else if(dec27FeatureOn()){
+      }else if(shopFeatureOn()){
         btn='<button type="button" class="btn btn-gold" data-me-title-shop="'+item.id+'" '+
           'aria-label="去商店購買或兌換稱號'+esc(item.name)+'">🛍️ 去商店</button>';
         sub=item.xmas?"🎄 聖誕限定：去「商店」頁用物資兌換":"🪙 "+item.cost+" 金幣，去「商店」頁換領";
@@ -34985,13 +34999,13 @@ function meHtml(u){
   noticesHtml()+testerPanelHtml(u)+
   '<section><div class="flex items-c" style="justify-content:space-between;gap:.5rem;margin-bottom:.65rem">'+
     '<h3>🪪 我的個人名片</h3>'+
-    '<button type="button" class="btn '+(dec27FeatureOn()?"btn-gold":"btn-ghost")+'" id="me-card-edit-btn" style="padding:.5rem .9rem;font-size:.9rem">'+
-    (dec27FeatureOn()?"✏️ 修改名片":"🎨 設計名片")+'</button></div>'+
+    '<button type="button" class="btn '+(cardFusionOn()?"btn-gold":"btn-ghost")+'" id="me-card-edit-btn" style="padding:.5rem .9rem;font-size:.9rem">'+
+    (cardFusionOn()?"✏️ 修改名片":"🎨 設計名片")+'</button></div>'+
     profileCardHtml(u,false)+
     '<p class="dim tiny" style="margin:.6rem 0 0;line-height:1.7">'+
-    (dec27FeatureOn()?"名片同「我的」已經融合：撳「修改名片」彈出修改介面，改邊樣即時預覽，儲存先生效、取消唔會改。"
+    (cardFusionOn()?"名片同「我的」已經融合：撳「修改名片」彈出修改介面，改邊樣即時預覽，儲存先生效、取消唔會改。"
                     :"去「名片」頁設計造型同佈置。")+"</p></section>"+
-  (dec27FeatureOn()?musicCardHtml(u,true)+qrExchangeHtml():"")+
+  (cardFusionOn()?musicCardHtml(u,true)+qrExchangeHtml():"")+
   titleSectionHtml+
   '<div class="save-banner"><span style="font-size:1.6rem" aria-hidden>🔑</span>'+
     '<div class="flex1"><b>保管好你嘅進度</b><div class="dim small">撳一下自動生成存檔碼並複製，下次貼返入嚟接續成績同獎勵。</div></div>'+
@@ -35053,7 +35067,7 @@ function meHtml(u){
       :'<button type="button" id="delete-btn" style="font-weight:700;color:var(--red);min-height:2.75rem;padding:0 .4rem">🗑 刪除這位用戶</button>';
   }
   h+="</section>";
-  if(dec27FeatureOn()&&ui.cardEditing&&ui.cardDraft){
+  if(cardFusionOn()&&ui.cardEditing&&ui.cardDraft){
     var previewUser={};for(var pk in u)previewUser[pk]=u[pk];
     previewUser.card=ui.cardDraft;
     h+='<div class="card-editor-bg" id="card-editor-bg" role="dialog" aria-modal="true" aria-label="修改名片">'+
@@ -35078,7 +35092,7 @@ function openCardEditor(u){
 }
 function bindMe(u){
   bindTreeButtons(u);
-  if(dec27FeatureOn()){bindMusicPlayButtons();bindQrExchangeButtons();}
+  if(cardFusionOn()){bindMusicPlayButtons();bindQrExchangeButtons();}
   app.querySelectorAll("[data-me-title-shop]").forEach(function(b){
     b.addEventListener("click",function(){
       ui.tab="shop";ui.notice="";ui.error="";window.scrollTo(0,0);render();});});
@@ -35117,12 +35131,12 @@ function bindMe(u){
   ["me-card-btn","me-card-edit-btn"].forEach(function(id){
     var el=document.getElementById(id);if(!el)return;
     el.addEventListener("click",function(){
-      if(dec27FeatureOn()){
+      if(cardFusionOn()){
         ui.tab="me";ui.cardViewId=null;openCardEditor(u);render();
       }else{
         ui.tab="card";ui.cardViewId=null;ui.cardMottoEditing=false;window.scrollTo(0,0);render();
       }});});
-  if(dec27FeatureOn()&&ui.cardEditing&&ui.cardDraft){
+  if(cardFusionOn()&&ui.cardEditing&&ui.cardDraft){
     var editorBg=document.getElementById("card-editor-bg");
     if(editorBg)editorBg.scrollTop=ui.cardEditorScroll||0;
     bindCardEditor(u,ui.cardDraft,function(){
