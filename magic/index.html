@@ -439,6 +439,22 @@ svg .tw{animation:twinkle 2.6s ease-in-out infinite alternate}
 .entry p{display:block;font-size:.9rem;margin-top:3px}
 .entry .go{right:14px;bottom:auto;top:50%;transform:translateY(-50%);padding:7px 12px;font-size:.88rem}
 .grid2,.code-layout{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}.hero .island{width:120px;opacity:.45}}
+
+/* 2026-12-19 全頁面活動版三揀一：聖誕／元旦／正常（收藏保留，只切換顯示） */
+.magic-look-toggle{gap:2px;padding:2px}
+.magic-look-toggle button{border:0;background:transparent;border-radius:999px;padding:5px 8px;font-weight:900;font-size:.78rem;color:var(--ink);cursor:pointer;white-space:nowrap}
+.magic-look-toggle button.on{background:#17324f;color:#ffe9a8}
+body.xmas-look{background:linear-gradient(180deg,#0d2b1d 0,#14532d 380px,#7a1020 100%);--card:#fffdf5;--line:#b7d8b0}
+body.xmas-look .topbar{background:rgba(13,43,29,.95);border-bottom-color:#f5c542}
+body.xmas-look #bottomNav{background:rgba(255,248,230,.98);border-top-color:#b31b34}
+body.ea-ny-look{background:radial-gradient(circle at 18% 8%,rgba(255,201,60,.55),transparent 26%),radial-gradient(circle at 84% 16%,rgba(255,143,178,.5),transparent 28%),radial-gradient(circle at 70% 62%,rgba(94,234,212,.35),transparent 30%),linear-gradient(180deg,#0b1030 0,#2b1055 360px,#7a1020 760px,#3b0f2e 100%);--card:#fff8e6;--line:#e5b83b;--ink:#2b1608}
+body.ea-ny-look .topbar{background:rgba(11,16,48,.96);border-bottom-color:#e5b83b}
+body.ea-ny-look .card{border-color:#e5b83b;box-shadow:0 8px 24px rgba(229,184,59,.25)}
+body.ea-ny-look .hero{background:radial-gradient(ellipse at 82% 12%,rgba(255,201,60,.65),transparent 42%),radial-gradient(ellipse at 12% 88%,rgba(255,80,80,.5),transparent 50%),linear-gradient(160deg,#0b1030,#3b0f2e 55%,#7a1020)}
+body.ea-ny-look #bottomNav{background:rgba(11,16,48,.98);border-top:2px solid #e5b83b}
+body.ea-ny-look .navitem{color:#ffe9a8}
+body.ea-ny-look .navitem.on{background:linear-gradient(140deg,#b31b34,#7a1020);color:#ffe9a8;box-shadow:inset 0 0 0 2px #e5b83b}
+.ny-banner{position:relative;overflow:hidden;border-radius:20px;margin-top:10px;padding:10px 14px;color:#fff;background:linear-gradient(140deg,#0b1030,#3b0f2e 50%,#b31b34);border:3px solid #e5b83b;box-shadow:var(--shadow)}
 </style>
 </head>
 <body>
@@ -457,6 +473,7 @@ svg .tw{animation:twinkle 2.6s ease-in-out infinite alternate}
   <span class="chip" aria-label="星塵" title="星塵">✨ <span id="chipDust">0</span></span>
   <span class="chip" aria-label="金幣">🪙 <span id="chipCoins">0</span></span>
   <button class="chip" id="chipXmas" data-go="xmas" style="display:none" aria-label="聖誕活動材料">🎄 <span id="chipXmasTxt"></span></button>
+  <span class="chip magic-look-toggle" id="magicLookToggle" style="display:none" aria-label="活動版切換"><button type="button" data-magic-look="christmas">🎄聖誕版</button><button type="button" data-magic-look="newyear">🎆元旦版</button><button type="button" data-magic-look="normal">🌳正常版</button></span>
  </div>
 </div></header>
 
@@ -855,6 +872,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a44-magic-three-look-switch", "date": "2026-12-19", "title": "🎆🎄 魔法島活動版三揀一：聖誕版／元旦版／正常版全頁面切換", "body": "🏝️ 魔法島同小樹苗一樣，上面有 🎄聖誕版／🎆元旦版／🌳正常版 三個掣（衰魚先行，其他用戶 12 月 27 日起有元旦版）。\n🎆 撳元旦版：所有頁面變成新年版，星空保持原來星圖、只喺外圍加煙花，唔會見到聖誕元素。\n🎄 撳聖誕版：所有頁面切換返聖誕版。\n🌳 撳正常版：回復原來星空同頁面。\n🎁 舊活動限定收藏唔會消失：聖誕限定徽章、稱號、貼紙全部保留，只係元旦版頁面唔顯示聖誕元素；切換返聖誕版或者正常版就可以睇返同使用。", "bodyEn": "🏝️ Magic Island now matches Sapling: use 🎄 Christmas / 🎆 New Year / 🌳 Normal at the top (admin early access; New Year look opens to everyone on 27 December).\n🎆 New Year: every page becomes New Year themed, the star map stays the same with fireworks only around the outside, and no Christmas elements are shown.\n🎄 Christmas: every page switches back to the Christmas look.\n🌳 Normal: the original starry sky and pages return.\n🎁 Past limited collection is kept: Christmas badges, titles and stickers never disappear; they are only hidden in the New Year look. Switch back to Christmas or Normal to view and use them.", "titleEn": "🎆🎄 Magic Island three looks: Christmas / New Year / Normal on every page"},
 {"id": "a47-chat-unread-red-dot", "date": "2026-12-19", "title": "🔴 即時通訊未睇訊息紅點提示", "body": "有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。\n朋友列表入面邊位有未睇私訊，名旁邊會有紅點同「幾多未睇」；入到對話，未睇嗰幾句會標住紅點同「未睇」，睇完紅點就會消失。", "bodyEn": "Unread chat now shows a red badge on the 💬 circle, with red dots and unread counts on the lobby, friends and reports tabs.\nFriends with unread private messages show a red dot and count beside their name. Inside a conversation, unread messages are marked with a red dot and an Unread label; the dots disappear after you read them.", "titleEn": "🔴 Unread chat red-dot alerts"},
 {"id": "a46-chat-report-admin-progress", "date": "2026-12-19", "title": "🚨 即時通訊加舉報：唔好嘅訊息可以舉報俾管理員", "body": "大堂或者朋友私訊入面，見到唔好嘅訊息，撳訊息旁邊「🚨舉報」就可以舉報俾管理員衰魚，仲可以寫原因。\n只有被舉報嗰一句會俾管理員睇嚟處理，唔會公開你其他私訊；管理員可以刪除被舉報訊息。\n管理員亦可以喺即時通訊睇玩家進度摘要，方便跟進學習同作品進度；普通用戶睇唔到呢個管理頁。", "bodyEn": "In the lobby or a private chat, tap Report beside an inappropriate message to report it to the admin. You can add a reason.\nOnly the reported message is shown to the admin for handling; your other private messages are not exposed. The admin can delete the reported message.\nThe admin can also view player progress summaries in chat to follow learning and artwork progress. Ordinary users cannot see this admin page.", "titleEn": "🚨 Chat reporting: report inappropriate messages to the admin"},
 {"id": "a45-chat-friends", "date": "2026-12-19", "title": "👥 即時通訊加好友：接受咗先可以私訊", "body": "撳 💬 小圓圈，再撳「👥 朋友」，輸入朋友嘅角色名（例如：豆豆）送好友申請。\n對方喺「📩 好友申請」撳「接受」之後，你哋先會互相出現喺朋友列表，綠點係在線，撳朋友名就可以私訊；未接受之前唔可以私訊。\n朋友列表只顯示已接受嘅好友，唔會列出所有帳戶；大堂照舊所有登入朋友一齊傾。", "bodyEn": "Tap the 💬 circle, then Friends, and enter your friend's character name to send a friend request.\nAfter they tap Accept under Friend requests, you will appear in each other's friend list. A green dot means online; tap a friend's name to message privately. Private messages are only available after a request is accepted.\nThe friend list only shows accepted friends, not every account. The lobby is still open to everyone logged in.", "titleEn": "👥 Chat friends: accept a request before private messages"},
@@ -1846,7 +1864,8 @@ function renderHeader(){const a=me();const tester=isTester();
  const ct=$("#chipTester");if(ct)ct.style.display=tester?"inline-flex":"none";
  const setNum=(id,v)=>{const el=$(id);if(el)el.textContent=String(safeNum(v))};
  setNum("#chipStars",a?a.stars:0);setNum("#chipDust",a?a.nutrients:0);setNum("#chipCoins",a?a.coins:0);
- const cx=$("#chipXmas");if(cx){const show=!!a&&xmasActive();cx.style.display=show?"inline-flex":"none";
+ applyMagicLook();
+ const cx=$("#chipXmas");if(cx){const show=!!a&&magicXmasOn();cx.style.display=show?"inline-flex":"none";
   if(show){const xt=$("#chipXmasTxt");const txt=XMAS_MATS.map(m=>m.e+safeNum(xmasMat(a,m.id))).join(" ");
    if(xt)xt.textContent=txt||"🎄 0"}}
  renderTimeChip();
@@ -1935,8 +1954,59 @@ function xmasCountdown(){
 function renderXmasSnow(){
  /* 聖誕裝飾改為低調外圈設計，唔再用滿版飄雪遮擋星空 */
  const el=document.getElementById("xmasSnow");if(el)el.remove()}
+
+/* ===== 全頁面活動版三揀一（同小樹苗共用偏好；舊活動限定收藏保留，只切換顯示） ===== */
+const MAGIC_NY_START=new Date(2026,11,27).getTime(),MAGIC_NY_END=new Date(2027,0,1,23,59,59).getTime();
+const MAGIC_LOOK_KEY="hk-exam-share-tree-look-v1";
+function magicCloudName(){for(const k of ["unified-cloud-v1","magic-cloud-v1","sapling-cloud-v1"]){
+ try{const v=JSON.parse(localStorage.getItem(k)||"null");if(v&&v.name&&v.token)return v.name}catch(e){}}return null}
+function magicEarlyAdmin(){const a=me();return !!(a&&a.name==="衰魚"&&magicCloudName()==="衰魚")}
+function magicNyActive(){const n=Date.now();return (magicEarlyAdmin()||n>=MAGIC_NY_START)&&n<=MAGIC_NY_END}
+function magicAvailableLooks(){const out=[];if(xmasActive()||magicNyActive())out.push("christmas");
+ if(magicNyActive())out.push("newyear");out.push("normal");return out}
+function magicDefaultLook(){if(magicNyActive())return "newyear";if(xmasActive())return "christmas";return "normal"}
+function magicLookNameKey(){const a=me();return a?String(a.name||"").replace(/\s+/g,"").toLowerCase():""}
+function magicLookPref(){let v=null;try{const o=JSON.parse(localStorage.getItem(MAGIC_LOOK_KEY)||"{}");
+ v=(o.users&&o.users[magicLookNameKey()])||o.device||null}catch(e){}
+ if(v==="event")v=magicDefaultLook();
+ if(!magicAvailableLooks().includes(v))v=magicDefaultLook();return v}
+function magicNyOn(){return magicLookPref()==="newyear"}
+function magicXmasOn(){return magicLookPref()==="christmas"}
+function applyMagicLook(){const look=magicLookPref();
+ document.body.classList.toggle("ea-ny-look",look==="newyear");
+ document.body.classList.toggle("xmas-look",look==="christmas");
+ const tg=$("#magicLookToggle");if(tg){const show=magicAvailableLooks().length>1;
+  tg.style.display=show?"inline-flex":"none";
+  tg.querySelectorAll("[data-magic-look]").forEach(b=>{
+   b.style.display=magicAvailableLooks().includes(b.dataset.magicLook)?"":"none";
+   b.classList.toggle("on",b.dataset.magicLook===look);
+   b.setAttribute("aria-pressed",b.dataset.magicLook===look?"true":"false")})}
+ const cx=$("#chipXmas");if(cx&&look!=="christmas")cx.style.display="none";
+ if(look!=="christmas"&&typeof renderXmasMusicUI==="function")renderXmasMusicUI();
+ return look}
+function setMagicLook(look){if(!magicAvailableLooks().includes(look))return;
+ try{const o=JSON.parse(localStorage.getItem(MAGIC_LOOK_KEY)||"{}");o.device=look;
+  o.users=o.users||{};const k=magicLookNameKey();if(k)o.users[k]=look;
+  localStorage.setItem(MAGIC_LOOK_KEY,JSON.stringify(o))}catch(e){}
+ try{const a=me();if(a){const k="hk-magic-ny2027-"+a.name;
+  const s=JSON.parse(localStorage.getItem(k)||"{}");s.look=(look==="newyear");
+  localStorage.setItem(k,JSON.stringify(s))}}catch(e){}
+ applyMagicLook();go(curPage||"home");
+ toast(look==="newyear"?"🎆 全頁面已切換做元旦版（聖誕收藏保留，唔會消失）":
+  look==="christmas"?"🎄 全頁面已切換返聖誕版":"🌳 全頁面已切換做正常版（收藏保留）")}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-magic-look]");
+ if(b)setMagicLook(b.dataset.magicLook)});
+function nyBannerHTML(a){if(!magicNyOn())return "";
+ const owned=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
+ return `<section class="ny-banner"><div class="row" style="gap:7px">
+ <b style="font-size:1rem">🎆 ${L("元旦活動","New Year Event")}</b>
+ <span class="small bold" style="color:#ffe9a8">2027</span>
+ <span class="small bold">${L("舊活動限定收藏保留","Past limited collection kept")} ${owned} ${L("件","items")}</span>
+ <span class="spacer"></span><button class="btn sm sun" id="nyBannerOpen">🧧 ${L("元旦禮包／收藏","Gifts / collection")}</button></div></section>`}
+
 function xmasBannerHTML(a){
- if(!xmasActive())return "";
+ if(magicNyOn())return nyBannerHTML(a);
+ if(!magicXmasOn())return "";
  return `<section class="xmas-banner"><div class="xmas-lights"></div>
  <div class="row" style="gap:7px"><b style="font-size:1rem">🎄 ${L("聖誕活動","Christmas Event")}</b>
  <span class="small bold" style="color:#ffe9a8">⏳ ${xmasCountdown()}</span>
@@ -2365,7 +2435,7 @@ function xmasMusicPlaceBtn(){
  btn.style.left=pos.x+"px";btn.style.top=pos.y+"px"}
 function renderXmasMusicUI(){
  const btn=$("#xmasMusicBtn");if(!btn)return;
- if(!xmasActive()){btn.style.display="none";
+ if(!magicXmasOn()){btn.style.display="none";
   if(_xm.playing||_xm.started)xmasMusicStop();return}
  const p=xmasMusicPrefs(),song=XMAS_SONGS[p.song];
  /* 切換角色時跟返該角色嘅開關／歌曲／音量；唔可以喺更新選中狀態之前 return，
@@ -2453,7 +2523,7 @@ function initXmasMusic(){
  btn.addEventListener("contextmenu",e=>e.preventDefault());
  /* 第一次點按畫面任何位置即開始（若開關係開）；浮動按鈕本身除外 */
  document.addEventListener("pointerdown",e=>{
-  if(!xmasActive()||_xm.playing)return;
+  if(!magicXmasOn()||_xm.playing)return;
   /* 撳音樂選擇／播放掣時交返 click 處理，唔好先播舊選擇再切換，
      避免點擊被自動播放邏輯吞咗或者聽到舊歌一截 */
   if(e.target.closest&&e.target.closest(
@@ -2463,6 +2533,10 @@ function initXmasMusic(){
  setInterval(()=>renderXmasMusicUI(),60000);
  renderXmasMusicUI()}
 function pageXmas(){if(!requireMe())return;const a=me();const active=xmasActive();
+ if(magicNyOn()){const owned=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
+  $("#app").innerHTML=`<section class="ny-banner"><h1 style="color:#fff">🎆 ${L("元旦版","New Year look")}</h1>
+  <p class="bold" style="color:#ffe9a8">${L("舊活動限定收藏保留，唔會消失","Your past limited collection is kept and will not disappear")}：${owned} ${L("件","items")}。${L("元旦版頁面唔顯示聖誕元素；撳上面 🎄聖誕版 或者 🌳正常版，就可以睇返同使用收藏。","Christmas elements are hidden in the New Year look; tap 🎄 Christmas or 🌳 Normal above to view and use your collection again.")}</p></section>`;
+  return}
  const ownedCount=XMAS_ITEMS.filter(it=>xmasOwnedItem(a,it)).length;
  $("#app").innerHTML=`
  <section class="xmas-banner"><div class="xmas-lights"></div><div class="xmas-sleigh">🎅🛷🦌</div>
@@ -5653,12 +5727,12 @@ function circularChartSVG(a,interactive,uid){
    <ellipse cx="300" cy="300" rx="330" ry="26" fill="rgba(255,233,168,.30)" transform="rotate(-32 300 300)"/>
   </g>
   ${chartBgStars()}
-  ${xmasActive()?xmasNativitySVG(zp.done,uid):""}
+  ${magicXmasOn()?xmasNativitySVG(zp.done,uid):""}
   ${ecl}
   ${items}
   ${center}
  </g>
- ${xmasActive()?xmasOuterRingSVG():""}
+ ${magicXmasOn()?xmasOuterRingSVG():""}
  <text x="300" y="22" text-anchor="middle" font-size="17" font-weight="900" fill="#5eead4">北 N</text>
  <text x="300" y="594" text-anchor="middle" font-size="17" font-weight="900" fill="#5eead4">南 S</text>
  <text x="18" y="307" text-anchor="middle" font-size="17" font-weight="900" fill="#5eead4">東 E</text>
@@ -5767,7 +5841,7 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
    <button class="btn sm ghost" onclick="chartZoom(0.77)" aria-label="縮小星圖">🔍－ ${L("縮小","Zoom out")}</button>
    <button class="btn sm ghost" onclick="chartReset()" aria-label="重置星圖">⟲ ${L("重置","Reset")}</button>
   </div>
-  ${xmasActive()?`<p class="small bold" style="color:#ffe9a8;text-align:center;margin:8px 0 0">🎄 ${xmasNativityStageText(zp.done)}</p>`:""}
+  ${magicXmasOn()?`<p class="small bold" style="color:#ffe9a8;text-align:center;margin:8px 0 0">🎄 ${xmasNativityStageText(zp.done)}</p>`:""}
   <p class="bold" style="color:#e6e2ff;text-align:center;margin:8px 0 0">${L("撳星圖上已完成／目前星座可以放大查看主要星同獎勵；放大後可以拖動星圖（手指／滑鼠都得）。未去到嘅星座完全隱藏，唔會顯示任何標記。","Tap a completed or current constellation to see its main stars and rewards; drag to pan when zoomed (finger or mouse). Constellations you have not reached are completely hidden.")}</p>
   ${cur?`<div class="bold" style="font-size:1.12rem;text-shadow:0 1px 6px #000">${cur.sym} ${L("目前星座","Current constellation")}：${cur.n}・${L("已點亮","Lit")} ${zp.litIn} / ${zp.totalIn} ${L("粒星","stars")}・${L("每粒","each")} ${cost} ${L("星塵","stardust")}（${L("成個星座合共","whole constellation")} ${constellationCost(zp.current)} ${L("星塵","stardust")}）</div>
   <div class="bar" style="margin-top:10px;background:rgba(255,255,255,.25)"><i style="width:${zp.totalIn?zp.litIn/zp.totalIn*100:0}%;background:linear-gradient(90deg,#ffc93c,#ff8fb2)"></i></div>`
@@ -8965,7 +9039,7 @@ function wrapChart(){
     try{
       if(!canNy()||!a)return svg;
       var store=nyStore(a);
-      if(store.look===false)return svg;
+      if(store.look===false||(typeof magicNyOn==="function"&&!magicNyOn()))return svg;
       var stage=stageNo(a);
       var bursts=Math.min(6,1+Math.floor((stage-1)/2));
       var g='<g class="ea-ny-outer" pointer-events="none">';
@@ -9193,8 +9267,9 @@ function openPanel(){
     '未去到嘅星座照舊完全隱藏。</p>'+
     '<p>⭐ 倒數星星材料：<b>'+(store.mats||0)+'</b>（完成繪畫／編程／科學活動儲，每日上限 10）</p>'+
     '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'+
-    '<button type="button" class="btn" id="ea-magic-ny-look">🎆 星空活動版：'+
-    (store.look===false?"關":"開")+'</button>'+
+    '<button type="button" class="btn" data-ea-magic-look="christmas">🎄聖誕版</button>'+
+    '<button type="button" class="btn" data-ea-magic-look="newyear">🎆元旦版</button>'+
+    '<button type="button" class="btn" data-ea-magic-look="normal">🌳正常版</button>'+
     '<button type="button" class="btn" id="ea-magic-ny-gift" '+(claimed?"disabled":"")+'>'+
     (claimed?"🧧 今日禮包已領":"🧧 領每日元旦禮包（+"+(isJan1?10:5)+" 星塵"+
       (isJan1?"，元旦雙倍！":"")+"）")+'</button></div>'+
@@ -9261,6 +9336,12 @@ function closePanel(){
   var p=$("ea-magic-panel");if(p)p.remove();
   if(musicTimer){clearInterval(musicTimer);musicTimer=null}
 }
+
+document.addEventListener("click",function(ev){
+  var b=ev.target.closest&&ev.target.closest("[data-ea-magic-look]");
+  if(b){closePanel();if(typeof setMagicLook==="function")setMagicLook(b.dataset.eaMagicLook);return}
+  if(ev.target.id==="nyBannerOpen"){openPanel()}
+});
 function ensureEntry(){
   var a=acct();
   var show=!!a&&(canNy()||a.name==="衰魚");
