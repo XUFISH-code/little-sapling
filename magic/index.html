@@ -2992,6 +2992,17 @@ function sanitizeXmasMusic(v){
   song:Math.floor(Number(v.song))>=0&&Math.floor(Number(v.song))<=8?Math.floor(Number(v.song)):0,
   voice:v.voice==="guitar"?"guitar":"piano",
   x:v.x!=null&&Number.isFinite(x)?x:null,y:v.y!=null&&Number.isFinite(y)?y:null}}
+/* 🧭 新手任務狀態：done/claimed/visited 只收 8 個任務 id，bonus/dismissed/collapsed；
+   經 profilePayload nb 雲端同步，領獎記錄唔會因換裝置重複領 */
+const NEWBIE_IDS=["draw","code","sci","colour","card","sky","rank","help"];
+function sanitizeNewbie(v){
+ const out={v:1,done:{},claimed:{},visited:{},bonus:0,dismissed:false,collapsed:false};
+ if(!v||typeof v!=="object")return out;
+ ["done","claimed","visited"].forEach(k=>{
+  if(v[k]&&typeof v[k]==="object")for(const id of NEWBIE_IDS)
+   if(v[k][id])out[k][id]=Number(v[k][id])||1});
+ out.bonus=Number(v.bonus)||0;out.dismissed=!!v.dismissed;out.collapsed=!!v.collapsed;
+ return out}
 function normalizeAccount(a,fallbackName){
  if(!a||typeof a!=="object")return a;
  if(!String(a.name||"").trim())a.name=fallbackName||"小創客";
@@ -3006,6 +3017,7 @@ function normalizeAccount(a,fallbackName){
  a.recentDrawTopics=sanitizeDrawTopics(a.recentDrawTopics);
  a.xmasMusic=sanitizeXmasMusic(a.xmasMusic);
  a.navOrder=normalizeNav(a.navOrder);
+ a.newbie=sanitizeNewbie(a.newbie);
  /* namecard 造型正規化喺下面 gender 定好之後用 ensureLook 做（舊造型自動遷移新畫法） */
  /* 舊存檔／舊測試員可能欠以下欄位：欠 daily 會令入測試後主頁 ensureDaily 拋錯、畫面卡住好似撳唔到 */
  ["drawDone","codeStars","sciDone","lessonsDone","zodiacDoneAt","sciObs"].forEach(k=>{if(!a[k]||typeof a[k]!=="object"||Array.isArray(a[k]))a[k]={}});
@@ -3299,7 +3311,7 @@ function newAccount(name,grade,gender,pw){
   drawDone:{},codeStars:{},sciDone:{},gallery:[],published:[],freePrograms:[],lessonsDone:{},rejectedHashes:[],
   daily:{date:"",done:{},streak:0,lastDone:"",claimed:{}},
   namecard:{bg:"linear-gradient(160deg,#131a4d,#3a2d8f)",intro:"我係小小創客，鍾意畫畫、編程同做實驗！",look:defaultLook(gender)},
-  navOrder:[...DEFAULT_NAV],lastFail:false,lang:S.lang||"zh"}}
+  navOrder:[...DEFAULT_NAV],newbie:sanitizeNewbie(null),lastFail:false,lang:S.lang||"zh"}}
 const levelOf=a=>Math.floor(Math.sqrt((a.xp||0)/60))+1;
 const xpInLevel=a=>{const l=levelOf(a);const cur=60*(l-1)*(l-1),next=60*l*l;return{pct:clamp((a.xp-cur)/(next-cur)*100,0,100),cur:a.xp-cur,need:next-cur}};
 const skyStage=a=>{const d=zodiacProgress(a).done;return d>=12?7:clamp(Math.round(d/12*6),0,6)};
@@ -8500,7 +8512,7 @@ function profilePayload(a){return{v:1,test:a.tester?1:undefined,n:a.name,g:a.gra
  xm:a.xmas||{card:0,bell:0,snow:0,candy:0,star:0},xmd:a.xmasDay||null,xmo:a.xmasOwned||[],xmu:sanitizeXmasMusic(a.xmasMusic),
  counts:a.counts,mc:sanitizeMyColors(a.myColors),dt:sanitizeDrawTopics(a.recentDrawTopics),nav:normalizeNav(a.navOrder),drawDone:a.drawDone,codeStars:a.codeStars,sciDone:a.sciDone,
  published:(a.published||[]).map(w=>({...w,img:undefined})),nc:sanitizeNamecard(a),oo:(v7NormalizeOwned(a),a.ownedOutfits||[]),os:a.ownedShoes||[],
- lessonsDone:a.lessonsDone||{},rejectedHashes:a.rejectedHashes||[],pt:sanitizePlayTime(a.playTime),
+ lessonsDone:a.lessonsDone||{},rejectedHashes:a.rejectedHashes||[],pt:sanitizePlayTime(a.playTime),nb:sanitizeNewbie(a.newbie),
  galleryMeta:(a.gallery||[]).filter(g=>g.source==="upload").slice(0,12).map((g,i)=>({id:g.id,title:g.title,ts:g.ts,source:"upload",
 desc:g.desc||"",materials:g.materials||"",phash:g.phash||null,
 score:typeof g.score==="number"?g.score:null,
@@ -8526,7 +8538,7 @@ function payloadToProfile(p){return{name:p.n,tester:!!p.test,grade:p.g,gender:p.
  gallery:(p.galleryMeta||[]).map(m=>({id:m.id,title:m.title,ts:m.ts,source:"upload",desc:m.desc,materials:m.materials,
   phash:m.phash,score:typeof m.score==="number"?m.score:null,img:safeImg(m.thumb),imgMissing:!safeImg(m.thumb),
   review:m.review?{...m.review,thumb:safeImg(m.review.thumb),evidenceImg:""}:null})),
- lessonsDone:p.lessonsDone||{},rejectedHashes:p.rejectedHashes||[],playTime:sanitizePlayTime(p.pt),
+ lessonsDone:p.lessonsDone||{},rejectedHashes:p.rejectedHashes||[],playTime:sanitizePlayTime(p.pt),newbie:sanitizeNewbie(p.nb),
  published:(p.published||[]).map(w=>({...w,img:safeImg(w.img)||undefined})),
  freePrograms:[],daily:{date:"",done:{},streak:0,lastDone:"",claimed:{}},
  ownedOutfits:Array.isArray(p.oo)?p.oo:[],ownedShoes:Array.isArray(p.os)?p.os:[],
@@ -8759,6 +8771,11 @@ if(isTestPayload(p)){$("#importErr").textContent="🧪 測試碼唔可以載入�
   const _rk=new Set(prof.playTime.redeemed.map(r=>r.k));
   (existing.playTime&&existing.playTime.redeemed||[]).forEach(r=>{if(!_rk.has(r.k)){prof.playTime.redeemed.push(r);_rk.add(r.k)}});
   prof.playTime.first=prof.playTime.first||!!(existing.playTime&&existing.playTime.first);
+  /* 🧭 新手任務領獎記錄合併兩邊，載入舊碼唔會重複領金幣 */
+  const _nb=sanitizeNewbie(existing.newbie);
+  ["done","claimed","visited"].forEach(k=>{for(const id in _nb[k])if(!prof.newbie[k][id])prof.newbie[k][id]=_nb[k][id]});
+  prof.newbie.bonus=prof.newbie.bonus||_nb.bonus;
+  prof.newbie.dismissed=prof.newbie.dismissed||_nb.dismissed;
   (p.galleryMeta||[]).forEach(m=>{const g=prof.gallery.find(x=>x.id===m.id);
    if(g&&m.review&&(m.review.decidedAt||0)>(g.review.decidedAt||0)){g.review={...g.review,...m.review,evidenceImg:g.review.evidenceImg||""}}})}
  S.accounts[key]=prof;S.current=key;window._admVerified=false;save();
@@ -9603,6 +9620,13 @@ pageCode=function(){
       });
       prof.playTime.first = prof.playTime.first ||
         !!(existing.playTime && existing.playTime.first);
+      // 🧭 新手任務領獎記錄合併兩邊，雲端舊快照唔會令獎勵重複領
+      var _nb2 = sanitizeNewbie(existing.newbie);
+      ["done","claimed","visited"].forEach(function (k) {
+        for (var _id in _nb2[k]) if (!prof.newbie[k][_id]) prof.newbie[k][_id] = _nb2[k][_id];
+      });
+      prof.newbie.bonus = prof.newbie.bonus || _nb2.bonus;
+      prof.newbie.dismissed = prof.newbie.dismissed || _nb2.dismissed;
     }
     try { normalizeAccount(prof); } catch (e) {}
     S.accounts[key] = prof;
@@ -10217,6 +10241,12 @@ pageCode=function(){
         prof.gallery = existing.gallery || [];
         prof.freePrograms = existing.freePrograms || [];
         prof.sciObs = existing.sciObs || {};
+        var _nb3 = sanitizeNewbie(existing.newbie);
+        ["done","claimed","visited"].forEach(function (k) {
+          for (var _id in _nb3[k]) if (!prof.newbie[k][_id]) prof.newbie[k][_id] = _nb3[k][_id];
+        });
+        prof.newbie.bonus = prof.newbie.bonus || _nb3.bonus;
+        prof.newbie.dismissed = prof.newbie.dismissed || _nb3.dismissed;
       }
       try { normalizeAccount(prof); } catch (e) {}
       S.accounts[key] = prof;
@@ -15507,6 +15537,525 @@ window.__ncPics=PICS;window.__ncState=NC;
     show(id);
   }
   setInterval(tick,700);setTimeout(tick,1200);
+})();
+</script>
+
+<script>
+/* ===== 🧭 新手任務清單 + 📖 教學圖文卡（2026-12-20，Yu 揀 2+3）=====
+(2) 主頁 8 個新手任務：有進度自動打勾，冇就入目標頁打勾；
+每個 🪙20（共用錢包 a.coins）、全完成畢業獎 🪙100，
+claimed/done/dismissed 存 a.newbie，經 profilePayload nb 雲端同步，領一次唔重複。
+(3) 教學頁改圖文卡：原有教學內容逐項保留（由舊 pageTutorial 讀出再分類），
+加分類篩選（全部／點玩／獎勵／帳戶／家長睇）、中英搜尋、撳卡展開詳情。
+唔改：畫作覆核、時數、星圖隱藏規則、共用錢包匯率。 */
+(function(){
+"use strict";
+if(typeof window!=="undefined"&&window.__magicNewbieTutorial)return;
+var NB_REWARD=20,NB_BONUS=100;
+var QUESTS=[
+{id:"draw",e:"🎨",zh:"畫一幅畫",en:"Draw a picture",line:"去繪畫工坊畫一幅，儲存就打勾！",lineEn:"Draw in the Drawing Studio and save it!",go:"draw"},
+{id:"code",e:"🤖",zh:"編程過一關",en:"Clear a coding level",line:"指揮機械人／海龜過一關啦！",lineEn:"Guide the robot or turtle through one level!",go:"code"},
+{id:"sci",e:"🔬",zh:"做科學實驗",en:"Do a science experiment",line:"揀一個實驗，寫低你觀察到咩。",lineEn:"Pick an experiment and note what you see.",go:"sci"},
+{id:"colour",e:"🔢",zh:"數字填色試幾格",en:"Try Color by Number",line:"揀顏色編號，滑動填幾格就得。",lineEn:"Pick a colour number and slide to fill a few cells.",go:"colour"},
+{id:"card",e:"🪪",zh:"換名片造型",en:"Style your card",line:"去帳戶・名片，換髮型衫褲鞋！",lineEn:"Open Account & Card and change your look!",go:"account"},
+{id:"sky",e:"🌌",zh:"睇魔幻星空",en:"Visit your starry sky",line:"睇下你嘅星座點亮到邊啦。",lineEn:"See how your constellations are lighting up.",go:"sky"},
+{id:"rank",e:"🏆",zh:"睇朋友排名",en:"See the rankings",line:"睇下朋友同自己排第幾。",lineEn:"Check where you and your friends rank.",go:"rank"},
+{id:"help",e:"📖",zh:"睇教學卡",en:"Read a help card",line:"去教學頁，撳開一張圖文卡睇。",lineEn:"Open Help and tap a card to read it.",go:"tutorial"}
+];
+function nbSanitize(v){
+if(typeof sanitizeNewbie==="function")return sanitizeNewbie(v);
+var out={v:1,done:{},claimed:{},visited:{},bonus:0,dismissed:false,collapsed:false};
+if(!v||typeof v!=="object")return out;
+["done","claimed","visited"].forEach(function(k){
+if(v[k]&&typeof v[k]==="object")Object.keys(v[k]).forEach(function(id){
+if(QUESTS.some(function(q){return q.id===id})&&v[k][id])out[k][id]=Number(v[k][id])||1;});});
+out.bonus=Number(v.bonus)||0;out.dismissed=!!v.dismissed;out.collapsed=!!v.collapsed;return out;
+}
+function nbState(a){if(!a)return nbSanitize(null);
+ /* 就地清理、保持同一物件：唔可以每次換新物件，否則之後寫入 claimed/bonus
+    會寫落已被換走嘅舊物件，獎勵會變成可以重複領 */
+ var clean=nbSanitize(a.newbie);
+ if(a.newbie&&typeof a.newbie==="object"){
+  a.newbie.v=1;a.newbie.done=clean.done;a.newbie.claimed=clean.claimed;
+  a.newbie.visited=clean.visited;a.newbie.bonus=clean.bonus;
+  a.newbie.dismissed=clean.dismissed;a.newbie.collapsed=clean.collapsed;
+  return a.newbie}
+ a.newbie=clean;return a.newbie}
+function objKeys(o){return o&&typeof o==="object"?Object.keys(o).filter(function(k){return o[k]}):[]}
+function num(v){var n=Number(v);return isFinite(n)?n:0}
+function detectQuest(a,id){
+if(!a)return false;
+var c=a.counts||{};
+var veteran=num(a.xp)>=300||(Array.isArray(a.badges)&&a.badges.length>=3);
+switch(id){
+case "draw":return num(c.draw)>0||objKeys(a.drawDone).length>0||
+(Array.isArray(a.gallery)&&a.gallery.length>0)||
+(Array.isArray(a.published)&&a.published.some(function(w){return w&&(w.kind==="draw"||w.type==="draw"||w.zone==="draw")}));
+case "code":return num(c.code)>0||objKeys(a.codeStars).length>0||
+(Array.isArray(a.freePrograms)&&a.freePrograms.length>0);
+case "sci":return num(c.sci)>0||objKeys(a.sciDone).length>0||objKeys(a.virtualDone).length>0;
+case "colour":return!!(a.numColor&&typeof a.numColor==="object"&&
+Object.keys(a.numColor).some(function(k){var p=a.numColor[k];
+return p&&(p.done||(Array.isArray(p.filled)&&p.filled.length>0))}));
+case "card":{
+if((Array.isArray(a.cardStickers)&&a.cardStickers.length>0)||
+(Array.isArray(a.cardBadges)&&a.cardBadges.length>0)||
+(Array.isArray(a.ownedOutfits)&&a.ownedOutfits.length>0)||
+(Array.isArray(a.ownedShoes)&&a.ownedShoes.length>0))return true;
+var nc=a.namecard||{};
+if(nc.intro&&nc.intro!=="我係小小創客，鍾意畫畫、編程同做實驗！")return true;
+try{
+if(nc.look&&typeof defaultLook==="function"&&
+JSON.stringify(nc.look)!==JSON.stringify(defaultLook(a.gender)))return true;
+}catch(e){}
+return veteran;}
+case "sky":return num(a.lightCount)>0||num(a.skyGrowth)>0||
+objKeys(a.zodiacDoneAt).length>0||veteran;
+case "rank":return (Array.isArray(a.published)&&a.published.length>0)||veteran;
+case "help":return veteran;
+}
+return false;
+}
+/* 將偵測到／已到訪嘅任務打勾；回傳有冇新打勾 */
+function nbSync(a){
+var st=nbState(a),changed=false;
+QUESTS.forEach(function(q){
+if(!st.done[q.id]&&(st.visited[q.id]||detectQuest(a,q.id))){
+st.done[q.id]=Date.now();changed=true;}
+});
+return changed;
+}
+function nbDoneCount(a){var st=nbState(a);
+return QUESTS.filter(function(q){return st.done[q.id]}).length}
+/* 純邏輯領獎：成功回傳金幣數，唔合資格／已領回傳 0（防重複） */
+function nbClaimOn(a,id){
+if(!a||!QUESTS.some(function(q){return q.id===id}))return 0;
+nbSync(a);var st=nbState(a);
+if(!st.done[id]||st.claimed[id])return 0;
+st.claimed[id]=Date.now();a.coins=num(a.coins)+NB_REWARD;return NB_REWARD;
+}
+function nbBonusOn(a){
+if(!a)return 0;nbSync(a);var st=nbState(a);
+if(st.bonus||nbDoneCount(a)<QUESTS.length)return 0;
+st.bonus=Date.now();a.coins=num(a.coins)+NB_BONUS;return NB_BONUS;
+}
+function nbVisitOn(a,page){
+var map={sky:"sky",rank:"rank",tutorial:"help",account:"card",profile:"card"};
+var id=map[page];if(!a||!id)return false;
+var st=nbState(a);
+if(st.visited[id]&&st.done[id])return false;
+st.visited[id]=Date.now();if(!st.done[id])st.done[id]=Date.now();return true;
+}
+/* ---- 教學卡分類／搜尋（純邏輯，可測）---- */
+var TUT_CATS=[
+{id:"all",e:"🌈",zh:"全部",en:"All"},
+{id:"play",e:"🎮",zh:"點玩",en:"How to play"},
+{id:"reward",e:"🎁",zh:"獎勵",en:"Rewards"},
+{id:"account",e:"👤",zh:"帳戶",en:"Account"},
+{id:"parent",e:"👨‍👩‍👧",zh:"家長睇",en:"For parents"}
+];
+function tutFilter(cards,cat,query){
+var q=String(query||"").trim().toLowerCase();
+return (cards||[]).filter(function(card){
+if(cat&&cat!=="all"&&!(card.cats||[]).includes(cat))return false;
+if(!q)return true;
+var hay=[card.title,card.titleEn,card.line,card.lineEn,card.detail,card.detailEn,card.keywords]
+.join(" ").toLowerCase();
+return q.split(/\s+/).every(function(w){return hay.includes(w)});
+});
+}
+var api={QUESTS:QUESTS,REWARD:NB_REWARD,BONUS:NB_BONUS,TUT_CATS:TUT_CATS,
+sanitize:nbSanitize,detect:detectQuest,sync:nbSync,doneCount:nbDoneCount,
+claimOn:nbClaimOn,bonusOn:nbBonusOn,visitOn:nbVisitOn,tutFilter:tutFilter};
+if(typeof window!=="undefined")window.__magicNewbie=api;
+if(typeof globalThis!=="undefined")globalThis.__magicNewbie=api;
+if(typeof document==="undefined")return;
+
+/* ================= 以下係畫面 ================= */
+function en(){try{return typeof S!=="undefined"&&S.lang==="en"}catch(e){return false}}
+function L2(zh,enTxt){return en()?enTxt:zh}
+function esc2(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function persist(){try{if(typeof touch==="function"){touch();return}}catch(e){}
+try{if(typeof save==="function")save()}catch(e){}}
+function toast2(m){try{if(typeof toast==="function")toast(m)}catch(e){}}
+
+var css=document.createElement("style");
+css.textContent=
+".nb-card{border:3px solid #ffd93b;background:linear-gradient(160deg,#fffbe6,#fff3f8);box-sizing:border-box;max-width:100%}"+
+".nb-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.nb-head h2{flex:1 1 auto;min-width:0;margin:0}"+
+".nb-bar{height:12px;background:#f3e5c0;border-radius:99px;overflow:hidden;margin:10px 0}"+
+".nb-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff8fb2,#ffc93c,#57c256);transition:width.3s}"+
+".nb-row{display:flex;gap:10px;align-items:center;padding:9px 4px;border-top:2px dashed #f0dcae;box-sizing:border-box}"+
+".nb-emo{font-size:1.7rem;flex:0 0 auto}.nb-txt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}"+
+".nb-row.done.nb-txt b{color:#2e7d32}.nb-check{font-size:1.25rem;flex:0 0 auto}"+
+".nb-row.btn{flex:0 0 auto;white-space:nowrap}"+
+".tut-tools{display:flex;flex-direction:column;gap:10px;margin:12px 0;box-sizing:border-box;max-width:100%}"+
+".tut-search{width:100%;box-sizing:border-box;font-size:16px;padding:12px 16px;border:3px solid #d8d2f0;border-radius:999px}"+
+".tut-chips{display:flex;gap:8px;flex-wrap:wrap}.tut-chip{padding:8px 14px;border-radius:999px;border:2px solid #d8d2f0;background:#fff;font-weight:900;cursor:pointer;max-width:100%}"+
+".tut-chip.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7}"+
+".tut-grid{display:grid;grid-template-columns:1fr;gap:12px;box-sizing:border-box}"+
+"@media(min-width:640px){.tut-grid{grid-template-columns:1fr 1fr}}"+
+".tut-card{border:3px solid #e3ddf7;border-radius:18px;padding:14px;background:#fff;box-sizing:border-box;min-width:0;overflow-wrap:anywhere}"+
+".tut-card.hot{border-color:#f2b84b;background:linear-gradient(160deg,#fffbe6,#fff)}"+
+".tut-top{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit;box-sizing:border-box}"+
+".tut-emo{font-size:2rem;line-height:1.1;flex:0 0 auto}.tut-tt{flex:1 1 auto;min-width:0}"+
+".tut-tt b{display:block;font-size:1.05rem}.tut-line{color:#5b7186;font-weight:700;margin-top:3px}"+
+".tut-arrow{flex:0 0 auto;font-weight:900;color:#7b5ea7}"+
+".tut-detail{margin-top:10px;font-weight:600;line-height:1.75;white-space:pre-line;overflow-wrap:anywhere}"+
+".tut-tag{display:inline-block;background:#efe9ff;color:#5b4396;border-radius:99px;padding:2px 10px;font-size:.8rem;font-weight:900;margin:6px 4px 0 0}";
+document.head.appendChild(css);
+
+/* ---------- (2) 新手任務卡 ---------- */
+function nbCardHTML(a){
+var st=nbState(a),done=nbDoneCount(a),all=done>=QUESTS.length;
+var claimedAll=QUESTS.every(function(q){return st.claimed[q.id]});
+var admin=false;try{admin=typeof isAdmin==="function"&&isAdmin()}catch(e){}
+var head='<div class="nb-head"><h2>🧭 '+L2("新手任務清單","Newbie Quest List")+
+' <span class="tag warn">'+done+" / "+QUESTS.length+"</span></h2>"+
+'<button type="button" class="btn sm ghost" onclick="nbToggle()">'+
+(st.collapsed?L2("展開 ▼","Show ▼"):L2("收起 ▲","Hide ▲"))+"</button>"+
+(all&&st.bonus?'<button type="button" class="btn sm ghost" onclick="nbDismiss()">✕ '+
+L2("唔再顯示","Dismiss")+"</button>":"")+"</div>";
+if(st.collapsed)
+return '<section class="card nb-card" id="nbCard">'+head+
+'<p class="small muted bold" style="margin:6px 0 0">'+
+L2("完成任務有金幣獎勵，撳「展開」睇清單。","Finish quests for coins — tap Show to see the list.")+
+"</p></section>";
+var rows=QUESTS.map(function(q){
+var isDone=!!st.done[q.id],isClaimed=!!st.claimed[q.id];
+var btn=isClaimed?'<span class="tag green">'+L2("已領獎 ✓","Claimed ✓")+"</span>"
+:isDone?'<button type="button" class="btn sm sun" onclick="nbClaim(\''+q.id+'\')">'+
+L2("領獎勵","Claim")+" 🪙"+NB_REWARD+"</button>"
+:'<button type="button" class="btn sm" onclick="nbGo(\''+q.id+'\')">'+
+L2("去做 →","Go →")+"</button>";
+return '<div class="nb-row'+(isDone?" done":"")+'"><span class="nb-emo" aria-hidden="true">'+q.e+
+'</span><div class="nb-txt"><b>'+esc2(L2(q.zh,q.en))+"</b>"+
+'<div class="small muted">'+esc2(L2(q.line,q.lineEn))+"　🪙"+NB_REWARD+"</div></div>"+
+'<span class="nb-check" aria-hidden="true">'+(isDone?"✅":"⬜")+"</span>"+btn+"</div>";
+}).join("");
+var foot="";
+if(all&&!st.bonus)
+foot='<div style="text-align:center;margin-top:12px"><div style="font-size:2.2rem">🎉🏆🎊</div>'+
+'<p class="bold">'+L2("八個任務全部完成，你係魔法島小達人！領埋畢業獎啦：",
+"All 8 quests done — you are a Magic Island star! Claim your graduation bonus:")+"</p>"+
+'<button type="button" class="btn sun" onclick="nbBonus()">🎓 '+
+L2("領畢業獎","Graduation bonus")+" 🪙"+NB_BONUS+"</button></div>";
+else if(all&&st.bonus)
+foot='<p class="bold" style="text-align:center;margin-top:12px">🎉 '+
+L2("新手任務畢業啦！之後玩每日任務儲更多獎勵啦。",
+"Newbie quests graduated! Try Daily Quests for more rewards.")+"</p>";
+else
+foot='<p class="small muted bold" style="margin-top:10px">'+
+L2("每個任務領一次 🪙"+NB_REWARD+"（入共用錢包）；八個做晒再有畢業獎 🪙"+NB_BONUS+"。以前玩過嘅會自動打勾，唔使重做。",
+"Each quest pays 🪙"+NB_REWARD+" once (shared wallet); finish all 8 for a 🪙"+NB_BONUS+" graduation bonus. Things you already did are ticked automatically.")+"</p>";
+return '<section class="card nb-card" id="nbCard">'+head+
+'<div class="nb-bar" role="progressbar" aria-valuenow="'+done+'" aria-valuemax="'+QUESTS.length+
+'"><i style="width:'+Math.round(done/QUESTS.length*100)+'%"></i></div>'+rows+foot+
+(admin?'<div style="margin-top:10px;text-align:right"><button type="button" class="btn sm ghost" onclick="nbReset()">↩️ '+
+L2("衰魚：重置我嘅新手任務","Admin: reset my newbie quests")+"</button></div>":"")+
+"</section>";
+}
+function nbRefreshHome(){
+try{if(typeof curPage!=="undefined"&&curPage==="home"&&typeof go==="function")go("home")}catch(e){}
+}
+window.nbGo=function(id){
+var q=QUESTS.find(function(x){return x.id===id});if(!q)return;
+if(q.go==="colour"){
+if(typeof window.ncOpen==="function"){window.ncOpen();return}
+go("draw");return;
+}
+go(q.go);
+};
+window.nbClaim=function(id){
+var a=(typeof me==="function")?me():null;if(!a)return;
+var got=nbClaimOn(a,id);
+if(got>0){persist();
+toast2("🎁 "+L2("新手任務獎勵：🪙"+got+"（共用錢包）","Newbie quest reward: 🪙"+got+" (shared wallet)"));
+nbRefreshHome();
+}else toast2(L2("呢個任務未完成，或者已經領過獎啦。","Not finished yet, or already claimed."));
+};
+window.nbBonus=function(){
+var a=(typeof me==="function")?me():null;if(!a)return;
+var got=nbBonusOn(a);
+if(got<=0){toast2(L2("做晒八個任務先有畢業獎，或者已經領過啦。",
+"Finish all 8 quests first, or the bonus was already claimed."));return}
+persist();
+try{
+if(typeof openModal==="function")openModal(
+'<div style="text-align:center"><div style="font-size:3.6rem">🎉🎓🏆</div><h2>'+
+L2("新手任務畢業啦！","Newbie quests graduated!")+'</h2><p class="bold">'+
+L2("八個任務全部完成，畢業獎 🪙"+got+" 已入共用錢包。之後去玩每日任務、點亮星座啦！",
+"All 8 quests complete — 🪙"+got+" graduation bonus added to your shared wallet. Next: Daily Quests and lighting constellations!")+
+'</p><button class="btn sun" onclick="closeModal()">'+L2("好嘢！","Yay!")+"</button></div>");
+}catch(e){}
+nbRefreshHome();
+};
+window.nbToggle=function(){
+var a=(typeof me==="function")?me():null;if(!a)return;
+var st=nbState(a);st.collapsed=!st.collapsed;persist();nbRefreshHome();
+};
+window.nbDismiss=function(){
+var a=(typeof me==="function")?me():null;if(!a)return;
+var st=nbState(a);
+if(nbDoneCount(a)<QUESTS.length||!st.bonus)return;
+st.dismissed=true;persist();nbRefreshHome();
+toast2(L2("新手任務清單已收起，唔會再喺主頁出現。","Newbie quest list dismissed from Home."));
+};
+window.nbReset=function(){
+var a=(typeof me==="function")?me():null;if(!a)return;
+if(!(typeof isAdmin==="function"&&isAdmin()))return;
+var doReset=function(){a.newbie=nbSanitize(null);persist();nbRefreshHome();
+toast2(L2("已重置你自己嘅新手任務（只影響衰魚帳戶）。","Your own newbie quests were reset (admin account only)."))};
+if(typeof confirmModal==="function")
+confirmModal("↩️ "+L2("重置新手任務","Reset newbie quests"),
+L2("只重置衰魚自己嘅新手任務打勾同領獎記錄，其他人唔受影響。確定？",
+"Reset only the admin account's quest ticks and claims. Sure?"),
+L2("確定重置","Reset"),doReset);
+else doReset();
+};
+
+/* 主頁插入：包住現有 pageHome（數字填色已包過一層，照樣疊加） */
+if(typeof pageHome==="function"){
+var origHome=pageHome;
+pageHome=function(){
+origHome();
+try{
+var a=(typeof me==="function")?me():null;if(!a)return;
+if(nbSync(a))persist();
+var st=nbState(a);if(st.dismissed)return;
+if(document.querySelector("#nbCard"))return;
+var entries=document.querySelector(".big-entries");
+if(entries)entries.insertAdjacentHTML("beforebegin",nbCardHTML(a));
+}catch(e){}
+};
+}
+/* 到訪打勾：包住 go()，入星空／排名／教學／帳戶名片即打勾 */
+if(typeof go==="function"){
+var origGo=go;
+go=function(page){
+var r=origGo(page);
+try{
+var a=(typeof me==="function")?me():null;
+if(a&&nbVisitOn(a,page)){persist();
+if(page==="tutorial")return r; /* 教學頁唔彈 toast 遮卡 */
+var q=QUESTS.find(function(x){return nbState(a).done[x.id]&&
+((page==="sky"&&x.id==="sky")||(page==="rank"&&x.id==="rank")||
+((page==="account"||page==="profile")&&x.id==="card"))});
+if(q)toast2("✅ "+L2("新手任務完成："+q.zh+"，返主頁領 🪙"+NB_REWARD,
+"Newbie quest done: "+q.en+" — claim 🪙"+NB_REWARD+" on Home"));
+}
+}catch(e){}
+return r;
+};
+}
+
+/* ---------- (3) 教學圖文卡 ---------- */
+/* 舊教學逐項對照表：關鍵字 → 圖示／分類／英文題／一句講晒（中英） */
+var TUT_META=[
+["創角","✨",["account","parent"],"Create your character & password","改名、揀年級同角色，再設定自己嘅密碼。","Name, grade, character, then set your own password.","帳戶 密碼 登入 account password login"],
+["測試員","🧪",["account"],"Tester account removed","唔再有免密碼測試模式，用合併帳戶登入。","No more tester mode — log in with your unified account.","tester"],
+["名片","🪪",["play","account"],"Style your profile card","髮型、衫褲、鞋同配件，儲存先生效。","Hair, outfits, shoes and accessories — save to apply.","造型 髮型 card look outfit"],
+["備份碼","💾",["account","parent"],"What is a backup code?","MAKER1. 碼係緊急備份，自己保存好。","Your MAKER1. code is an emergency backup — keep it safe.","backup QR 恢復"],
+["商店","🛍️",["reward"],"Where is the Shop?","金幣買星塵、貼紙同限定兌換集中一頁。","Stardust, stickers and limited items in one Shop.","shop coins stardust 金幣 星塵"],
+["雲端帳戶","☁️",["account","parent"],"Cloud account & old codes","合併帳戶自動同步，舊碼只作首次匯入。","Unified account auto-syncs; old codes are for first import.","cloud sync 同步 登入"],
+["排名","🏆",["reward","play"],"How rankings update","雲端排名自動更新，分類榜計已發佈作品分。","Cloud rankings update automatically by published works.","rank leaderboard"],
+["元旦版","🎆",["play"],"New Year look & event entry","🎆元旦／🎄聖誕／🌳正常三揀一，舊收藏保留。","New Year / Christmas / Normal looks; collections kept.","new year christmas 活動"],
+["QR 點交換","📷",["account"],"Swapping QR codes","影低朋友 QR 相片上載，唔好用原生相機掃連結。","Upload a photo of a friend's QR to update rankings.","QR"],
+["排名點合併","🏆",["reward","account"],"Merging rankings","貼朋友嘅碼只更新排名，唔會改佢進度。","A friend's code updates rankings only, never their progress.","merge rank"],
+["星空專屬","🌌",["play"],"Your starry-sky page","目前星座、點亮星星同星塵餘額都喺星空頁。","Current constellation, lighting stars and stardust live here.","sky constellation 星空 星座"],
+["十二星座","♈",["play"],"The 12 constellations","逐個完成，未去到嘅星座完全隱藏。","Finish them one by one; unreached ones stay hidden.","zodiac constellation 星座"],
+["獎勵同魔幻星空","🎁",["reward"],"Rewards & the magical sky","活動賺經驗、金幣同星塵，星塵每日有上限。","Earn XP, coins and stardust (daily stardust cap).","rewards stardust coins 星塵 金幣 徽章 稱號"],
+["作品發佈","📮",["play","reward"],"Publishing your works","發佈繪畫、編程同科學觀察，自訂題目。","Publish drawing, coding and science works with your own title.","publish 發佈"],
+["上傳自己的畫作","📤",["play","parent"],"Upload your own drawing","影相或揀相簿圖片，旋轉裁剪再提交。","Photo or album picture — rotate, crop, then submit.","upload drawing 上傳 畫作"],
+["審核規則","🛡️",["parent","play"],"Artwork review rules","只接受自己親手畫，AI／他人作品一律唔接受。","Only your own hand-drawn art; AI or others' work is refused.","review AI 審核 家長"],
+["一按傳俾管理員","💚",["account","parent"],"Send record to the admin","生成作品記錄圖，經 WhatsApp 群組傳俾管理員。","Make a record image and send it via the WhatsApp group.","whatsapp admin 管理員"],
+["技巧教室","🎓",["play"],"Art lessons & teacher tips","分年級逐步示範，完成有星塵同徽章。","Step-by-step lessons by grade, with stardust and badges.","lessons drawing 技巧"],
+["自己出題目","✍️",["play"],"Your own topic & text tool","自己出題目畫，仲可以喺畫布加文字。","Draw your own topic and add text on the canvas.","topic text 題目 文字"],
+["WhatsApp 傳送","💬",["account","parent"],"Sending via WhatsApp","傳嘅係 QR 圖，入群後自己貼上傳送。","You send a QR image; paste it in the group yourself.","whatsapp QR"],
+["時數","⏰",["parent","account"],"Play time: 15 + 15 minutes","每日免費 15 分鐘，小樹苗一卷加 15 分鐘。","15 free minutes daily, +15 per Sapling paper.","play time limit 時數 家長"],
+["常見問題","❓",["account","parent"],"Common questions","唔見進度、貼碼冇反應、畫布畫唔到點算？","Lost progress, code not working, canvas trouble?","help FAQ 問題"]
+];
+function tutMetaFor(title){
+for(var i=0;i<TUT_META.length;i++)
+if(title.indexOf(TUT_META[i][0])>=0)return TUT_META[i];
+return null;
+}
+var TUT_EXTRA=[
+{e:"🧭",cats:["play"],hot:true,title:"新手任務清單",titleEn:"Newbie Quest List",
+line:"主頁八個任務，逐個做逐個領金幣！",lineEn:"Eight quests on Home — finish each for coins!",
+detail:"主頁有「🧭 新手任務清單」：畫一幅畫、編程過一關、做科學實驗、數字填色試幾格、換名片造型、睇魔幻星空、睇朋友排名、睇教學卡，一共八個。每個完成領 🪙20（入同小樹苗共用嘅錢包），八個做晒再有畢業獎 🪙100，每個只領一次。以前玩過嘅會自動打勾，唔使重做；清單可以收起，畢業之後可以唔再顯示。",
+detailEn:"Home has a Newbie Quest List: draw a picture, clear a coding level, do a science experiment, try Color by Number, style your card, visit your sky, see rankings and read a help card — 8 in all. Each pays 🪙20 once into the shared wallet, plus a 🪙100 graduation bonus for all 8. Things you already did are ticked automatically. The list can be collapsed, and dismissed after graduation.",
+keywords:"newbie quest 新手 任務 獎勵 coins"},
+{e:"🔢",cats:["play"],hot:true,title:"數字填色點玩？",titleEn:"How to play Color by Number",
+line:"揀顏色編號，滑動填滿像素圖。",lineEn:"Pick a colour number and slide to fill the pixel picture.",
+detail:"喺繪畫工坊撳「🔢 數字填色」（主頁都有入口）：揀一幅圖，再揀下面顏色編號，用手指滑動填色，填錯色唔會填入；一隻色填完會打勾並跳去下一隻。進度自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同 WhatsApp 分享，唔會入作品簿同排名。",
+detailEn:"In the Drawing Studio tap Color by Number (also on Home): pick a picture, pick a colour number, then slide to fill — wrong colours will not fill, and a finished colour gets a tick and jumps to the next. Progress saves automatically; first completion earns stardust. Finished pictures can be downloaded and shared, and are not added to the album or rankings.",
+keywords:"color by number colouring 填色 像素"},
+{e:"🤖",cats:["play"],title:"編程五種玩法",titleEn:"Five ways to code",
+line:"機械人、海龜、音樂、動畫、小遊戲製作。",lineEn:"Robot, turtle, music, animation and game maker.",
+detail:"編程頁有五種玩法：🤖 機械人闖關（30 關）、🐢 海龜畫圖、🎵 音樂創作、🎬 動畫故事、🎮 小遊戲製作。用積木指令砌程式，畫面會同時顯示真正嘅 Python 風格程式碼，過關有獎勵，自由創作可以儲存同發佈。",
+detailEn:"Coding has five modes: Robot levels (30), Turtle drawing, Music, Animation stories and Game maker. Build with blocks while real Python-style code is shown beside them; clearing levels earns rewards and free creations can be saved and published.",
+keywords:"coding robot turtle music animation game 編程 機械人 海龜"},
+{e:"🔬",cats:["play"],title:"科學實驗點做？",titleEn:"How science experiments work",
+line:"跟步驟做，寫低觀察先有獎勵。",lineEn:"Follow the steps and write your observation for rewards.",
+detail:"科學頁有真實小實驗同虛擬實驗，按年級分。跟住步驟做，之後寫低你觀察到咩（至少 10 個字）先計獎勵同發佈分。紅色標示嘅危險實驗唔好喺屋企模仿；要用熱水、火或者利器嗰啲，要有大人陪同。",
+detailEn:"Science has hands-on and virtual experiments by grade. Follow the steps, then write what you observed (at least 10 characters) to earn rewards and publishing score. Red-marked dangerous experiments must not be copied at home; anything with hot water, fire or sharp tools needs an adult.",
+keywords:"science experiment observation 科學 實驗 觀察"},
+{e:"📅",cats:["reward","play"],title:"每日任務",titleEn:"Daily Quests",
+line:"每日三個任務，連續完成有火苗。",lineEn:"Three quests a day; keep your streak flame alive.",
+detail:"每日有三個任務，涵蓋繪畫、編程同科學，每個完成領 🪙15 同 ✨5 星塵。連續多日全部完成，火苗數字會升；稱號加成有機會令金幣更多。任務每日自動輪換，今日做唔切聽日又有新嘅。",
+detailEn:"Three quests every day across drawing, coding and science, each paying 🪙15 and ✨5 stardust. Finish all three on consecutive days to grow your streak flame; title bonuses can boost coins. Quests rotate daily.",
+keywords:"daily quests 每日 任務 streak"},
+{e:"👨‍👩‍👧",cats:["parent","account"],hot:true,title:"家長睇：帳戶、雲端同步同私隱",titleEn:"For parents: account, cloud sync & privacy",
+line:"一個合併帳戶兩邊通用，進度自動同步。",lineEn:"One unified account for both apps, auto-synced.",
+detail:"小朋友用同一個合併帳戶（角色名＋密碼）登入魔法島同小樹苗，兩邊進度分開保存、金幣共用一個錢包（500 金幣 = 1 粒星塵）。進度自動同步雲端，換裝置登入就拎得返；MAKER1. 備份碼只作首次匯入同緊急備份。請提醒小朋友：密碼唔好話俾任何人知，備份碼只可自己保存或交管理員記錄，唔好喺即時通訊傳密碼或私人資料。",
+detailEn:"Children use one unified account (character name + password) for Magic Island and Little Sapling. Progress is kept separately per app, while coins share one wallet (500 coins = 1 stardust). Progress auto-syncs to the cloud, so logging in on another device restores it; MAKER1. backup codes are only for first import and emergencies. Please remind children never to share their password, keep backup codes private (or with the admin for records), and never send passwords or personal details in chat.",
+keywords:"parent account cloud privacy 家長 帳戶 雲端 私隱 密碼"},
+{e:"⏰",cats:["parent"],hot:true,title:"家長睇：遊玩時數點計？",titleEn:"For parents: how play time works",
+line:"每日免費 15 分鐘，做卷加時間，放置唔扣。",lineEn:"15 free minutes daily; papers add time; idle does not deduct.",
+detail:"魔法島有遊玩時數：每個角色每日免費 15 分鐘（跨日補返，唔累積），喺小樹苗完成一卷加 15 分鐘（雲端自動兌換，賺返嘅時數最多儲 120 分鐘）。只喺遊玩頁面、而且有操作嗰陣先倒數：連續 60 秒冇操作、切走 App 或鎖屏都唔扣。剩 5 分鐘同 1 分鐘會有提示；時數用完會鎖住遊玩頁面，主頁、星空、作品簿同帳戶照入得，未儲存畫布會保留。管理員衰魚不限時。",
+detailEn:"Magic Island limits play time: 15 free minutes per character per day (refilled daily, no rollover), plus 15 minutes for each Little Sapling paper completed (auto-redeemed via cloud; earned time banks up to 120 minutes). The clock only runs on play pages while the child is active — 60 seconds idle, switching apps or locking the screen does not deduct. Warnings appear at 5 and 1 minutes; when time runs out play pages lock, but Home, Sky, Gallery and Account stay open and unsaved canvas work is kept. The admin account is unlimited.",
+keywords:"parent play time limit 家長 時數 限制"},
+{e:"🛡️",cats:["parent"],hot:true,title:"家長睇：上傳畫作覆核",titleEn:"For parents: artwork upload review",
+line:"上傳畫作要管理員覆核先計獎勵同排名。",lineEn:"Uploaded art needs admin review before rewards and ranking.",
+detail:"小朋友上傳自己喺紙上畫嘅作品之後，作品會入雲端覆核隊列，等管理員衰魚覆核；覆核通過先計獎勵同入排名，每人最多 5 幅待覆核。只接受小朋友自己親手畫嘅作品：AI 生成／修改圖、別人嘅作品、名畫、卡通角色、描圖、截圖同網上圖片一律唔接受。補交創作過程相片時，唔好影到小朋友個樣同個人資料。覆核完成後雲端原圖會刪除，分享作品用 WhatsApp 群組，唔設公開作品牆。",
+detailEn:"When a child uploads a drawing made on paper, it enters the cloud review queue for the admin to check; rewards and ranking count only after approval, with at most 5 pending per person. Only the child's own hand-drawn work is accepted — AI-generated or AI-edited images, other people's work, famous paintings, cartoon characters, tracing, screenshots and web images are refused. Process photos must not show the child's face or personal details. After review the cloud original is deleted; sharing is via the WhatsApp group, with no public artwork wall.",
+keywords:"parent artwork review upload 家長 畫作 覆核 審核 AI"}
+];
+var tutState={cat:"all",q:"",open:{},cards:null};
+function collectTutCards(){
+/* 先用舊教學頁渲染一次，逐項讀返原有標題＋內容，確保冇刪走任何教學 */
+var legacy=[];
+try{
+if(typeof origTutorial==="function"){
+origTutorial();
+var app=document.querySelector("#app");
+if(app){
+var heads=app.querySelectorAll("h3");
+heads.forEach(function(h){
+var p=h.nextElementSibling;
+if(p&&p.tagName==="P")legacy.push({title:h.textContent.trim(),detail:p.textContent.trim()});
+});
+}
+}
+}catch(e){}
+var cards=legacy.map(function(item){
+var meta=tutMetaFor(item.title);
+var title=item.title.replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/,"").trim()||item.title;
+var first=item.detail.split(/[。！？]/)[0];
+return {e:meta?meta[1]:"📖",cats:meta?meta[2]:["play"],hot:false,
+title:title,titleEn:meta?meta[3]:title,
+line:meta?meta[4]:(first.length>44?first.slice(0,44)+"…":first),
+lineEn:meta?meta[5]:"",
+detail:item.detail,detailEn:"",keywords:meta?meta[6]:""};
+});
+/* 新卡放前（新手／填色／家長重點），其餘新卡跟舊卡之後 */
+var front=TUT_EXTRA.filter(function(c){return c.hot});
+var back=TUT_EXTRA.filter(function(c){return!c.hot});
+return front.concat(cards,back);
+}
+function tutCardHTML(card,idx){
+var isOpen=!!tutState.open[idx];
+var detail=en()?(card.detailEn||(typeof enTrText==="function"?enTrText(card.detail):card.detail)):card.detail;
+var catTags=card.cats.map(function(cid){
+var c=TUT_CATS.find(function(x){return x.id===cid});
+return c?'<span class="tut-tag">'+c.e+" "+esc2(L2(c.zh,c.en))+"</span>":"";
+}).join("");
+return '<article class="tut-card'+(card.hot?" hot":"")+'">'+
+'<button type="button" class="tut-top" aria-expanded="'+isOpen+'" onclick="tutToggle('+idx+')">'+
+'<span class="tut-emo" aria-hidden="true">'+card.e+'</span>'+
+'<span class="tut-tt"><b>'+(card.hot?"⭐ ":"")+esc2(L2(card.title,card.titleEn||card.title))+"</b>"+
+'<span class="tut-line">'+esc2(L2(card.line,card.lineEn||card.line))+"</span></span>"+
+'<span class="tut-arrow" aria-hidden="true">'+(isOpen?"▲":"▼")+"</span></button>"+
+catTags+
+(isOpen?'<div class="tut-detail">'+esc2(detail)+"</div>":"")+
+"</article>";
+}
+function tutListHTML(){
+var cards=tutState.cards||[];
+var shown=tutFilter(cards,tutState.cat,tutState.q);
+if(!shown.length)
+return '<p class="bold">🔍 '+L2("搵唔到相關教學卡，試下其他關鍵字或者分類啦。",
+"No help cards match — try another keyword or category.")+"</p>";
+return '<div class="tut-grid">'+shown.map(function(card){
+return tutCardHTML(card,cards.indexOf(card))}).join("")+"</div>";
+}
+function tutRenderList(){
+var el=document.querySelector("#tutList");if(el)el.innerHTML=tutListHTML();
+document.querySelectorAll(".tut-chip").forEach(function(ch){
+ch.classList.toggle("on",ch.dataset.cat===tutState.cat)});
+}
+window.tutSetCat=function(cat){tutState.cat=cat;tutRenderList()};
+window.tutSearch=function(v){tutState.q=v;tutRenderList()};
+window.tutToggle=function(idx){tutState.open[idx]=!tutState.open[idx];tutRenderList()};
+window.tutExpandAll=function(open){
+tutState.open={};
+if(open)(tutState.cards||[]).forEach(function(_,i){tutState.open[i]=true});
+tutRenderList();
+};
+var origTutorial=(typeof pageTutorial==="function")?pageTutorial:null;
+if(origTutorial){
+pageTutorial=function(){
+tutState.cards=collectTutCards();
+var cards=tutState.cards;
+var chips=TUT_CATS.map(function(c){
+var n=c.id==="all"?cards.length:
+cards.filter(function(x){return x.cats.includes(c.id)}).length;
+return '<button type="button" class="tut-chip'+(tutState.cat===c.id?" on":"")+
+'" data-cat="'+c.id+'" onclick="tutSetCat(\''+c.id+'\')">'+c.e+" "+
+esc2(L2(c.zh,c.en))+" ("+n+")</button>";
+}).join("");
+var feat=false;try{feat=typeof magicFeatureOn==="function"&&magicFeatureOn()}catch(e){}
+var wa="";
+try{if(typeof whatsappGroupBtn==="function")
+wa=whatsappGroupBtn("wa",L2("💬 開啟 WhatsApp 群組（同小樹苗小作文同一個）",
+"💬 Open WhatsApp group (same as Sapling essays)"))}catch(e){}
+document.querySelector("#app").innerHTML=
+'<section class="card"><div class="row"><h2 style="flex:1">📖 '+
+L2("教學圖文卡","Help Cards")+'</h2>'+
+'<button class="btn sm ghost" data-go="more">🧭 '+L2("返更多","Back to More")+"</button>"+
+'<button class="btn sm ghost" data-go="home">🏝️ '+L2("返主頁","Home")+"</button></div>"+
+'<p class="muted bold">'+L2("撳一張卡展開詳情；用分類或者搜尋（中英文都得）快啲搵到想睇嘅嘢。家長可以撳「👨‍👩‍👧 家長睇」睇帳戶、時數同畫作覆核。",
+"Tap a card to expand it. Use categories or search (Chinese or English) to find things fast. Parents: tap For parents for account, play time and artwork review.")+"</p>"+
+'<div class="tut-tools">'+
+'<input class="tut-search" type="search" value="'+esc2(tutState.q)+'" '+
+'placeholder="🔍 '+L2("搜尋教學：例如 星塵 / 時數 / stardust / review",
+"Search help: e.g. stardust / play time / 星塵 / 覆核")+'" '+
+'aria-label="'+L2("搜尋教學","Search help")+'" oninput="tutSearch(this.value)">'+
+'<div class="tut-chips" role="tablist">'+chips+"</div>"+
+'<div class="row"><button type="button" class="btn sm ghost" onclick="tutExpandAll(true)">'+
+L2("全部展開","Expand all")+'</button>'+
+'<button type="button" class="btn sm ghost" onclick="tutExpandAll(false)">'+
+L2("全部收起","Collapse all")+"</button></div></div>"+
+'<div id="tutList">'+tutListHTML()+"</div>"+
+'<div class="row" style="margin-top:16px;flex-wrap:wrap">'+
+(feat?'<button class="btn sun" onclick="magicRefreshRankings()">🔄 '+L2("刷新雲端排名","Refresh cloud rankings")+"</button>"+
+'<button class="btn grape" data-go="shop">🛍️ '+L2("去商店","Shop")+"</button>"+
+'<button class="btn" data-go="account">🪪 '+L2("帳戶・名片","Account & Card")+"</button>"
+:'<button class="btn wa" onclick="shareSaveWhatsApp()">💬 '+L2("分享備份碼","Share backup code")+"</button>"+
+'<button class="btn ghost" data-go="save">'+L2("去備份頁","Backup page")+"</button>")+
+wa+
+'<button class="btn ghost" data-go="more">🧭 '+L2("返更多","Back to More")+"</button>"+
+'<button class="btn ghost" data-go="home">🏝️ '+L2("返主頁","Home")+"</button>"+
+"</div></section>";
+};
+}
+
+/* ---------- ⭐ 高亮通告（中英）---------- */
+try{
+if(typeof ANNOUNCEMENTS!=="undefined"&&
+!ANNOUNCEMENTS.some(function(x){return x.id==="a62-newbie-tutorial"})){
+var ann={id:"a62-newbie-tutorial",date:"2026-12-20",
+title:"⭐🧭 新手任務清單＋📖 教學圖文卡登場！",
+titleEn:"⭐ [Highlighted] 🧭 Newbie Quest List + 📖 Help Cards are here!",
+body:"🧭 主頁新增「新手任務清單」：畫一幅畫、編程過一關、做科學實驗、數字填色試幾格、換名片造型、睇魔幻星空、睇朋友排名、睇教學卡，八個任務逐個做。每個完成領 🪙20（入共用錢包，只領一次），八個做晒再有畢業獎 🪙100！以前玩過嘅會自動打勾，唔使重做；清單可以收起，畢業之後可以唔再顯示。\n📖 教學頁改成圖文卡：每張卡有圖示、一句講晒，撳開先睇詳情，唔使再碌長文。上面有分類（全部／點玩／獎勵／帳戶／家長睇）同搜尋，中英文關鍵字都搵到。家長撳「👨‍👩‍👧 家長睇」，一次過睇帳戶雲端同步、遊玩時數同上傳畫作覆核。",
+bodyEn:"🧭 Home now has a Newbie Quest List: draw a picture, clear a coding level, do a science experiment, try Color by Number, style your card, visit your starry sky, see the rankings and read a help card — 8 quests in all. Each pays 🪙20 once into the shared wallet, plus a 🪙100 graduation bonus for all 8! Things you already did are ticked automatically. The list can be collapsed, and dismissed after graduation.\n📖 Help is now picture cards: each card has an icon and a one-line summary — tap to expand the details, no more long scrolling. Categories (All / How to play / Rewards / Account / For parents) and search work in Chinese and English. Parents: tap For parents for account cloud sync, play time and artwork upload review."};
+/* 置頂預熱通告（12/27 前）要保持第一，呢則排佢後面 */
+if(ANNOUNCEMENTS[0]&&ANNOUNCEMENTS[0].pinned)ANNOUNCEMENTS.splice(1,0,ann);
+else ANNOUNCEMENTS.unshift(ann);
+}
+}catch(e){}
 })();
 </script>
 
