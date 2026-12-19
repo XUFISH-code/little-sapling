@@ -822,7 +822,11 @@ body.ea-ny-look .title-tag.xmas{background:linear-gradient(90deg,#b91c1c,#e5b83b
 .ny-forest-decor svg{position:absolute;inset:0;width:100%;height:100%}
 .card-editor-bg{position:fixed;inset:0;z-index:99990;background:rgba(60,35,10,.55);overflow:auto;padding:12px;box-sizing:border-box}
 .card-editor{max-width:860px;margin:0 auto;background:var(--surface);color:var(--text);border-radius:20px;padding:1rem 1.1rem 1.4rem;box-shadow:0 12px 40px rgba(0,0,0,.3)}
-.card-editor-preview{position:sticky;top:0;z-index:5;background:var(--surface);padding:.4rem 0 .7rem}
+.card-editor-layout{display:block}
+.card-editor-preview{position:sticky;top:0;z-index:5;background:var(--surface);padding:.2rem 0 .4rem;min-width:0;max-height:196px;overflow:hidden;border-bottom:2px solid var(--border);margin-bottom:.8rem}
+.card-editor-preview .profile-card{transform:scale(.5);transform-origin:top center;margin-bottom:-52%}
+.card-editor-options{min-width:0}
+@media (max-width:760px){.card-editor-preview{max-height:158px}.card-editor-preview .profile-card{transform:scale(.44);margin-bottom:-58%}}
 .card-editor-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:.6rem;flex-wrap:wrap;background:var(--surface);padding:.7rem 0 .2rem;border-top:2px solid var(--border)}
 .card-deco{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .card-deco span{position:absolute;opacity:.5;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
@@ -12135,6 +12139,11 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+  {id:"2026-12-19-card-editor-preview-fix",date:"2026年12月19日",
+   title:"🪪【即時更新】修改名片預覽唔再遮住選項",
+   titleEn:"🪪 Card editor preview no longer covers the options",
+   items:["修改名片介面改版：同魔法島一樣：預覽縮細固定喺上面，選擇喺下面清楚露出，唔會俾名片預覽遮住晒。改邊樣仍然即時預覽，儲存先生效。"],
+   itemsEn:["The card editor is rearranged: like Magic Island: the preview is compact and fixed at the top with options clearly visible below. Changes still preview live and apply only when saved."]},
   {id:"2026-12-19-card-me-one-entry",date:"2026年12月19日",
    title:"🪪【即時更新】名片同「我的」正式融合做一個入口",
    titleEn:"🪪 Profile card and Me are now one entry",
@@ -35084,9 +35093,9 @@ function meHtml(u){
       '<h2 style="flex:1;margin:.2rem 0">✏️ 修改名片</h2>'+
       '<button type="button" class="btn btn-ghost" data-card-edit-cancel>取消</button>'+
       '<button type="button" class="btn btn-accent" data-card-edit-save>💾 儲存名片</button></div>'+
-      '<p class="dim small" style="line-height:1.7;margin:.4rem 0 .6rem">上面係即時預覽（model）：改邊樣即刻見到。撳「儲存名片」先真正生效；撳「取消」會放棄今次修改。</p>'+
-      '<div class="card-editor-preview">'+profileCardHtml(previewUser,true)+"</div>"+
-      '<div class="stack" style="margin-top:.8rem">'+cardEditorHtml(u,ui.cardDraft)+"</div>"+
+      '<p class="dim small" style="line-height:1.7;margin:.4rem 0 .6rem">預覽同選擇分開顯示，唔會遮住選項：改邊樣即刻見到。撳「儲存名片」先真正生效；撳「取消」會放棄今次修改。</p>'+
+      '<div class="card-editor-layout"><div class="card-editor-preview" aria-label="名片即時預覽">'+profileCardHtml(previewUser,true)+"</div>"+
+      '<div class="card-editor-options stack">'+cardEditorHtml(u,ui.cardDraft)+"</div></div>"+
       '<div class="card-editor-bar">'+
       '<button type="button" class="btn btn-ghost flex1" data-card-edit-cancel>取消，唔儲存</button>'+
       '<button type="button" class="btn btn-accent flex1" data-card-edit-save>💾 儲存名片</button>'+

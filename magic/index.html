@@ -315,8 +315,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--teal)}
 .nc-stickers small{font-size:.85rem}
 @keyframes floaty{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(5deg)}}
 /* 名片角色編輯器：黏性即時預覽＋選項格 */
-.look-preview{position:sticky;top:88px;z-index:6;display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#1b2160,#4a3a8f);color:#fff;border:3px solid #fff;border-radius:20px;padding:8px 14px 8px 8px;box-shadow:var(--shadow);margin-top:10px}
-.look-preview .lp-char{width:96px;flex:none;animation:charFloat 3.6s ease-in-out infinite}
+.look-preview{position:sticky;top:-20px;z-index:6;display:flex;gap:10px;align-items:center;background:linear-gradient(135deg,#1b2160,#4a3a8f);color:#fff;border:3px solid #fff;border-radius:18px;padding:4px 12px 4px 4px;box-shadow:var(--shadow);margin-top:8px;max-height:86px;overflow:hidden}
+.look-preview .lp-char{width:64px;flex:none;animation:charFloat 3.6s ease-in-out infinite}
 .look-preview .lp-char svg{width:100%;height:auto;display:block}
 .look-preview .lp-txt{flex:1;min-width:0;font-weight:800;font-size:.9rem;line-height:1.5}
 .look-sec{margin-top:20px}
@@ -330,7 +330,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--teal)}
 .look-swatch{background:#f7fbff;border:2.5px solid var(--line);border-radius:16px;padding:8px 4px 7px;font-weight:900;font-size:.82rem;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 .look-swatch i{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);font-size:.95rem}
 .look-swatch.on{background:#e9e5ff;border-color:var(--grape);box-shadow:0 0 0 2px var(--grape) inset;color:#3d2f8f}
-@media(max-width:560px){.look-preview{top:84px}.look-preview .lp-char{width:80px}.look-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}}
+@media(max-width:560px){.look-preview{top:-20px}.look-preview .lp-char{width:56px}.look-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}}
 @media(prefers-reduced-motion:reduce){.nc-char,.look-preview .lp-char,.char-spark,.nc-stickers span{animation:none}}
 .swatchrow{display:flex;gap:8px;flex-wrap:wrap}
 .qrimg{max-width:300px;width:100%;border-radius:16px;border:2px solid var(--line);display:block;margin:10px auto;background:#fff}
@@ -882,6 +882,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id":"a52-card-editor-preview-fix","date":"2026-12-19","title":"🪪【即時更新】修改名片預覽唔再遮住選項","body":"修改名片介面改版：即時預覽縮細固定喺上面，完整名片預覽收埋喺「睇完整名片預覽」入面，撳開先顯示，選擇喺下面清楚露出，唔會俾預覽遮住晒。改邊樣仍然即時預覽，儲存先生效。","bodyEn":"The card editor is rearranged: the live preview is compact at the top and the full card preview is folded away until tapped, so options stay clearly visible below. Changes still preview live and apply only when saved.","titleEn":"🪪 Card editor preview no longer covers the options"},
 {"id":"a51-shop-open-now","date":"2026-12-19","title":"🛍️🪪【即時更新】商店＋名片融合提前開通：所有人即刻用到","body":"唔使等 12 月 27 日：「商店」頁今日起所有人即刻用到，喺「更多 → 商店」入去。金幣買星塵（500 金幣 = 1 粒星塵，同小樹苗共用錢包）、貼紙購買、稱號／頭像解鎖、聖誕兌換全部集中喺商店。\n「獎勵」頁保留已擁有、裝備同徽章，唔再重複購買入口；舊收藏永久保留。\n🪪 帳戶同名片融合頁面亦即刻俾所有人用：去「更多 → 帳戶・名片」，撳「修改名片」先彈編輯介面，即時預覽，儲存／取消清清楚楚。元旦配件、元旦限定兌換同其他 12 月 27 日新功能照原定日期開通。","bodyEn":"No need to wait until 27 December: the Shop is open to everyone from today under More → Shop. Buy stardust with coins (500 coins = 1 stardust, shared wallet with Sapling), buy stickers, unlock titles and avatars, and redeem Christmas items, all in the Shop.\nRewards keeps owned items, equipping and badges, without duplicate buying entries. Old collections are kept forever.\n🪪 The merged Account & Card page is also open to everyone now: go to More → Account & Card, tap Edit card for the editor with live preview, then save or cancel. New Year accessories, New Year redemption and the other 27 December features still open on their original date.","titleEn":"🛍️🪪 Shop and merged profile card are open now for everyone"},
 {"id":"a50-invite-qr-rewards","date":"2026-12-19","title":"🎁【即時更新】名片加邀請 QR：朋友註冊成功，雙方有獎勵","body":"去帳戶・名片下面就有你專屬嘅「🎁 邀請朋友 QR」，亦可以複製魔法島／小樹苗邀請連結，或者用 WhatsApp／分享掣傳俾朋友；魔法島同小樹苗名片都有，邀請碼共通。\n朋友掃 QR 或者撳連結，註冊全新合併帳戶成功：你即得 🪙200 金幣＋✨2 星塵，朋友得 🪙100 金幣＋✨1 星塵。每人最多 30 次有獎邀請；已登入、舊帳戶或者自己邀請自己唔計。\n獎勵會喺名片邀請區入帳同顯示成功邀請次數、累計獎勵同最近加入嘅朋友。金幣入共用錢包，星塵入魔法島；如果錢包未同步或者魔法島未有進度，獎勵會先保留待領，齊全後撳「領取／刷新獎勵」就入到，唔會唔見。","bodyEn":"Your Account & Card page now has your own Invite friends QR, with Magic Island and Sapling invite links you can copy or share through WhatsApp. Both apps share the same invite code.\nWhen a friend scans the QR or taps the link and registers a brand-new merged account, you get 🪙200 coins + ✨2 stardust and your friend gets 🪙100 coins + ✨1 stardust. Up to 30 rewarded invites per person; existing accounts and self-invites do not count.\nRewards are credited in the invite area on your card, with your invite count, total earned and recent friends. Coins go to the shared wallet and stardust to Magic Island; if either is not ready yet, the reward stays pending until you tap Claim / refresh rewards.","titleEn":"🎁 Invite QR on your profile card: both friends get rewards"},
 {"id": "a49-chat-online-list", "date": "2026-12-19", "title": "🟢【即時更新】即時通訊加在線名單：睇到邊個上線", "body": "撳 💬 即時通訊 →「👥 朋友」，頂部新增「🟢 在線名單」：邊個而家開緊魔法島／小樹苗一目了然，朋友掣亦會顯示在線人數。在線名單入面可以直接撳「➕ 加好友」送申請；已經係朋友嘅可以即刻撳「私訊」。魔法島同小樹苗在線名單共通。", "bodyEn": "Tap 💬 chat, then Friends: the new Online list shows who is in Magic Island or Little Sapling right now, with the online count on the Friends button. Add friends or message existing friends directly from the list. The online list is shared across both apps.", "titleEn": "🟢 Chat online list is live"},
@@ -3170,7 +3171,7 @@ function renderCardEditor(keepScroll){
   <div class="lp-char">${characterSVG(cardDraftFake(a,d),{decor:true})}</div>
   <div class="lp-txt">✨ ${L("即時預覽（未儲存）","Live preview (unsaved)")}<br>${esc(lookSummary(cardDraftFake(a,d)))}</div>
  </div>
- <div style="margin-top:12px">${namecardHTML(cardDraftFake(a,d))}</div>
+ <details style="margin-top:10px"><summary style="font-weight:900;cursor:pointer;padding:8px 2px">🪪 ${L("睇完整名片預覽（撳開先顯示，唔遮選項）","Full card preview (tap to open, never covers options)")}</summary><div style="margin-top:8px">${namecardHTML(cardDraftFake(a,d))}</div></details>
  <div class="look-sec"><h3>🧑 ${L("角色外觀","Appearance")}</h3>
   <div class="look-lab">${L("性別","Gender")}</div>
   <div class="look-grid"><button class="look-opt ${d.gender!=="girl"?"on":""}" onclick="setCardDraft('gender','boy')"><span class="emo">👦</span>${L("男生","Boy")}</button>
