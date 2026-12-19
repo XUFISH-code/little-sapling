@@ -213,6 +213,15 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_friendships_b ON chat_friendships(user_b, status)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_reports (" +
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER NOT NULL, room TEXT NOT NULL, " +
+    "reporter_key TEXT NOT NULL, reporter_name TEXT NOT NULL, " +
+    "reported_key TEXT NOT NULL, reported_name TEXT NOT NULL, body TEXT NOT NULL, " +
+    "reason TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', " +
+    "created_at INTEGER NOT NULL, reviewed_at INTEGER)").run();
+  await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_reports_status ON chat_reports(status, created_at)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
@@ -1408,9 +1417,16 @@ async function handleChatState(request, env, url) {
     }
     unread[r.room] = r.n; total += r.n;
   }
-  return json({ ok: true, me: { key: me.name_key, name: me.name }, users,
+  let pendingReports = 0;
+  if (me.name_key === ADMIN_NAME_KEY) {
+    const rr = await db.prepare(
+      "SELECT COUNT(*) AS n FROM chat_reports WHERE status = 'pending'").first();
+    pendingReports = rr ? Number(rr.n || 0) : 0;
+  }
+  return json({ ok: true, me: { key: me.name_key, name: me.name,
+                isAdmin: me.name_key === ADMIN_NAME_KEY }, users,
                 friends: users, incoming, outgoing,
-                pendingRequests: incoming.length,
+                pendingRequests: incoming.length, pendingReports,
                 unread, totalUnread: total });
 }
 async function handleChatFriendRequest(request, env) {
@@ -1562,6 +1578,305 @@ async function handleChatDelete(request, env) {
   return json({ ok: true });
 }
 
+
+/* ---------- 舉報訊息（只有被舉報嗰句俾衰魚睇，唔公開私訊） ---------- */
+async function handleChatReport(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const a = await chatAuth(request, env, body, null);
+  if (a.error) return a.error;
+  const me = a.account;
+  const id = parseInt(body.id, 10);
+  if (!id) return err("訊息編號唔正確。", 400);
+  const msg = await env.DB.prepare(
+    "SELECT id, room, sender_key, sender_name, app, body, created_at " +
+    "FROM chat_messages WHERE id = ?").bind(id).first();
+  if (!msg) return err("搵唔到呢句訊息，可能已經刪除咗。", 404);
+  if (msg.sender_key === me.name_key) return err("唔可以舉報自己嘅訊息。", 400);
+  if (!chatRoomAllowed(msg.room, me.name_key))
+    return err("只可以舉報你睇到嘅訊息。", 403);
+  const reason = String(body.reason == null ? "" : body.reason)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 200);
+  const dup = await env.DB.prepare(
+    "SELECT id FROM chat_reports WHERE message_id = ? AND reporter_key = ? AND status = 'pending'")
+    .bind(id, me.name_key).first();
+  if (dup) return json({ ok: true, duplicate: true, id: dup.id,
+    message: "你已經舉報咗呢句訊息，管理員會處理。" });
+  const now = Date.now();
+  const ins = await env.DB.prepare(
+    "INSERT INTO chat_reports (message_id, room, reporter_key, reporter_name, " +
+    "reported_key, reported_name, body, reason, status, created_at, reviewed_at) " +
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL)")
+    .bind(id, msg.room, me.name_key, me.name, msg.sender_key, msg.sender_name,
+      msg.body, reason, now).run();
+  return json({ ok: true, id: ins && ins.meta ? ins.meta.last_row_id : null,
+    message: "已舉報，管理員衰魚會睇被舉報嗰句同處理。" });
+}
+async function adminAccount(request, env, url) {
+  const app = appOf(null, url) || "sapling";
+  const account = await authenticate(request, env.DB, app);
+  if (!account || account.name_key !== ADMIN_NAME_KEY) return null;
+  return account;
+}
+async function handleAdminReports(request, env, url) {
+  if (!(await adminAccount(request, env, url)))
+    return err("只有衰魚可以睇舉報。", 403);
+  const rows = await env.DB.prepare(
+    "SELECT id, message_id, room, reporter_name, reported_name, body, reason, " +
+    "status, created_at, reviewed_at FROM chat_reports " +
+    "ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100").all();
+  const reports = (rows.results || []).map((r) => ({
+    id: r.id, messageId: r.message_id,
+    roomType: r.room === "lobby" ? "lobby" : "dm",
+    reporterName: r.reporter_name, reportedName: r.reported_name,
+    body: r.body, reason: r.reason, status: r.status,
+    createdAt: r.created_at, reviewedAt: r.reviewed_at,
+  }));
+  return json({ ok: true, reports,
+    pending: reports.filter((r) => r.status === "pending").length });
+}
+async function handleAdminReportReview(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return err("請求格式唔正確。", 400);
+  const app = appOf(body, null) || "sapling";
+  const account = await authenticate(request, env.DB, app);
+  if (!account || account.name_key !== ADMIN_NAME_KEY)
+    return err("只有衰魚可以處理舉報。", 403);
+  const id = parseInt(body.id, 10);
+  const action = String(body.action || "");
+  if (!id || !["resolve", "dismiss", "delete-message"].includes(action))
+    return err("舉報操作唔正確。", 400);
+  const report = await env.DB.prepare(
+    "SELECT id, message_id, status FROM chat_reports WHERE id = ?").bind(id).first();
+  if (!report) return err("搵唔到呢宗舉報。", 404);
+  if (action === "delete-message") {
+    await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?")
+      .bind(report.message_id).run();
+  }
+  const status = action === "dismiss" ? "dismissed" : "resolved";
+  await env.DB.prepare(
+    "UPDATE chat_reports SET status = ?, reviewed_at = ? WHERE id = ?")
+    .bind(status, Date.now(), id).run();
+  return json({ ok: true, status, deletedMessage: action === "delete-message" });
+}
+
+/* ---------- 衰魚睇其他玩家進度（只回摘要，唔回原始 snapshot／密碼資料） ---------- */
+function num(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+function countKeys(v) {
+  if (Array.isArray(v)) return v.length;
+  if (v && typeof v === "object")
+    return Object.values(v).filter((x) => x && x !== 0).length;
+  return 0;
+}
+function saplingProgressSummary(row) {
+  if (!row) return null;
+  const out = { exists: true, version: row.version, createdAt: row.created_at,
+    updatedAt: row.updated_at, savedAt: snapshotSavedAt(row.snapshot) || null,
+    grade: null, exams: 0, avgScore: 0, bestScore: 0, passCount: 0,
+    xp: 0, level: 1, subjects: {}, lastExamAt: 0, treeGrowth: null,
+    forestTrees: null, readable: false };
+  try {
+    const snap = JSON.parse(row.snapshot);
+    let stateB64 = String(snap.state || "").replace(/-/g, "+").replace(/_/g, "/");
+    while (stateB64.length % 4) stateB64 += "=";
+    const bytes = b64ToBytes(stateB64);
+    let pos = 0;
+    const bad = () => { throw new Error("bad"); };
+    const getVarint = () => {
+      let result = 0, shift = 1;
+      for (let i = 0; i < 7; i++) {
+        if (pos >= bytes.length) bad();
+        const b = bytes[pos++];
+        result += (b & 127) * shift;
+        if (!(b & 128)) return result;
+        shift *= 128;
+      }
+      bad();
+    };
+    const getStr = () => {
+      const len = getVarint();
+      if (len > 200 || pos + len > bytes.length) bad();
+      let s = "";
+      for (let i = 0; i < len; i++) s += String.fromCharCode(bytes[pos++]);
+      try { return decodeURIComponent(escape(s)); } catch (e) { bad(); }
+    };
+    const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(x)));
+    const formatVer = bytes.length ? bytes[pos++] : 0;
+    if (![2, 3, 4].includes(formatVer)) bad();
+    getVarint(); // savedAt
+    const userCount = getVarint();
+    if (userCount < 1 || userCount > 50) bad();
+    const users = [];
+    for (let i = 0; i < userCount; i++) {
+      const name = getStr().slice(0, 12) || "考生";
+      const ai = getVarint(); if (!ai) getStr();
+      const ci = getVarint(); if (!ci) getStr();
+      const gradeRaw = getVarint();
+      getVarint(); // title index
+      users.push({ name, grade: gradeRaw === 8 ? 8 : clamp(gradeRaw, 1, 6) });
+    }
+    const meIdx = users.findIndex((u) => nameKey(u.name) === row.name_key);
+    const targetIdx = meIdx >= 0 ? meIdx : 0;
+    out.grade = users[targetIdx] ? users[targetIdx].grade : null;
+    getVarint(); // current user index
+    const attemptCount = getVarint();
+    if (attemptCount > 2000) bad();
+    const subjects = ["zh", "en", "math", "gs"];
+    const bonus = (score) => score === 100 ? 25 : score >= 90 ? 15 : score >= 60 ? 10 : 0;
+    let scoreSum = 0, tsMs = 0;
+    for (let i = 0; i < attemptCount; i++) {
+      const userIdx = getVarint(); if (userIdx >= users.length) bad();
+      const gs = getVarint();
+      const correctRaw = getVarint();
+      const total = clamp(getVarint(), 1, 30);
+      const chTotal = clamp(getVarint(), 0, 30);
+      const chCorrectRaw = getVarint();
+      getVarint(); getVarint(); // level, duration
+      tsMs += getVarint();
+      const flags = getVarint();
+      const correct = Math.min(total, correctRaw);
+      const chCorrect = Math.min(chTotal, chCorrectRaw);
+      const score = (flags & 1) ? clamp(getVarint(), 0, 100)
+        : Math.round(correct / total * 100);
+      let xp;
+      if (formatVer === 2) xp = score + (score >= 60 ? 20 : 0) + chCorrect * 3;
+      else if (formatVer === 3) xp = score + (score >= 60 ? 20 : 0) + chCorrect * 3;
+      else xp = score + (score >= 60 ? 20 : 0) + chCorrect * 10;
+      if (flags & 2) { getVarint(); xp = clamp(getVarint(), 0, 1000); }
+      if (userIdx !== targetIdx) continue;
+      const subject = gs === 32 ? "sci" : subjects[gs % 4];
+      out.exams++; scoreSum += score; out.xp += xp;
+      out.bestScore = Math.max(out.bestScore, score);
+      if (score >= 60) out.passCount++;
+      out.lastExamAt = Math.max(out.lastExamAt, clamp(tsMs, 0, 4102444800000));
+      const st = out.subjects[subject] ||
+        (out.subjects[subject] = { exams: 0, scoreSum: 0, avgScore: 0, bestScore: 0 });
+      st.exams++; st.scoreSum += score;
+      st.bestScore = Math.max(st.bestScore, score);
+    }
+    out.avgScore = out.exams ? Math.round(scoreSum / out.exams) : 0;
+    for (const st of Object.values(out.subjects)) {
+      st.avgScore = st.exams ? Math.round(st.scoreSum / st.exams) : 0;
+      delete st.scoreSum;
+    }
+    let level = 1, rem = out.xp, needed = 200;
+    while (rem >= needed) { rem -= needed; level++; needed = 200 + (level - 1) * 100; }
+    out.level = level;
+    // 跳過兌換記錄，讀樹苗成長（有就顯示，讀唔到唔影響考試摘要）
+    try {
+      const redCount = getVarint();
+      if (redCount > 500) bad();
+      for (let i = 0; i < redCount; i++) { getVarint(); getVarint(); }
+      if (pos < bytes.length && getVarint() === 1) {
+        for (let i = 0; i < users.length; i++) {
+          const growth = clamp(getVarint(), 0, 100000);
+          for (let k = 0; k < 14; k++) getVarint();
+          if (i === targetIdx) out.treeGrowth = growth;
+        }
+      }
+    } catch (e) { /* 尾段唔完整照出考試摘要 */ }
+    out.readable = true;
+  } catch (e) { out.readable = false; }
+  return out;
+}
+function magicProgressSummary(row) {
+  if (!row) return null;
+  const out = { exists: true, version: row.version, createdAt: row.created_at,
+    updatedAt: row.updated_at, savedAt: snapshotSavedAt(row.snapshot) || null,
+    grade: null, xp: 0, coins: 0, stardust: 0, stars: 0, skyGrowth: 0,
+    counts: {}, published: 0, publishedByType: {}, publishedScore: 0,
+    badges: 0, titles: 0, stickers: 0, drawDone: 0, codeDone: 0, sciDone: 0,
+    readable: false };
+  try {
+    const a = JSON.parse(row.snapshot).account || {};
+    out.grade = num(a.g) || null;
+    out.xp = num(a.xp); out.coins = num(a.coins);
+    out.stardust = num(a.nut); out.stars = num(a.stars);
+    out.skyGrowth = num(a.sky);
+    out.counts = (a.counts && typeof a.counts === "object") ? {
+      draw: num(a.counts.draw), code: num(a.counts.code), sci: num(a.counts.sci),
+      activities: num(a.counts.activities), saves: num(a.counts.saves),
+      pub: num(a.counts.pub),
+    } : {};
+    const published = Array.isArray(a.published) ? a.published : [];
+    out.published = published.length;
+    for (const w of published) {
+      const type = String((w && (w.type || w.kind || w.category)) || "other").slice(0, 30);
+      out.publishedByType[type] = (out.publishedByType[type] || 0) + 1;
+      out.publishedScore += num(w && w.score);
+    }
+    out.badges = countKeys(a.badges);
+    out.titles = countKeys(a.titles);
+    out.stickers = countKeys(a.stickers);
+    out.drawDone = countKeys(a.drawDone);
+    out.codeDone = countKeys(a.codeStars);
+    out.sciDone = countKeys(a.sciDone);
+    out.readable = true;
+  } catch (e) { out.readable = false; }
+  return out;
+}
+async function handleAdminPlayerProgress(request, env, url) {
+  if (!(await adminAccount(request, env, url)))
+    return err("只有衰魚可以睇其他玩家進度。", 403);
+  const db = env.DB;
+  const [sapRes, magRes, walletRes, presRes, artRes, friendRes, reportRes] =
+    await Promise.all([
+      db.prepare("SELECT name_key, name, snapshot, version, created_at, updated_at " +
+        "FROM accounts ORDER BY updated_at DESC LIMIT 500").all(),
+      db.prepare("SELECT name_key, name, snapshot, version, created_at, updated_at " +
+        "FROM accounts_magic ORDER BY updated_at DESC LIMIT 500").all(),
+      db.prepare("SELECT name_key, coins, updated_at FROM wallets").all(),
+      db.prepare("SELECT name_key, app, last_seen FROM chat_presence").all(),
+      db.prepare("SELECT owner, status, COUNT(*) AS n FROM artworks GROUP BY owner, status").all(),
+      db.prepare("SELECT user_a, user_b FROM chat_friendships WHERE status = 'accepted'").all(),
+      db.prepare("SELECT reported_key, COUNT(*) AS n FROM chat_reports " +
+        "WHERE status = 'pending' GROUP BY reported_key").all(),
+    ]);
+  const players = new Map();
+  const ensure = (key, name) => {
+    if (!players.has(key)) players.set(key, { key, name, sapling: null, magic: null,
+      walletCoins: null, online: false, lastSeen: 0, lastApp: null,
+      artworks: { pending: 0, approved: 0, rejected: 0, other: 0 },
+      friends: 0, pendingReportsAgainst: 0, lastSyncAt: 0 });
+    const p = players.get(key);
+    if (name) p.name = name;
+    return p;
+  };
+  for (const r of sapRes.results || []) {
+    const p = ensure(r.name_key, r.name);
+    p.sapling = saplingProgressSummary(r);
+    p.lastSyncAt = Math.max(p.lastSyncAt, r.updated_at || 0);
+  }
+  for (const r of magRes.results || []) {
+    const p = ensure(r.name_key, r.name);
+    p.magic = magicProgressSummary(r);
+    p.lastSyncAt = Math.max(p.lastSyncAt, r.updated_at || 0);
+  }
+  for (const r of walletRes.results || []) ensure(r.name_key).walletCoins = r.coins;
+  const now = Date.now();
+  for (const r of presRes.results || []) {
+    const p = ensure(r.name_key);
+    p.lastSeen = r.last_seen || 0; p.lastApp = r.app;
+    p.online = now - p.lastSeen < 45000;
+  }
+  for (const r of artRes.results || []) {
+    const p = ensure(r.owner);
+    if (["pending", "approved", "rejected"].includes(r.status))
+      p.artworks[r.status] += Number(r.n || 0);
+    else p.artworks.other += Number(r.n || 0);
+  }
+  for (const r of friendRes.results || []) {
+    ensure(r.user_a).friends++; ensure(r.user_b).friends++;
+  }
+  for (const r of reportRes.results || [])
+    ensure(r.reported_key).pendingReportsAgainst = Number(r.n || 0);
+  const list = [...players.values()]
+    .filter((p) => p.sapling || p.magic)
+    .sort((a, b) => (b.online - a.online) || (b.lastSyncAt - a.lastSyncAt) ||
+      String(a.name).localeCompare(String(b.name)));
+  return json({ ok: true, players: list, total: list.length, now });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -1611,6 +1926,10 @@ export async function onRequest(context) {
     if (path === "/api/chat/delete" && request.method === "POST") return handleChatDelete(request, env);
     if (path === "/api/chat/friend/request" && request.method === "POST") return handleChatFriendRequest(request, env);
     if (path === "/api/chat/friend/respond" && request.method === "POST") return handleChatFriendRespond(request, env);
+    if (path === "/api/chat/report" && request.method === "POST") return handleChatReport(request, env);
+    if (path === "/api/admin/reports" && request.method === "GET") return handleAdminReports(request, env, url);
+    if (path === "/api/admin/reports/review" && request.method === "POST") return handleAdminReportReview(request, env);
+    if (path === "/api/admin/player-progress" && request.method === "GET") return handleAdminPlayerProgress(request, env, url);
     return err("搵唔到呢個雲端功能。", 404);
   } catch (e) {
     // 不把內部錯誤或任何憑證寫入回覆
