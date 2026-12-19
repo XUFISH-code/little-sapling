@@ -12117,11 +12117,12 @@ render();
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
   {id:"2026-12-19-ny-page-look-toggle-fix",date:"2026年12月19日",
-   title:"🎆 元旦活動版切換修正：所有頁面變新年版，唔見聖誕元素",
+   title:"🎆🎄 活動版三揀一：聖誕版／元旦版／正常版隨時切換",
    items:["之前撳「活動版」只係加咗少少金色陰影，成頁睇落冇變，已經修正。",
      "而家撳「🎆 活動版」所有頁面即刻變新年版：深藍煙花夜空、金邊卡片、紅金底部導航、元旦橫額同彩紙星光；聖誕雪花、聖誕橫額、聖誕音樂掣同聖誕兌換區全部唔會出現，全部新年。小樹苗同森林同時換元旦造型。",
      "撳「🌳 正常版」即刻回復原貌；森林旁邊同元旦活動面板兩個掣已經同步，撳邊個都一樣。衰魚先行即刻用到；其他用戶 12 月 27 日元旦活動開始後一樣可以切換。",
-     "🏅 舊活動限定收藏唔會消失：已兌換嘅徽章、稱號、貼紙同成就永久保留，活動版頁面只係唔顯示舊活動元素，切返正常版隨時睇返。"]},
+     "🏅 舊活動限定收藏唔會消失：已兌換嘅徽章、稱號、貼紙同成就永久保留，活動版頁面只係唔顯示舊活動元素，切返正常版隨時睇返。",
+     "🎄 想轉返聖誕活動版都得：森林旁邊同元旦活動面板都有「🎄 聖誕版｜🎆 元旦版｜🌳 正常版」三揀一，撳邊版成頁即刻跟住轉，選擇會記住。"]},
   {id:"2026-12-19-chat-unread-red-dot",date:"2026年12月19日",
    title:"🔴 即時通訊未睇訊息紅點提示",
    items:["有未睇訊息嗰陣，💬 小圓圈會顯示紅色數字徽章；大堂、朋友同舉報分頁亦會有紅點同未睇數量。",
@@ -23385,7 +23386,8 @@ function renderMain(){
   }
   deviceAutoSave(false); /* 進度有變就自動存入裝置，更新頁面唔遺失 */
   /* 撳咗元旦活動版：所有頁面新年版，聖誕 class 同元素全部收起 */
-  document.body.classList.toggle("xmas",xmasActive()&&!nyPageLookOn());
+  document.body.classList.toggle("xmas",xmasPageLookOn()||
+    (xmasActive()&&treeLookPref()==="normal"));
   document.body.classList.toggle("ea-ny-look",nyPageLookOn());
   var u=currentUser();
   if(ui.lockedPick&&S.users.length){
@@ -25167,7 +25169,7 @@ function xmasSnowHtml(){
     }
     return ny+"</div>";
   }
-  if(!xmasActive())return"";
+  if(!xmasActive()&&!xmasPageLookOn())return"";
   var h='<div class="xmas-snow" aria-hidden>';
   for(var i=0;i<36;i++){
     h+='<span style="left:'+((i*37+11)%100)+"%;font-size:"+(11+(i%4)*5)+
@@ -25259,7 +25261,12 @@ function xmasBannerHtml(u){
       "</section>";
   }
   var st=xmasState();
-  if(st==="ended")return"";
+  if(st==="ended"){
+    if(!xmasPageLookOn())return"";
+    return '<section class="xmas-banner" aria-label="聖誕活動版">'+
+      '<p style="margin:0;font-size:1.2rem;font-weight:900">🎄🎅 聖誕活動版</p>'+
+      '<p class="small" style="margin:.4rem 0 0;line-height:1.8">成頁換上聖誕造型同飄雪。限定收藏永久保留，喺「獎勵」頁睇返；想轉新年版，森林旁邊撳「🎆 元旦版」。</p></section>';
+  }
   var head,sub;
   if(st==="upcoming"){
     head="🎄 聖誕限定活動即將開始！";
@@ -31882,13 +31889,30 @@ function writeTreeLookStore(store){
   treeLookStoreCache=store;
   try{localStorage.setItem(TREE_LOOK_KEY,JSON.stringify(store));}catch(e){}
 }
-function validTreeLook(v){return v==="normal"?"normal":"event";}
+function validTreeLook(v){
+  return v==="normal"||v==="christmas"||v==="newyear"?v:"event";
+}
+function defaultTreeLook(){
+  if(newYearTreeActive())return "newyear";
+  if(xmasActive())return "christmas";
+  return "normal";
+}
+function availableTreeLooks(){
+  var out=[];
+  if(xmasActive()||newYearTreeActive())out.push("christmas");
+  if(newYearTreeActive())out.push("newyear");
+  if(out.length)out.push("normal");
+  return out;
+}
 function treeLookPref(){
   var u=(typeof navUser==="function")?navUser():null;
   var key=u?userNameKey(u.name):null;
   var store=readTreeLookStore();
-  if(key&&store.users[key])return validTreeLook(store.users[key]);
-  return validTreeLook(store.device);
+  var raw=key&&store.users[key]?validTreeLook(store.users[key])
+    :validTreeLook(store.device);
+  /* 舊版只記「event」：按而家進行緊嘅活動解讀，之後用戶
+     明確揀聖誕／元旦／正常就會記住嗰一版。 */
+  return raw==="event"?defaultTreeLook():raw;
 }
 function setTreeLook(look){
   look=validTreeLook(look);
@@ -31918,8 +31942,16 @@ function deleteTreeLook(name){
    揀咗正常版就當冇主題，中央樹、森林小樹、場景同標示
    全部一齊回復原貌。 */
 function activeTreeTheme(){
-  if(treeLookPref()==="normal")return null;
-  return eventTreeTheme();
+  var look=treeLookPref();
+  if(look==="christmas"&&availableTreeLooks().indexOf("christmas")>=0)
+    return {id:"christmas",name:"聖誕",emoji:"🎄"};
+  if(look==="newyear"&&newYearTreeActive())
+    return {id:"newyear",name:"元旦",emoji:"🎆"};
+  return null;
+}
+function xmasPageLookOn(){
+  var th=activeTreeTheme();
+  return !!(th&&th.id==="christmas");
 }
 /* 元旦活動版唔止棵樹，成頁都要轉：森林旁邊掣同元旦面板掣
    共用同一個選擇。之前兩個掣各自記一份（treeLook 同
@@ -31927,20 +31959,23 @@ function activeTreeTheme(){
    之後仲俾 overlay 嘅 applyNyLook 用舊值覆蓋返，所以
    「撳咗活動版頁面冇變」。而家撳邊邊都同步兩份。 */
 function nyPageLookOn(){
-  var ev=eventTreeTheme();
-  return !!(ev&&ev.id==="newyear"&&treeLookPref()==="event");
+  var th=activeTreeTheme();
+  return !!(th&&th.id==="newyear");
 }
 function syncNyPageLook(look){
-  var ev=eventTreeTheme();
-  var on=look==="event"&&!!ev&&ev.id==="newyear";
-  try{document.body.classList.toggle("ea-ny-look",on);}catch(e){}
+  var on=look==="newyear"&&newYearTreeActive();
+  try{
+    document.body.classList.toggle("ea-ny-look",on);
+    document.body.classList.toggle("xmas",look==="christmas"&&
+      availableTreeLooks().indexOf("christmas")>=0);
+  }catch(e){}
   try{
     var u=(typeof navUser==="function")?navUser():null;
-    if(u&&ev&&ev.id==="newyear"){
+    if(u&&newYearTreeActive()){
       var key="hk-sapling-ny2027-"+userNameKey(u.name);
       var store={};
       try{store=JSON.parse(localStorage.getItem(key)||"{}")||{}}catch(e){}
-      store.look=look==="event";store.nyLookMigrated=1;
+      store.look=look==="newyear";store.nyLookMigrated=1;
       localStorage.setItem(key,JSON.stringify(store));
     }
   }catch(e){}
@@ -32924,14 +32959,15 @@ function forestGroundSvg(){
 /* 森林旁邊嘅造型選擇掣：主題活動期間先出現，可揀活動版
    定正常版；揀邊版即刻成片森林一齊轉，選擇會記住。 */
 function forestLookToggleHtml(){
-  var ev=eventTreeTheme();
-  if(!ev)return "";
+  var looks=availableTreeLooks();
+  if(!looks.length)return "";
   var look=treeLookPref();
-  return '<span class="forest-look" role="group" aria-label="森林造型：活動版定正常版">'+
-    '<button type="button" data-tree-look="event" aria-pressed="'+(look==="event")+
-      '" class="'+(look==="event"?"on":"")+'">'+ev.emoji+' 活動版</button>'+
-    '<button type="button" data-tree-look="normal" aria-pressed="'+(look==="normal")+
-      '" class="'+(look==="normal"?"on":"")+'">🌳 正常版</button></span>';
+  var labels={christmas:"🎄 聖誕版",newyear:"🎆 元旦版",normal:"🌳 正常版"};
+  return '<span class="forest-look" role="group" aria-label="頁面造型：聖誕版、元旦版定正常版">'+
+    looks.map(function(id){
+      return '<button type="button" data-tree-look="'+id+'" aria-pressed="'+
+        (look===id)+'" class="'+(look===id?"on":"")+'">'+labels[id]+"</button>";
+    }).join("")+"</span>";
 }
 /* 森林場景：目前成長中嘅樹喺正中間大棵顯示，已完成嘅樹
    分前、中、後層圍住中央（見 FOREST_SLOTS），樹愈多場景
@@ -33063,10 +33099,10 @@ function bindForestButtons(){
       syncNyPageLook(look);
       var ev=eventTreeTheme();
       toast(look==="normal"
-        ?"🌳 已轉正常版：頁面同森林回復原貌，"+(ev?ev.name:"")+"活動照常進行！"
-        :ev&&ev.id==="newyear"
-          ?"🎆 已轉元旦活動版：成頁換上元旦夜空，小樹苗同森林都係元旦造型！"
-          :(ev?ev.emoji:"🎄")+" 已轉活動版：成片森林換上"+(ev?ev.name:"")+"造型！");
+        ?"🌳 已轉正常版：頁面同森林回復原貌，活動照常進行！"
+        :look==="newyear"
+          ?"🎆 已轉元旦活動版：所有頁面變新年版，唔見聖誕元素！"
+          :"🎄 已轉聖誕活動版：所有頁面換上聖誕造型同飄雪！");
     });});
   app.querySelectorAll("[data-forest-zoom]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -37629,8 +37665,9 @@ function nyHtml(u){
     '元旦活動版外觀預設開：小樹苗同森林換上 2027 燈飾、彩帶、倒數鐘同煙花夜空；正常版隨時切返。衰魚先行期間會覆蓋聖誕造型預覽。</p>'+
     '<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">'+
     '<span style="font-weight:900">小樹苗頁面造型：</span>'+
-    '<button type="button" class="btn" data-ea-ny-look="event" style="'+(store.look===false?"":"background:#b91c1c;color:#fff")+'">🎆 元旦活動版</button>'+
-    '<button type="button" class="btn" data-ea-ny-look="normal" style="'+(store.look===false?"background:#2f8f4e;color:#fff":"")+'">🌳 正常版</button>'+
+    '<button type="button" class="btn" data-ea-ny-look="christmas" style="'+(treeLookPref()==="christmas"?"background:#177245;color:#fff":"")+'">🎄 聖誕活動版</button>'+
+    '<button type="button" class="btn" data-ea-ny-look="newyear" style="'+(treeLookPref()==="newyear"?"background:#b91c1c;color:#fff":"")+'">🎆 元旦活動版</button>'+
+    '<button type="button" class="btn" data-ea-ny-look="normal" style="'+(treeLookPref()==="normal"?"background:#2f8f4e;color:#fff":"")+'">🌳 正常版</button>'+
     '<button type="button" class="btn btn-red" id="ea-ny-gift" '+(claimed?"disabled":"")+'>'+
     (claimed?"🧧 今日禮包已領":"🧧 領每日元旦禮包（"+(isJan1?176:88)+" 金幣"+(isJan1?"，元旦雙倍！":"")+"）")+
     '</button></div>'+
@@ -38229,12 +38266,12 @@ function renderPanelBody(u){
     body.querySelectorAll("[data-ea-ny-look]").forEach(function(b){
       b.addEventListener("click",function(){
         var look=b.getAttribute("data-ea-ny-look");
-        var store=nyStore(u);store.look=look==="event";store.nyLookMigrated=1;nySave(u,store);
+        var store=nyStore(u);store.look=look==="newyear";store.nyLookMigrated=1;nySave(u,store);
         try{setTreeLook(look)}catch(e){}
         applyNyLook(u);try{render()}catch(e){}applyNyLook(u);
         /* 閂返面板先睇到成頁轉咗，唔好留喺面板入面以為冇變 */
         closePanel();
-        alert(look==="event"?"🎆 已轉元旦活動版：成頁換上元旦夜空，小樹苗同森林都係元旦造型！":"🌳 已轉正常版：頁面同小樹苗回復原貌。");
+        alert(look==="newyear"?"🎆 已轉元旦活動版：所有頁面變新年版，唔見聖誕元素！":look==="christmas"?"🎄 已轉聖誕活動版：所有頁面換上聖誕造型同飄雪！":"🌳 已轉正常版：頁面同小樹苗回復原貌。");
       });
     });
     var gift=$("ea-ny-gift");
@@ -38312,7 +38349,7 @@ function ensureEntry(){
     if(!nySt.nyLookMigrated){
       nySt.look=true;nySt.nyLookMigrated=1;nySave(u,nySt);
       try{
-        if(treeLookPref()==="normal"){setTreeLook("event");render();}
+        if(treeLookPref()==="normal"){setTreeLook("newyear");render();}
       }catch(e){}
     }
   }
