@@ -882,6 +882,7 @@ const STICKERS=[
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id":"a55-chat-fast-clean-mute","date":"2026-12-19","title":"💬【即時更新】即時通訊更快＋禁粗口／色情＋舉報成立禁言","body":"即時通訊反應加快：撳 💬 即刻彈出同顯示已載入訊息，傳送即刻見到，唔使等伺服器逐樣載入；新訊息更新亦更快。\n大堂同私訊都禁止粗口同色情內容，包含拆字同符號變體；唔合規訊息唔會傳送，舊嘅不適當訊息亦會被過濾遮住。\n舉報經管理員衰魚確認成立後，會刪除訊息並禁言懲罰：第一次 24 小時、第二次 3 日、第三次或以後 7 日。亂舉報唔會即刻封到人。","bodyEn":"Instant chat is faster: tap 💬 to open immediately with cached messages, sent messages appear at once, and new messages refresh more quickly.\nProfanity and sexual content are banned in both the lobby and private messages, including spaced-out and symbol variants. Blocked messages are not sent, and old inappropriate messages are masked.\nWhen the admin upholds a report, the message is deleted and the sender is muted: 24 hours the first time, 3 days the second, and 7 days from the third time. A report alone does not instantly mute anyone.","titleEn":"💬 Faster chat, no profanity or sexual content, upheld reports mute"},
 {"id":"a54-chat-lobby-two-days","date":"2026-12-19","title":"💬【即時更新】即時通訊大堂內容只保留兩天","body":"即時通訊「🏠 大堂」嘅訊息只保留兩天（48 小時），到期會自動刪除，唔會再顯示，亦唔會計入未睇紅點。朋友私訊不受影響，照舊保留。魔法島同小樹苗大堂共通，規則一樣。","bodyEn":"Messages in the instant-chat lobby are now kept for two days (48 hours) only, then automatically deleted. They will no longer appear or count as unread. Private messages are unaffected. The same shared lobby rule applies in Magic Island and Sapling.","titleEn":"💬 Lobby chat now keeps messages for two days only"},
 {"id": "a53-xmas-outfit-kept", "date": "2026-12-19", "title": "🎄【即時更新】名片聖誕毛衣／聖誕帽收藏保留：元旦版都揀得返", "body": "之前切換元旦版嗰陣，修改名片嘅衫款清單會收起「🎄 聖誕毛衣」、配件收起「🎅 聖誕帽」，著緊都會自動換走。而家修復：舊活動限定收藏唔會消失，元旦版、聖誕版、正常版都揀得返聖誕毛衣同聖誕帽，揀咗即時預覽同名片都會照顯示，唔再自動換走。元旦版頁面氛圍照舊係新年煙花，唔影響你自己名片嘅收藏造型。", "bodyEn": "Fixed: the Christmas sweater and Santa hat are kept as collection items. They are selectable again in the card editor in New Year, Christmas and normal looks, and the live preview and your card show them as chosen instead of swapping them away. The New Year page atmosphere stays festive fireworks; your own card outfit is your collection choice.", "titleEn": "🎄 Christmas sweater / Santa hat kept in card editor"},
 {"id":"a52-card-editor-preview-fix","date":"2026-12-19","title":"🪪【即時更新】修改名片預覽唔再遮住選項","body":"修改名片介面改版：即時預覽縮細固定喺上面，完整名片預覽收埋喺「睇完整名片預覽」入面，撳開先顯示，選擇喺下面清楚露出，唔會俾預覽遮住晒。改邊樣仍然即時預覽，儲存先生效。","bodyEn":"The card editor is rearranged: the live preview is compact at the top and the full card preview is folded away until tapped, so options stay clearly visible below. Changes still preview live and apply only when saved.","titleEn":"🪪 Card editor preview no longer covers the options"},
@@ -9872,7 +9873,7 @@ else init();
 if(window.__unifiedChatOverlay)return;window.__unifiedChatOverlay=true;
 var APP=location.pathname.indexOf("/magic")===0?"magic":"sapling";
 var POS_KEY="unified-chat-pos-v1";
-var state={open:false,room:"lobby",to:null,toName:"",users:[],online:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:false,error:"",credKey:""};
+var state={open:false,room:"lobby",to:null,toName:"",users:[],online:[],incoming:[],outgoing:[],unread:{},total:0,pendingReports:0,view:"chat",reports:[],players:[],progressQuery:"",lastId:0,me:null,pollTimer:null,badgeTimer:null,sending:0,error:"",credKey:"",cache:{},seen:{},msgLoading:{},stateLoading:null,lastStateAt:0,tempSeq:0,mutedUntil:0,muteLevel:0};
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function creds(){
   var keys=[APP==="magic"?"magic-cloud-v1":"sapling-cloud-v1","unified-cloud-v1",
@@ -9886,6 +9887,18 @@ function creds(){
   return out;
 }
 function cred(){var c=creds();return c.length?c[0]:null}
+function contentViolation(text){
+  var raw=String(text||""),norm=raw;
+  try{norm=norm.normalize("NFKC")}catch(e){}
+  norm=norm.toLowerCase().replace(/[0０]/g,"o").replace(/[1１]/g,"i").replace(/[3３]/g,"e")
+    .replace(/[4４@]/g,"a").replace(/[5５$]/g,"s").replace(/[7７]/g,"t").replace(/[!！|]/g,"i");
+  var compact=norm.replace(/[^a-z0-9\u3400-\u9fff🖕🍆🍑💦]/g,"");
+  if(/色情|淫蕩|淫荡|淫亂|淫乱|淫穢|淫秽|做愛|做爱|性交|口交|肛交|自慰|打飛機|打飞机|陰莖|阴茎|陰道|阴道|陰蒂|阴蒂|龜頭|龟头|射精|勃起|裸體|裸体|全裸|露點|露点|春宮|春宫|黃片|黄片|a片|av女優|av女优|援交|約炮|约炮|一夜情|嫖娼|賣淫|卖淫|嫖客|性愛|性爱|床戲|床戏|裸照|裸聊|性聊天|porn|pornhub|xvideos|xnxx|xhamster|onlyfans|blowjob|handjob|masturbat|orgasm|ejaculat|sendnudes|sendnude|nudephoto|nakedphoto|sexchat|havesex|sexvideo|sexmovie|horny|erotic|fetish|bdsm|prostitute|clitoris|erection/.test(compact)||
+     /\b(nude|nudes|naked|cum|cumming|xxx)\b/i.test(norm)||/(🍆|🍑).{0,4}💦|💦.{0,4}(🍆|🍑)/u.test(raw))return "sexual";
+  if(raw.indexOf("🖕")>=0||/屌你老母|屌你老味|屌你|仆街|冚家鏟|冚家铲|冚家拎|冚家|撚樣|撚样|柒頭|柒头|傻閪|臭閪|賤閪|贱閪|死撚樣|死撚样|𨳒|𨳍|閪|dllm|diuleilomo|diunei|pokgai|hamgachan|lanyeung|chattau|操你媽|操你妈|草你媽|草你妈|他媽的|他妈的|你媽的|你妈的|媽的|妈的|傻逼|傻b|賤人|贱人|賤貨|贱货|婊子|混蛋|王八蛋|狗東西|狗东西|滾蛋|滚蛋|雞巴|鸡巴|屌絲|屌丝|屁眼|混賬|混账|去死啦|去死吧|fuck|fck|fuk|phuck|fucking|fucker|motherfucker|shit|bullshit|bitch|bastard|asshole|dickhead|cunt|whore|slut/.test(compact)||
+     /(^|[^a-z])diu([^a-z]|$)/i.test(norm))return "profanity";
+  return null;
+}
 function api(path,opts){
   opts=opts||{};var list=creds();
   if(!list.length)return Promise.reject(new Error("未登入雲端帳戶"));
@@ -9897,7 +9910,7 @@ function api(path,opts){
       .then(function(r){return r.json().catch(function(){return{ok:false,error:"伺服器回應唔正確"}})
         .then(function(d){
           if(r.status===401&&i+1<list.length)return attempt(i+1);
-          if(!r.ok||d.ok===false){var e=new Error(d.error||"通訊出錯");e.status=r.status;throw e}
+          if(!r.ok||d.ok===false){var e=new Error(d.error||"通訊出錯");e.status=r.status;e.data=d;throw e}
           state.credKey=c.key;return d;
         })});
   }
@@ -9905,7 +9918,7 @@ function api(path,opts){
 }
 var css=document.createElement("style");
 css.textContent=
-"#uchat-btn{position:fixed;z-index:99990;width:54px;height:54px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#42a5f5,#7e57c2);color:#fff;font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}"+
+"#uchat-btn{touch-action:manipulation;position:fixed;z-index:99990;width:54px;height:54px;border-radius:50%;border:3px solid #fff;background:linear-gradient(135deg,#42a5f5,#7e57c2);color:#fff;font-size:26px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}"+
 "#uchat-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#e53935;color:#fff;font-size:12px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}"+
 "#uchat-panel{position:fixed;z-index:99991;right:10px;bottom:10px;width:min(94vw,380px);height:min(78vh,560px);background:#fff;color:#222;border-radius:18px;box-shadow:0 10px 36px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden;font-family:inherit}"+
 "#uchat-head{background:linear-gradient(135deg,#42a5f5,#7e57c2);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:8px}"+
@@ -9941,7 +9954,9 @@ css.textContent=
 "@keyframes uchat-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}"+
 "#uchat-badge{animation:uchat-pulse 1.2s ease-in-out infinite}"+
 ".uchat-msg{position:relative}.uchat-msg.unread-msg{box-shadow:inset 3px 0 0 #e53935}"+
-".uchat-newlabel{color:#c62828;font-weight:900}";
+".uchat-newlabel{color:#c62828;font-weight:900}"+
+".uchat-msg.pending{opacity:.65}"+
+"#uchat-send:disabled,#uchat-input:disabled{opacity:.55}";
 document.head.appendChild(css);
 
 var btn=document.createElement("button");
@@ -9952,7 +9967,7 @@ panel.id="uchat-panel";
 panel.innerHTML="<div id='uchat-head'><b id='uchat-title'>💬 即時通訊</b><button id='uchat-friends' type='button'>👥 朋友</button><button id='uchat-close' type='button'>✕</button></div>"+
 "<div id='uchat-tabs'><button type='button' data-room='lobby' class='on'>🏠 大堂</button></div>"+
 "<div id='uchat-users'></div><div id='uchat-msgs'></div>"+
-"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。</div>"+
+"<div id='uchat-note'>大堂所有登入朋友都睇到，內容只保留兩天（48 小時）就會自動刪除；私訊不受影響，要先加好友、對方接受咗先用到。見到唔好嘅訊息可以撳「🚨舉報」，只有管理員會睇被舉報嗰句。唔好傳密碼或私人資料。禁粗口同色情內容；舉報經管理員確認成立會禁言懲罰。</div>"+
 "<form id='uchat-form'><input id='uchat-input' maxlength='500' autocomplete='off' placeholder='打訊息…'><button id='uchat-send' type='submit'>傳送</button></form>";
 document.body.appendChild(btn);document.body.appendChild(panel);
 
@@ -10038,39 +10053,52 @@ function fmtTime(at){
   return d.toDateString()===now.toDateString()?hm:(d.getMonth()+1)+"/"+d.getDate()+" "+hm;
 }
 function msgHtml(m,isNew){
-  var canDel=m.mine||(state.me&&state.me.name==="衰魚");
-  return "<div class='uchat-msg"+(m.mine?" mine":"")+(isNew?" unread-msg":"")+"' data-id='"+m.id+"'>"+
+  var canDel=!m.pending&&(m.mine||(state.me&&state.me.name==="衰魚"));
+  return "<div class='uchat-msg"+(m.mine?" mine":"")+(isNew?" unread-msg":"")+(m.pending?" pending":"")+"' data-id='"+m.id+"'>"+
     "<div class='uchat-meta'>"+(isNew?"<span class='uchat-reddot'></span> <span class='uchat-newlabel'>未睇</span> · ":"")+
-    esc(m.mine?"我":m.fromName)+" · "+(m.app==="magic"?"🏝️魔法島":"🌱小樹苗")+" · "+fmtTime(m.at)+
+    esc(m.mine?"我":m.fromName)+" · "+(m.app==="magic"?"🏝️魔法島":"🌱小樹苗")+" · "+(m.pending?"傳送中…":fmtTime(m.at))+
     (canDel?"<button type='button' class='uchat-del' data-del='"+m.id+"'>刪除</button>":"")+
-    (!m.mine?"<button type='button' class='uchat-report' data-report='"+m.id+"'>🚨舉報</button>":"")+"</div>"+
+    (!m.mine&&!m.pending?"<button type='button' class='uchat-report' data-report='"+m.id+"'>🚨舉報</button>":"")+"</div>"+
     "<div>"+esc(m.body).replace(/\n/g,"<br>")+"</div></div>";
 }
-function bindDeletes(){
-  panel.querySelectorAll("[data-del]").forEach(function(b){
-    b.addEventListener("click",function(){
-      if(!confirm("刪除呢句訊息？"))return;
-      api("/api/chat/delete",{method:"POST",body:{app:APP,id:Number(b.getAttribute("data-del"))}})
-        .then(function(){var el=panel.querySelector("[data-id='"+b.getAttribute("data-del")+"']");if(el)el.remove()})
-        .catch(function(e){alert(e.message)});
-    });
-  });
-  panel.querySelectorAll("[data-report]").forEach(function(b){
-    if(b.__bound)return;b.__bound=true;
-    b.addEventListener("click",function(){
-      var reason=prompt("🚨 舉報呢句訊息俾管理員衰魚？\n可以寫原因（唔寫都得），只有被舉報嗰句會俾管理員睇。","");
-      if(reason===null)return;
-      api("/api/chat/report",{method:"POST",body:{app:APP,id:Number(b.getAttribute("data-report")),reason:reason}})
-        .then(function(d){alert(d.message||"已舉報，管理員會處理。");refreshState()})
-        .catch(function(e){alert(e.message)});
-    });
-  });
+function bindDeletes(){/* 已改用下面一次性事件委派，輪詢唔再逐粒掣掃描綁定 */}
+panel.addEventListener("click",function(e){
+  var del=e.target.closest?e.target.closest("[data-del]"):null;
+  var repBtn=e.target.closest?e.target.closest("[data-report]"):null;
+  if(del){
+    if(!confirm("刪除呢句訊息？"))return;
+    var delId=del.getAttribute("data-del");
+    api("/api/chat/delete",{method:"POST",body:{app:APP,id:Number(delId)}})
+      .then(function(){
+        var el=panel.querySelector("[data-id='"+delId+"']");if(el)el.remove();
+        if(state.cache[state.room])state.cache[state.room]=state.cache[state.room].filter(function(m){return String(m.id)!==String(delId)});
+        if(state.seen[state.room])delete state.seen[state.room][delId];
+      }).catch(function(err){alert(err.message)});
+    return;
+  }
+  if(repBtn){
+    var reason=prompt("🚨 舉報呢句訊息俾管理員衰魚？\n可以寫原因（唔寫都得），只有被舉報嗰句會俾管理員睇。管理員確認成立會刪除訊息並禁言懲罰。","");
+    if(reason===null)return;
+    if(contentViolation(reason)){alert("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。");return}
+    api("/api/chat/report",{method:"POST",body:{app:APP,id:Number(repBtn.getAttribute("data-report")),reason:reason}})
+      .then(function(d){alert(d.message||"已舉報，管理員確認成立後會禁言懲罰。");refreshState(true)})
+      .catch(function(err){alert(err.message)});
+  }
+});
+function rememberMsgs(room,list,reset){
+  if(reset){state.cache[room]=list.slice(-80);state.seen[room]={};
+    list.forEach(function(m){state.seen[room][m.id]=1});return}
+  var arr=state.cache[room]||(state.cache[room]=[]);
+  var seen=state.seen[room]||(state.seen[room]={});
+  list.forEach(function(m){if(!seen[m.id]){seen[m.id]=1;arr.push(m)}});
+  if(arr.length>100){state.cache[room]=arr.slice(-100);
+    state.seen[room]={};state.cache[room].forEach(function(m){state.seen[room][m.id]=1})}
 }
 function appendMsgs(list,reset){
+  rememberMsgs(state.room,list,reset);
   var box=document.getElementById("uchat-msgs");
-  if(reset)box.innerHTML=list.length?"":"<div style='text-align:center;color:#888;padding:20px'>未有訊息，講句你好啦 👋</div>";
-  if(list.length&&box.querySelector("div")&&state.lastId===0&&!reset)box.innerHTML="";
-  var nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<120;
+  var nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<140;
+  if(reset){box.innerHTML="";state.lastId=0}
   var unreadLeft=reset?(state.unread[state.room]||0):0;
   var newIds={};
   if(unreadLeft>0){
@@ -10078,22 +10106,52 @@ function appendMsgs(list,reset){
       if(!list[ni].mine){newIds[list[ni].id]=1;unreadLeft--;}
     }
   }
+  var seen=state.seen[state.room]||{};
+  var html=[];
   list.forEach(function(m){
-    if(panel.querySelector("[data-id='"+m.id+"']"))return;
-    box.insertAdjacentHTML("beforeend",msgHtml(m,!!newIds[m.id]));
-    if(m.id>state.lastId)state.lastId=m.id;
+    if(!reset&&box.querySelector("[data-id='"+m.id+"']"))return;
+    html.push(msgHtml(m,!!newIds[m.id]));
+    if(typeof m.id==="number"&&m.id>state.lastId)state.lastId=m.id;
   });
-  bindDeletes();
+  if(html.length)box.insertAdjacentHTML("beforeend",html.join(""));
+  if(reset&&!list.length)box.innerHTML="<div style='text-align:center;color:#888;padding:20px'>未有訊息，講句你好啦 👋</div>";
   if(reset||nearBottom)box.scrollTop=box.scrollHeight;
 }
-function loadMsgs(reset){
+function renderCached(){
+  var list=state.cache[state.room]||[];
+  if(list.length){appendMsgs(list,true);return true}
+  document.getElementById("uchat-msgs").innerHTML="<div style='text-align:center;color:#888;padding:20px'>載入緊…</div>";
+  return false;
+}
+function loadMsgs(reset,peek){
+  var room=state.room;
+  var key=room+(reset?":reset":":poll")+(peek?":peek":"");
+  if(state.msgLoading[key])return state.msgLoading[key];
   var after=reset?0:state.lastId;
-  return api("/api/chat/messages?app="+APP+"&room="+encodeURIComponent(state.room)+"&after="+after)
-    .then(function(d){appendMsgs(d.messages,reset);return refreshState()})
+  var p=api("/api/chat/messages?app="+APP+"&room="+encodeURIComponent(room)+"&after="+after+(peek?"&peek=1":""))
+    .then(function(d){
+      if(room===state.room){
+        appendMsgs(d.messages,reset);
+        if(reset&&!peek){
+          var oldUnread=state.unread[room]||0;
+          if(oldUnread){state.unread[room]=0;state.total=Math.max(0,state.total-oldUnread);badge();renderTabs()}
+        }
+      }else{
+        rememberMsgs(room,d.messages,reset);
+      }
+      return d;
+    })
     .catch(function(e){
-      if(reset)document.getElementById("uchat-msgs").innerHTML="<div style='text-align:center;color:#c62828;padding:20px'>"+esc(e.message)+"</div>";
-      refreshState();
-    });
+      if(reset&&room===state.room&&!(state.cache[room]||[]).length)
+        document.getElementById("uchat-msgs").innerHTML="<div style='text-align:center;color:#c62828;padding:20px'>"+esc(e.message)+"</div>";
+    })
+    .then(function(d){delete state.msgLoading[key];return d});
+  state.msgLoading[key]=p;
+  return p;
+}
+function prefetchLobby(){
+  if(!cred()||state.room!=="lobby")return;
+  loadMsgs(!(state.cache.lobby||[]).length,true);
 }
 function userMeta(u){
   return u.online?"🟢 在線":(u.lastSeen?"離線":"未開過通訊");
@@ -10170,24 +10228,41 @@ function renderUsers(){
     });
   });
 }
-function refreshState(){
+function updateMuteUI(){
+  var input=document.getElementById("uchat-input"),send=document.getElementById("uchat-send");
+  if(!input||!send)return;
+  var muted=state.mutedUntil>Date.now();
+  input.disabled=muted;send.disabled=muted;
+  send.textContent=muted?"🔇 禁言中":"傳送";
+  input.placeholder=muted?("禁言至 "+new Date(state.mutedUntil).toLocaleString()):"打訊息…";
+}
+function refreshState(force){
   if(!cred())return Promise.resolve();
-  return api("/api/chat/state?app="+APP).then(function(d){
+  if(state.stateLoading)return state.stateLoading;
+  var now=Date.now();
+  if(!force&&now-state.lastStateAt<8000)return Promise.resolve();
+  state.lastStateAt=now;
+  var p=api("/api/chat/state?app="+APP).then(function(d){
     state.me=d.me;state.users=d.users||[];state.online=d.online||[];state.incoming=d.incoming||[];
     state.outgoing=d.outgoing||[];state.unread=d.unread||{};state.total=d.totalUnread||0;state.pendingReports=d.pendingReports||0;
+    state.mutedUntil=d.mutedUntil||0;state.muteLevel=d.muteLevel||0;
     state.error="";
-    badge();if(state.open){renderTabs();if(state.view==="friends")renderUsers()}
+    badge();updateMuteUI();
+    if(state.open){renderTabs();if(state.view==="friends")renderUsers()}
+    else if((state.unread.lobby||0)>0)prefetchLobby();
   }).catch(function(e){
     state.error="朋友列表載入唔到："+(e.message||"請檢查網絡")+"（請確認已登入雲端帳戶）";
     if(state.open&&state.view==="friends")renderUsers();
-  });
+  }).then(function(){state.stateLoading=null});
+  state.stateLoading=p;
+  return p;
 }
 function openRoom(room,to,toName){
   state.view="chat";state.room=room;state.to=to;state.toName=toName||"";state.lastId=0;
   document.getElementById("uchat-users").style.display="none";
   document.getElementById("uchat-msgs").style.display="flex";
   document.getElementById("uchat-form").style.display="flex";
-  renderTabs();loadMsgs(true);
+  renderTabs();renderCached();loadMsgs(true);refreshState();
 }
 
 function gradeLabel(g){
@@ -10224,9 +10299,11 @@ function renderReports(){
       "<small style='color:#888'>"+fmtDate(r.createdAt)+"</small>"+
       "<div style='background:#fff8e1;border-radius:10px;padding:8px;margin-top:6px'>"+esc(r.body)+"</div>"+
       (r.reason?"<div>原因："+esc(r.reason)+"</div>":"")+
+      (r.muteLevel?"<div style='color:#c62828;font-weight:800'>🔇 已禁言懲罰（第 "+r.muteLevel+" 次）至 "+fmtDate(r.mutedUntil)+"</div>":"")+
       (r.status==="pending"?"<div class='acts'>"+
-        "<button type='button' class='uchat-act red' data-review='delete-message' data-id='"+r.id+"'>刪除訊息</button>"+
-        "<button type='button' class='uchat-act' data-review='resolve' data-id='"+r.id+"'>已處理</button>"+
+        "<button type='button' class='uchat-act red' data-review='uphold' data-id='"+r.id+"'>✅ 確認成立＋禁言＋刪訊息</button>"+
+        "<button type='button' class='uchat-act grey' data-review='delete-message' data-id='"+r.id+"'>只刪訊息</button>"+
+        "<button type='button' class='uchat-act' data-review='resolve' data-id='"+r.id+"'>已處理（不禁言）</button>"+
         "<button type='button' class='uchat-act grey' data-review='dismiss' data-id='"+r.id+"'>略過</button></div>":"")+
       "</div>";
   }).join("");
@@ -10234,9 +10311,13 @@ function renderReports(){
   box.querySelectorAll("[data-review]").forEach(function(b){
     b.addEventListener("click",function(){
       var action=b.getAttribute("data-review");
-      if(action==="delete-message"&&!confirm("刪除被舉報嗰句訊息？"))return;
+      if(action==="uphold"&&!confirm("確認舉報成立？會刪除訊息並禁言懲罰：第一次 24 小時、第二次 3 日、第三次或以後 7 日。"))return;
+      if(action==="delete-message"&&!confirm("只刪除被舉報嗰句訊息，唔禁言？"))return;
       api("/api/admin/reports/review",{method:"POST",body:{app:APP,id:Number(b.getAttribute("data-id")),action:action}})
-        .then(function(){showAdminView("reports");refreshState()})
+        .then(function(d){
+          if(d.mutedUntil)alert("🔇 已確認舉報成立，「"+(d.reportedName||"該玩家")+"」禁言至 "+new Date(d.mutedUntil).toLocaleString()+"（第 "+d.muteLevel+" 次）。");
+          showAdminView("reports");refreshState(true);
+        })
         .catch(function(e){alert(e.message)});
     });
   });
@@ -10293,14 +10374,19 @@ function renderProgress(){
   });
 }
 function togglePanel(open){
-  state.open=open;panel.style.display=open?"flex":"none";badge();
+  state.open=open;panel.style.display=open?"flex":"none";badge();updateMuteUI();
+  clearInterval(state.pollTimer);
   if(open){
-    refreshState().then(function(){if(state.view==="chat")loadMsgs(true);else if(state.view==="friends")renderUsers();else showAdminView(state.view)});
-    clearInterval(state.pollTimer);
-    state.pollTimer=setInterval(function(){if(state.open&&state.view==="chat"&&!document.hidden)loadMsgs(false)},3000);
-    setTimeout(function(){var i=document.getElementById("uchat-input");if(i)i.focus()},80);
+    renderTabs();
+    if(state.view==="chat"){renderCached();loadMsgs(true);refreshState(true)}
+    else if(state.view==="friends"){renderUsers();refreshState(true).then(renderUsers)}
+    else showAdminView(state.view);
+    state.pollTimer=setInterval(function(){
+      if(state.open&&state.view==="chat"&&!document.hidden)loadMsgs(false);
+    },1200);
+    setTimeout(function(){var i=document.getElementById("uchat-input");if(i&&!i.disabled)i.focus()},30);
   }else{
-    clearInterval(state.pollTimer);refreshState();
+    refreshState();
   }
 }
 document.getElementById("uchat-close").addEventListener("click",function(){togglePanel(false)});
@@ -10310,22 +10396,54 @@ document.getElementById("uchat-friends").addEventListener("click",function(){
   state.view=show?"friends":"chat";
   users.style.display=show?"block":"none";msgs.style.display=show?"none":"flex";form.style.display=show?"none":"flex";
   renderTabs();
-  if(show){renderUsers();refreshState().then(renderUsers)}else loadMsgs(true);
+  if(show){renderUsers();refreshState(true).then(renderUsers)}else{renderCached();loadMsgs(true)}
 });
 document.getElementById("uchat-form").addEventListener("submit",function(e){
   e.preventDefault();
-  if(state.sending)return;
   var input=document.getElementById("uchat-input"),text=input.value.trim();
   if(!text)return;
-  state.sending=true;
-  api("/api/chat/send",{method:"POST",body:{app:APP,to:state.to||"lobby",body:text}})
-    .then(function(d){input.value="";appendMsgs([d.message],false);refreshState()})
-    .catch(function(err){alert(err.message)})
-    .then(function(){state.sending=false;input.focus()});
+  if(state.mutedUntil>Date.now()){
+    alert("🔇 你而家被禁言，暫時唔可以傳訊息。禁言至 "+new Date(state.mutedUntil).toLocaleString()+"。");
+    return;
+  }
+  var violation=contentViolation(text);
+  if(violation==="sexual"){alert("🚫 訊息包含色情內容，唔可以傳送。");return}
+  if(violation==="profanity"){alert("🚫 訊息包含粗口，唔可以傳送。請用禮貌用語再試。");return}
+  var room=state.room,to=state.to||"lobby";
+  var temp={id:"tmp-"+Date.now()+"-"+(++state.tempSeq),fromName:state.me?state.me.name:"我",
+    app:APP,body:text,at:Date.now(),mine:true,pending:true};
+  input.value="";input.focus();
+  appendMsgs([temp],false);
+  state.sending++;
+  api("/api/chat/send",{method:"POST",body:{app:APP,to:to,body:text}})
+    .then(function(d){
+      var real=d.message;
+      if(state.cache[room]){
+        state.cache[room]=state.cache[room].map(function(m){return m.id===temp.id?real:m});
+      }
+      if(state.seen[room]){delete state.seen[room][temp.id];state.seen[room][real.id]=1}
+      if(room===state.room){
+        var el=panel.querySelector("[data-id='"+temp.id+"']");
+        if(el)el.outerHTML=msgHtml(real,false);else appendMsgs([real],false);
+        if(real.id>state.lastId)state.lastId=real.id;
+        var box=document.getElementById("uchat-msgs");box.scrollTop=box.scrollHeight;
+      }
+    })
+    .catch(function(err){
+      var el=panel.querySelector("[data-id='"+temp.id+"']");if(el)el.remove();
+      if(state.cache[room])state.cache[room]=state.cache[room].filter(function(m){return m.id!==temp.id});
+      if(state.seen[room])delete state.seen[room][temp.id];
+      if(err.data&&err.data.mutedUntil){
+        state.mutedUntil=err.data.mutedUntil;state.muteLevel=err.data.muteLevel||state.muteLevel;updateMuteUI();
+      }
+      if(!input.value)input.value=text;
+      alert(err.message);
+    })
+    .then(function(){state.sending=Math.max(0,state.sending-1);if(!input.disabled)input.focus()});
 });
-refreshVisibility();refreshState();
-setInterval(function(){refreshVisibility();if(!state.open&&!document.hidden)refreshState()},15000);
-document.addEventListener("visibilitychange",function(){if(!document.hidden){refreshVisibility();refreshState();if(state.open&&state.view==="chat")loadMsgs(false)}});
+refreshVisibility();updateMuteUI();refreshState(true).then(prefetchLobby);
+setInterval(function(){refreshVisibility();if(!document.hidden)refreshState()},10000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden){refreshVisibility();refreshState(true);if(state.open&&state.view==="chat")loadMsgs(false);else prefetchLobby()}});
 })();
 
 </script>

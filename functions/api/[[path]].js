@@ -134,7 +134,7 @@ export function cleanSnapshot(snapshot, app = "sapling") {
   return JSON.stringify(data);
 }
 
-async function ensureTables(db) {
+async function ensureTablesOnce(db) {
   for (const table of Object.values(APP_TABLES)) {
     await db.prepare(
       "CREATE TABLE IF NOT EXISTS " + table + " (" +
@@ -198,6 +198,8 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_room_created ON chat_messages(room, created_at)").run();
   await db.prepare(
+    "CREATE INDEX IF NOT EXISTS idx_chat_sender_id ON chat_messages(sender_key, id)").run();
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS chat_reads (" +
     "name_key TEXT NOT NULL, room TEXT NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, " +
     "updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, room))").run();
@@ -224,6 +226,14 @@ async function ensureTables(db) {
   await db.prepare(
     "CREATE INDEX IF NOT EXISTS idx_chat_reports_status ON chat_reports(status, created_at)").run();
   await db.prepare(
+    "CREATE TABLE IF NOT EXISTS chat_mutes (" +
+    "name_key TEXT PRIMARY KEY, muted_until INTEGER NOT NULL, " +
+    "level INTEGER NOT NULL DEFAULT 1, report_id INTEGER, updated_at INTEGER NOT NULL)").run();
+  for (const col of ["mute_level INTEGER NOT NULL DEFAULT 0", "muted_until INTEGER"]) {
+    try { await db.prepare("ALTER TABLE chat_reports ADD COLUMN " + col).run(); }
+    catch (e) { /* 欄位已存在 */ }
+  }
+  await db.prepare(
     "CREATE TABLE IF NOT EXISTS invite_codes (" +
     "name_key TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, " +
     "created_at INTEGER NOT NULL)").run();
@@ -247,6 +257,18 @@ async function ensureTables(db) {
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
 }
+let ensureTablesPromise = null;
+async function ensureTables(db) {
+  // 以前每個 API 請求都重跑幾十句 CREATE TABLE/INDEX，通訊輪詢尤其慢。
+  // 同一個 Cloudflare isolate 只需要確保一次；新部署會用新 isolate 重新檢查。
+  if (!ensureTablesPromise) {
+    ensureTablesPromise = ensureTablesOnce(db).catch((e) => {
+      ensureTablesPromise = null;
+      throw e;
+    });
+  }
+  return ensureTablesPromise;
+}
 
 async function readJsonBody(request) {
   const text = await request.text();
@@ -262,7 +284,7 @@ async function createSession(db, key, app) {
   return token;
 }
 
-async function authenticate(request, db, app) {
+async function authenticate(request, db, app, options = {}) {
   const header = request.headers.get("authorization") || "";
   const m = header.match(/^Bearer\s+(.+)$/i);
   if (!m) return null;
@@ -279,8 +301,8 @@ async function authenticate(request, db, app) {
   // 呢個 App 未有進度行、但另一邊有：回 pseudo account（version 0），
   // 之後第一次 save/import 會建立呢邊嘅進度行，唔會掂另一邊進度。
   const account = await db.prepare(
-    "SELECT name_key, name, snapshot, version, updated_at FROM " + APP_TABLES[app] +
-    " WHERE name_key = ?")
+    "SELECT name_key, name, " + (options.light ? "" : "snapshot, ") +
+    "version, updated_at FROM " + APP_TABLES[app] + " WHERE name_key = ?")
     .bind(session.name_key).first();
   if (account) return account;
   const otherApp = app === "magic" ? "sapling" : "magic";
@@ -1611,6 +1633,73 @@ async function pruneExpiredLobbyMessages(db, now = Date.now()) {
     "DELETE FROM chat_messages WHERE room = 'lobby' AND created_at < ?")
     .bind(cutoff).run();
 }
+
+/* ---------- 通訊內容過濾：禁粗口、禁色情內容（大堂＋私訊，管理員都一樣） ---------- */
+function chatNormalizeForFilter(text) {
+  let s = String(text == null ? "" : text);
+  if (s.normalize) s = s.normalize("NFKC");
+  s = s.toLowerCase()
+    .replace(/[​-‍﻿]/g, "")
+    .replace(/[0０]/g, "o").replace(/[1１]/g, "i").replace(/[3３]/g, "e")
+    .replace(/[4４@]/g, "a").replace(/[5５$]/g, "s").replace(/[7７]/g, "t")
+    .replace(/[!！|]/g, "i");
+  return s;
+}
+function chatCompactForFilter(text) {
+  // 去走空格同標點，捉「f u c k」「屌 你 老 母」呢類拆字寫法；保留中英數字同少量符號。
+  return chatNormalizeForFilter(text).replace(/[^a-z0-9\u3400-\u9fff🖕🍆🍑💦]/g, "");
+}
+const CHAT_SEXUAL_TERMS = [
+  // 明確色情／性行為／招攬，唔封性教育、性別、性格等正常詞彙
+  "色情", "淫蕩", "淫荡", "淫亂", "淫乱", "淫穢", "淫秽", "做愛", "做爱", "性交",
+  "口交", "肛交", "自慰", "打飛機", "打飞机", "陰莖", "阴茎", "陰道", "阴道",
+  "陰蒂", "阴蒂", "龜頭", "龟头", "射精", "勃起", "裸體", "裸体", "全裸", "露點", "露点",
+  "春宮", "春宫", "黃片", "黄片", "a片", "av女優", "av女优", "援交", "約炮", "约炮",
+  "一夜情", "嫖娼", "賣淫", "卖淫", "嫖客", "性愛", "性爱", "床戲", "床戏",
+  "發裸照", "发裸照", "傳裸照", "传裸照", "裸照", "裸聊", "性聊天", "色情網站", "色情网站",
+  "porn", "pornography", "porno", "pornhub", "xvideos", "xnxx", "xhamster", "onlyfans",
+  "blowjob", "handjob", "masturbate", "masturbation", "orgasm", "ejaculate",
+  "sendnudes", "sendnude", "nudephoto", "nakedphoto", "sexchat", "havesex", "sexvideo", "sexmovie",
+  "horny", "erotic", "fetish", "bdsm", "prostitute", "clitoris", "erection",
+];
+const CHAT_PROFANITY_TERMS = [
+  // 廣東話粗口／辱罵
+  "屌你老母", "屌你老味", "屌你", "仆街", "冚家鏟", "冚家铲", "冚家拎", "冚家",
+  "撚樣", "撚样", "柒頭", "柒头", "傻閪", "傻閪", "臭閪", "賤閪", "贱閪",
+  "死撚樣", "死撚样", "𨳒", "𨳍", "閪", "dllm", "diuleilomo", "diunei",
+  "pokgai", "hamgachan", "lanyeung", "chattau",
+  // 普通話／中文粗口辱罵
+  "操你媽", "操你妈", "草你媽", "草你妈", "他媽的", "他妈的", "你媽的", "你妈的",
+  "媽的", "妈的", "傻逼", "傻b", "賤人", "贱人", "賤貨", "贱货", "婊子", "混蛋",
+  "王八蛋", "狗東西", "狗东西", "滾蛋", "滚蛋", "雞巴", "鸡巴", "屌絲", "屌丝",
+  "屁眼", "混賬", "混账", "去死啦", "去死吧",
+  // 英文粗口（用 compact 形式捉拆字／符號變體）
+  "fuck", "fck", "fuk", "phuck", "fucking", "fucker", "motherfucker", "shit", "bullshit", "bitch",
+  "bastard", "asshole", "dickhead", "cunt", "whore", "slut",
+];
+function chatContentViolation(text) {
+  const raw = String(text == null ? "" : text);
+  const normalized = chatNormalizeForFilter(raw);
+  const compact = chatCompactForFilter(raw);
+  // 色情優先提示；英文 sex/nude/penis 等用完整詞邊界，避免封正常學習詞彙。
+  if (CHAT_SEXUAL_TERMS.some((term) => compact.includes(term)) ||
+      /\b(nude|nudes|naked|cum|cumming|xxx)\b/i.test(normalized) ||
+      /(🍆|🍑).{0,4}💦|💦.{0,4}(🍆|🍑)/u.test(raw)) {
+    return "sexual";
+  }
+  if (raw.includes("🖕") ||
+      CHAT_PROFANITY_TERMS.some((term) => compact.includes(term)) ||
+      /(^|[^a-z])diu([^a-z]|$)/i.test(normalized)) {
+    return "profanity";
+  }
+  return null;
+}
+function chatFilteredBody(body) {
+  // 舊訊息如果含有而家禁止嘅內容，讀取時遮住，唔會再展示俾小朋友睇。
+  return chatContentViolation(body)
+    ? "🚫 此訊息包含不適當內容，已被過濾。"
+    : body;
+}
 function chatRoomFor(meKey, toKey) {
   if (!toKey || toKey === "lobby") return "lobby";
   return "dm:" + [meKey, toKey].sort().join("|");
@@ -1620,16 +1709,26 @@ function chatRoomAllowed(room, meKey) {
   if (!room.startsWith("dm:")) return false;
   return room.slice(3).split("|").includes(meKey);
 }
+const chatPresenceTouchedAt = new Map();
 async function chatTouchPresence(db, account, app) {
+  const now = Date.now();
+  const key = account.name_key + "|" + app;
+  if (now - (chatPresenceTouchedAt.get(key) || 0) < 20000) return;
+  chatPresenceTouchedAt.set(key, now);
+  if (chatPresenceTouchedAt.size > 1000) {
+    for (const [k, at] of chatPresenceTouchedAt) {
+      if (now - at > 120000) chatPresenceTouchedAt.delete(k);
+    }
+  }
   await db.prepare(
     "INSERT INTO chat_presence (name_key, name, app, last_seen) VALUES (?, ?, ?, ?) " +
     "ON CONFLICT(name_key) DO UPDATE SET name = excluded.name, app = excluded.app, last_seen = excluded.last_seen")
-    .bind(account.name_key, account.name, app, Date.now()).run();
+    .bind(account.name_key, account.name, app, now).run();
 }
 async function chatAuth(request, env, body, url) {
   const app = appOf(body, url);
   if (!app) return { error: err("唔支援呢個 App。", 400) };
-  const account = await authenticate(request, env.DB, app);
+  const account = await authenticate(request, env.DB, app, { light: true });
   if (!account) return { error: err("請先登入雲端帳戶先用即時通訊。", 401) };
   await chatTouchPresence(env.DB, account, app);
   await pruneExpiredLobbyMessages(env.DB);
@@ -1660,22 +1759,26 @@ async function handleChatState(request, env, url) {
   if (a.error) return a.error;
   const db = env.DB, me = a.account;
   const now = Date.now();
-  // 朋友列表只顯示已接受好友；申請分開回 incoming/outgoing，唔會列出所有帳戶。
-  const relRes = await db.prepare(
-    "SELECT user_a, user_b, requester, status, updated_at FROM chat_friendships " +
-    "WHERE user_a = ? OR user_b = ?").bind(me.name_key, me.name_key).all();
+  // 朋友、在線、待處理舉報、自己禁言狀態互不依賴，並行查，唔逐樣等。
+  const [relRes, presRes, reportCountRes, muteRes] = await Promise.all([
+    db.prepare(
+      "SELECT user_a, user_b, requester, status, updated_at FROM chat_friendships " +
+      "WHERE user_a = ? OR user_b = ?").bind(me.name_key, me.name_key).all(),
+    db.prepare(
+      "SELECT name_key, app, last_seen FROM chat_presence WHERE last_seen >= ? " +
+      "OR EXISTS (SELECT 1 FROM chat_friendships f WHERE " +
+      "(f.user_a = ? AND f.user_b = chat_presence.name_key) OR " +
+      "(f.user_b = ? AND f.user_a = chat_presence.name_key))")
+      .bind(now - 45000, me.name_key, me.name_key).all(),
+    me.name_key === ADMIN_NAME_KEY
+      ? db.prepare("SELECT COUNT(*) AS n FROM chat_reports WHERE status = 'pending'").first()
+      : Promise.resolve(null),
+    db.prepare("SELECT muted_until, level FROM chat_mutes WHERE name_key = ?")
+      .bind(me.name_key).first(),
+  ]);
   const rels = relRes.results || [];
   const otherKeys = [...new Set(rels.map((r) => r.user_a === me.name_key ? r.user_b : r.user_a))];
   const names = {};
-  if (otherKeys.length) {
-    const marks = otherKeys.map(() => "?").join(",");
-    const usersRes = await db.prepare(
-      "SELECT name_key, name FROM accounts WHERE name_key IN (" + marks + ") " +
-      "UNION SELECT name_key, name FROM accounts_magic WHERE name_key IN (" + marks + ")")
-      .bind(...otherKeys, ...otherKeys).all();
-    for (const u of usersRes.results || []) names[u.name_key] = u.name;
-  }
-  const presRes = await db.prepare("SELECT name_key, app, last_seen FROM chat_presence").all();
   const pres = {};
   for (const r of presRes.results || []) pres[r.name_key] = r;
   const decorate = (r) => {
@@ -1687,23 +1790,24 @@ async function handleChatState(request, env, url) {
   };
   const byPresence = (x, y) =>
     (y.online - x.online) || (y.lastSeen - x.lastSeen) || x.name.localeCompare(y.name);
+  const friendKeys = new Set(rels.filter((r) => r.status === "accepted")
+    .map((r) => r.user_a === me.name_key ? r.user_b : r.user_a));
+  // 在線名單：所有最近 45 秒有開 App（通訊心跳）嘅玩家，唔限朋友，方便睇邊個上線同加好友。
+  const onlineRows = (presRes.results || []).filter((r) => now - r.last_seen < 45000);
+  const nameKeys = [...new Set([...otherKeys, ...onlineRows.map((r) => r.name_key)])];
+  if (nameKeys.length) {
+    const marks = nameKeys.map(() => "?").join(",");
+    const usersRes = await db.prepare(
+      "SELECT name_key, name FROM accounts WHERE name_key IN (" + marks + ") " +
+      "UNION SELECT name_key, name FROM accounts_magic WHERE name_key IN (" + marks + ")")
+      .bind(...nameKeys, ...nameKeys).all();
+    for (const u of usersRes.results || []) names[u.name_key] = u.name;
+  }
   const users = rels.filter((r) => r.status === "accepted").map(decorate).sort(byPresence);
   const incoming = rels.filter((r) => r.status === "pending" && r.requester !== me.name_key)
     .map(decorate).sort((x, y) => y.updatedAt - x.updatedAt);
   const outgoing = rels.filter((r) => r.status === "pending" && r.requester === me.name_key)
     .map(decorate).sort((x, y) => y.updatedAt - x.updatedAt);
-  const friendKeys = new Set(users.map((u) => u.key));
-  // 在線名單：所有最近 45 秒有開 App（通訊心跳）嘅玩家，唔限朋友，方便睇邊個上線同加好友。
-  const onlineRows = (presRes.results || []).filter((r) => now - r.last_seen < 45000);
-  const onlineKeys = onlineRows.map((r) => r.name_key).filter((k) => !(k in names));
-  if (onlineKeys.length) {
-    const marks = onlineKeys.map(() => "?").join(",");
-    const onRes = await db.prepare(
-      "SELECT name_key, name FROM accounts WHERE name_key IN (" + marks + ") " +
-      "UNION SELECT name_key, name FROM accounts_magic WHERE name_key IN (" + marks + ")")
-      .bind(...onlineKeys, ...onlineKeys).all();
-    for (const u of onRes.results || []) names[u.name_key] = u.name;
-  }
   const relStatus = {};
   for (const r of rels) relStatus[r.user_a === me.name_key ? r.user_b : r.user_a] =
     r.status === "accepted" ? "friend" : (r.requester === me.name_key ? "outgoing" : "incoming");
@@ -1712,12 +1816,15 @@ async function handleChatState(request, env, url) {
     lastSeen: r.last_seen, isMe: r.name_key === me.name_key,
     relation: r.name_key === me.name_key ? "me" : (relStatus[r.name_key] || "none"),
   })).sort((x, y) => (y.isMe - x.isMe) || x.name.localeCompare(y.name));
+  const unreadRooms = ["lobby", ...[...friendKeys].map((k) => chatRoomFor(me.name_key, k))];
+  const roomMarks = unreadRooms.map(() => "?").join(",");
   const unreadRes = await db.prepare(
     "SELECT m.room AS room, COUNT(*) AS n FROM chat_messages m " +
     "LEFT JOIN chat_reads r ON r.name_key = ? AND r.room = m.room " +
     "WHERE m.sender_key != ? AND m.id > COALESCE(r.last_id, 0) " +
-    "AND ((m.room = 'lobby' AND m.created_at >= ?) OR m.room LIKE ?) GROUP BY m.room")
-    .bind(me.name_key, me.name_key, chatLobbyCutoff(now), "dm:%" + me.name_key + "%").all();
+    "AND m.room IN (" + roomMarks + ") " +
+    "AND (m.room != 'lobby' OR m.created_at >= ?) GROUP BY m.room")
+    .bind(me.name_key, me.name_key, ...unreadRooms, chatLobbyCutoff(now)).all();
   const unread = {};
   let total = 0;
   for (const r of unreadRes.results || []) {
@@ -1728,17 +1835,14 @@ async function handleChatState(request, env, url) {
     }
     unread[r.room] = r.n; total += r.n;
   }
-  let pendingReports = 0;
-  if (me.name_key === ADMIN_NAME_KEY) {
-    const rr = await db.prepare(
-      "SELECT COUNT(*) AS n FROM chat_reports WHERE status = 'pending'").first();
-    pendingReports = rr ? Number(rr.n || 0) : 0;
-  }
+  const pendingReports = reportCountRes ? Number(reportCountRes.n || 0) : 0;
+  const mutedUntil = muteRes && muteRes.muted_until > now ? muteRes.muted_until : 0;
   return json({ ok: true, me: { key: me.name_key, name: me.name,
                 isAdmin: me.name_key === ADMIN_NAME_KEY }, users,
                 friends: users, incoming, outgoing,
                 pendingRequests: incoming.length, pendingReports,
                 online, onlineCount: online.length,
+                mutedUntil, muteLevel: mutedUntil ? Number(muteRes.level || 1) : 0,
                 unread, totalUnread: total });
 }
 async function handleChatFriendRequest(request, env) {
@@ -1832,9 +1936,10 @@ async function handleChatMessages(request, env, url) {
         .bind(room, cutoff).all();
   const messages = (res.results || []).map((m) => ({
     id: m.id, fromKey: m.sender_key, fromName: m.sender_name, app: m.app,
-    body: m.body, at: m.created_at, mine: m.sender_key === me.name_key,
+    body: chatFilteredBody(m.body), at: m.created_at, mine: m.sender_key === me.name_key,
   }));
-  if (messages.length) {
+  const peek = url.searchParams.get("peek") === "1";
+  if (messages.length && !peek) {
     const lastId = messages[messages.length - 1].id;
     await db.prepare(
       "INSERT INTO chat_reads (name_key, room, last_id, updated_at) VALUES (?, ?, ?, ?) " +
@@ -1852,20 +1957,33 @@ async function handleChatSend(request, env) {
   const text = String(body.body == null ? "" : body.body)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 500);
   if (!text) return err("訊息唔可以空白。", 400);
+  const violation = chatContentViolation(text);
+  if (violation === "sexual")
+    return err("🚫 訊息包含色情內容，唔可以傳送。", 400, { violation });
+  if (violation === "profanity")
+    return err("🚫 訊息包含粗口，唔可以傳送。請用禮貌用語再試。", 400, { violation });
   const toKey = body.to ? nameKey(body.to) : "lobby";
   if (toKey !== "lobby" && toKey === me.name_key) return err("唔可以傳訊息俾自己。", 400);
-  if (toKey !== "lobby") {
-    const target = await chatAccountByKey(db, toKey);
-    if (!target) return err("搵唔到呢位朋友。", 404);
-    if (!(await chatAreFriends(db, me.name_key, toKey)))
-      return err("要先加好友、對方接受咗，先可以私訊。", 403);
-  }
   const room = chatRoomFor(me.name_key, toKey);
   const now = Date.now();
-  const last = await db.prepare(
-    "SELECT created_at FROM chat_messages WHERE sender_key = ? ORDER BY id DESC LIMIT 1")
-    .bind(me.name_key).first();
-  if (last && now - last.created_at < 600) return err("傳得太快，停一停再傳。", 429);
+  const [mute, target, areFriends, last] = await Promise.all([
+    db.prepare("SELECT muted_until, level FROM chat_mutes WHERE name_key = ?")
+      .bind(me.name_key).first(),
+    toKey === "lobby" ? Promise.resolve(true) : chatAccountByKey(db, toKey),
+    toKey === "lobby" ? Promise.resolve(true) : chatAreFriends(db, me.name_key, toKey),
+    db.prepare(
+      "SELECT created_at FROM chat_messages WHERE sender_key = ? ORDER BY id DESC LIMIT 1")
+      .bind(me.name_key).first(),
+  ]);
+  if (mute && mute.muted_until > now) {
+    return err("🔇 你而家被禁言，暫時唔可以傳訊息。禁言至 " +
+      new Date(mute.muted_until).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }) + "。",
+      403, { mutedUntil: mute.muted_until, muteLevel: Number(mute.level || 1) });
+  }
+  if (toKey !== "lobby" && !target) return err("搵唔到呢位朋友。", 404);
+  if (toKey !== "lobby" && !areFriends)
+    return err("要先加好友、對方接受咗，先可以私訊。", 403);
+  if (last && now - last.created_at < 250) return err("傳得太快，停一停再傳。", 429);
   const ins = await db.prepare(
     "INSERT INTO chat_messages (room, sender_key, sender_name, app, body, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(room, me.name_key, me.name, a.app, text, now).run();
@@ -1916,6 +2034,8 @@ async function handleChatReport(request, env) {
     return err("只可以舉報你睇到嘅訊息。", 403);
   const reason = String(body.reason == null ? "" : body.reason)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, 200);
+  if (chatContentViolation(reason))
+    return err("🚫 舉報原因唔可以包含粗口或色情內容，請簡單寫原因。", 400);
   const dup = await env.DB.prepare(
     "SELECT id FROM chat_reports WHERE message_id = ? AND reporter_key = ? AND status = 'pending'")
     .bind(id, me.name_key).first();
@@ -1929,11 +2049,11 @@ async function handleChatReport(request, env) {
     .bind(id, msg.room, me.name_key, me.name, msg.sender_key, msg.sender_name,
       msg.body, reason, now).run();
   return json({ ok: true, id: ins && ins.meta ? ins.meta.last_row_id : null,
-    message: "已舉報，管理員衰魚會睇被舉報嗰句同處理。" });
+    message: "已舉報，管理員衰魚確認成立後會刪除訊息並禁言懲罰。" });
 }
 async function adminAccount(request, env, url) {
   const app = appOf(null, url) || "sapling";
-  const account = await authenticate(request, env.DB, app);
+  const account = await authenticate(request, env.DB, app, { light: true });
   if (!account || account.name_key !== ADMIN_NAME_KEY) return null;
   return account;
 }
@@ -1942,8 +2062,8 @@ async function handleAdminReports(request, env, url) {
     return err("只有衰魚可以睇舉報。", 403);
   await pruneExpiredLobbyMessages(env.DB);
   const rows = await env.DB.prepare(
-    "SELECT id, message_id, room, reporter_name, reported_name, body, reason, " +
-    "status, created_at, reviewed_at FROM chat_reports " +
+    "SELECT id, message_id, room, reporter_key, reporter_name, reported_key, reported_name, body, reason, " +
+    "status, created_at, reviewed_at, mute_level, muted_until FROM chat_reports " +
     "ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 100").all();
   const reports = (rows.results || []).map((r) => ({
     id: r.id, messageId: r.message_id,
@@ -1951,6 +2071,7 @@ async function handleAdminReports(request, env, url) {
     reporterName: r.reporter_name, reportedName: r.reported_name,
     body: r.body, reason: r.reason, status: r.status,
     createdAt: r.created_at, reviewedAt: r.reviewed_at,
+    muteLevel: Number(r.mute_level || 0), mutedUntil: r.muted_until || 0,
   }));
   return json({ ok: true, reports,
     pending: reports.filter((r) => r.status === "pending").length });
@@ -1959,26 +2080,54 @@ async function handleAdminReportReview(request, env) {
   const body = await readJsonBody(request);
   if (!body) return err("請求格式唔正確。", 400);
   const app = appOf(body, null) || "sapling";
-  const account = await authenticate(request, env.DB, app);
+  const account = await authenticate(request, env.DB, app, { light: true });
   if (!account || account.name_key !== ADMIN_NAME_KEY)
     return err("只有衰魚可以處理舉報。", 403);
   await pruneExpiredLobbyMessages(env.DB);
   const id = parseInt(body.id, 10);
   const action = String(body.action || "");
-  if (!id || !["resolve", "dismiss", "delete-message"].includes(action))
+  if (!id || !["resolve", "dismiss", "delete-message", "uphold"].includes(action))
     return err("舉報操作唔正確。", 400);
   const report = await env.DB.prepare(
-    "SELECT id, message_id, status FROM chat_reports WHERE id = ?").bind(id).first();
+    "SELECT id, message_id, reported_key, reported_name, status, mute_level " +
+    "FROM chat_reports WHERE id = ?").bind(id).first();
   if (!report) return err("搵唔到呢宗舉報。", 404);
-  if (action === "delete-message") {
+  const now = Date.now();
+  let muteLevel = Number(report.mute_level || 0);
+  let mutedUntil = 0;
+  if (action === "uphold" && report.status === "pending") {
+    // 舉報成功（管理員確認成立）先有禁言，避免有人亂舉報即刻封到人。
+    // 第一次 24 小時、第二次 3 日、第三次或以後 7 日；由確認嗰刻起計，
+    // 如果本身仲禁緊言，就由現有到期時間再延長，唔會俾新懲罰縮短。
+    const prior = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM chat_reports " +
+      "WHERE reported_key = ? AND mute_level > 0 AND id != ?")
+      .bind(report.reported_key, id).first();
+    muteLevel = Number(prior && prior.n || 0) + 1;
+    const muteMs = (muteLevel === 1 ? 1 : muteLevel === 2 ? 3 : 7) * 24 * 60 * 60 * 1000;
+    const current = await env.DB.prepare(
+      "SELECT muted_until FROM chat_mutes WHERE name_key = ?")
+      .bind(report.reported_key).first();
+    mutedUntil = Math.max(now, current ? Number(current.muted_until || 0) : 0) + muteMs;
+    await env.DB.prepare(
+      "INSERT INTO chat_mutes (name_key, muted_until, level, report_id, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET " +
+      "muted_until = excluded.muted_until, level = excluded.level, " +
+      "report_id = excluded.report_id, updated_at = excluded.updated_at")
+      .bind(report.reported_key, mutedUntil, muteLevel, id, now).run();
+  }
+  if (action === "delete-message" || action === "uphold") {
     await env.DB.prepare("DELETE FROM chat_messages WHERE id = ?")
       .bind(report.message_id).run();
   }
   const status = action === "dismiss" ? "dismissed" : "resolved";
   await env.DB.prepare(
-    "UPDATE chat_reports SET status = ?, reviewed_at = ? WHERE id = ?")
-    .bind(status, Date.now(), id).run();
-  return json({ ok: true, status, deletedMessage: action === "delete-message" });
+    "UPDATE chat_reports SET status = ?, reviewed_at = ?, mute_level = ?, muted_until = ? " +
+    "WHERE id = ?")
+    .bind(status, now, muteLevel, mutedUntil || null, id).run();
+  return json({ ok: true, status,
+    deletedMessage: action === "delete-message" || action === "uphold",
+    reportedName: report.reported_name, muteLevel, mutedUntil });
 }
 
 /* ---------- 衰魚睇其他玩家進度（只回摘要，唔回原始 snapshot／密碼資料） ---------- */
