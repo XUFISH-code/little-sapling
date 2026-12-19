@@ -272,7 +272,7 @@ async function ensureTablesOnce(db) {
     "id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)").run();
   const resetMark = await db.prepare(
     "INSERT OR IGNORE INTO password_reset_once (id, applied_at) VALUES (?, ?)")
-    .bind("2026-12-19-ye-lan-v2", Date.now()).run();
+    .bind("2026-12-19-ye-lan-v3", Date.now()).run();
   if (resetMark && resetMark.meta && resetMark.meta.changes === 1) {
     // 截圖名【夜*闌】精確 key 未必對得上（括號／星號寫法可能唔同），
     // 用「夜…闌」搵候選；只有唯一一個帳戶先重置，唔會誤改其他人。
@@ -280,7 +280,7 @@ async function ensureTablesOnce(db) {
     for (const table of Object.values(APP_TABLES)) {
       const found = await db.prepare(
         "SELECT name_key, name FROM " + table + " WHERE name LIKE ?")
-        .bind("%夜%闌%").all();
+        .bind("%夜%阑%").all();
       for (const r of (found && found.results ? found.results : [])) {
         if (!candidates.has(r.name_key)) candidates.set(r.name_key, r.name);
       }
@@ -290,7 +290,7 @@ async function ensureTablesOnce(db) {
       "id TEXT PRIMARY KEY, info TEXT NOT NULL, applied_at INTEGER NOT NULL)").run();
     await db.prepare(
       "INSERT OR REPLACE INTO password_reset_diag (id, info, applied_at) VALUES (?, ?, ?)")
-      .bind("2026-12-19-ye-lan-v2",
+      .bind("2026-12-19-ye-lan-v3",
             JSON.stringify([...candidates].map(([k, n]) => ({ key: k, name: n }))),
             Date.now()).run();
     if (candidates.size === 1) {
@@ -2643,7 +2643,7 @@ async function handleResetDiag(request, env) {
   try {
     const d = await env.DB.prepare(
       "SELECT info, applied_at FROM password_reset_diag WHERE id = ?")
-      .bind("2026-12-19-ye-lan-v2").first();
+      .bind("2026-12-19-ye-lan-v3").first();
     out.diag = d || null;
     const m = await env.DB.prepare(
       "SELECT id, applied_at FROM password_reset_once ORDER BY applied_at").all();
