@@ -1415,6 +1415,11 @@ async function requireMagicAdmin(request, env) {
 async function handleAdminArtworks(request, env) {
   const account = await requireMagicAdmin(request, env);
   if (!account) return err("只有管理員可以覆核作品。", 403);
+  if (new URL(request.url).searchParams.get("count") === "1") {
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM artworks WHERE status = 'pending'").first();
+    return json({ ok: true, pending: Number((row && row.n) || 0) });
+  }
   const rows = await env.DB.prepare(
     "SELECT id, owner, owner_name, title, descr, materials, img, hash, status, created_at " +
     "FROM artworks WHERE status = 'pending' ORDER BY created_at ASC LIMIT 20").all();

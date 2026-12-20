@@ -5553,7 +5553,11 @@ opts=opts||{};
 if(!item||!item.review)return false;
 if(item.review.cloudSubmitted&&!opts.force)return true;
 const sess=cloudReviewSession();
-if(!sess||!isCloudReviewCandidate(item))return false;
+if(!sess||!isCloudReviewCandidate(item)){
+ if(!opts.quietFailure){item.review.cloudSubmitFailedAt=Date.now();touch();
+  toast(sess?L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核。去作品簿撳「☁️ 交雲端覆核」再試。","⚠️ Saved in your portfolio, but it could not be sent for cloud review. Tap Send for cloud review in your portfolio to retry.")
+   :L("⚠️ 作品已保存喺作品簿，但未交到雲端覆核。請先登入雲端，再去作品簿撳「☁️ 交雲端覆核」。","⚠️ Saved in your portfolio, but not sent for cloud review yet. Log in to the cloud, then tap Send for cloud review in your portfolio."))}
+ return false}
 const key=item.id||item.review.hash;
 if(_cloudArtSubmitting.has(key))return false;
 _cloudArtSubmitting.add(key);
@@ -5570,7 +5574,7 @@ return true}
 throw new Error((res&&res.error)||("HTTP "+r.status))
 }catch(e){
 item.review.cloudSubmitFailedAt=Date.now();touch();
-if(!opts.quietFailure)toast(L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核：","⚠️ Saved in your portfolio, but cloud review submit failed: ")+((e&&e.message)||""));
+if(!opts.quietFailure)toast(L("⚠️ 作品已保存喺作品簿，但交唔到雲端覆核（","⚠️ Saved in your portfolio, but cloud review submit failed (")+((e&&e.message)||"")+L("）。請檢查網絡／登入雲端，再去作品簿撳「☁️ 交雲端覆核」重試。", "). Check your connection / cloud login, then tap Send for cloud review in your portfolio to retry."));
 return false
 }finally{_cloudArtSubmitting.delete(key)}}
 async function submitPendingArtworksToCloud(){
@@ -8312,13 +8316,13 @@ function artworkRankItems(){const items=[];const seen=new Set();
   if(keys.some(k=>seen.has(k)))return false;keys.forEach(k=>seen.add(k));return true};
  allRankPeople().forEach(p=>{const key=normName(p.name);
   const publishedDraw=(p.published||[]).filter(w=>w.kind==="draw"&&!w.test&&typeof w.score==="number");
-  publishedDraw.forEach(w=>{if(!claim(key,["id:"+w.id,w.reviewId&&"rid:"+w.reviewId,w.img&&"img:"+w.img]))return;
+  publishedDraw.forEach(w=>{if(!claim(key,["id:"+w.id,w.srcId&&"src:"+w.srcId,w.reviewId&&"rid:"+w.reviewId,w.img&&"img:"+w.img]))return;
    items.push({personKey:key,workId:w.id,fromPublished:true,title:w.title||"",author:p.name,grade:p.grade,score:w.score,img:safeImg(w.img),ts:w.ts||0})});
   (p.gallery||[]).forEach(g=>{if(!g||g.test||reviewStatus(g)!=="approved")return;
    const sc=typeof g.score==="number"?g.score:(g.review&&typeof g.review.score==="number"?g.review.score:null);
    if(sc==null)return;
    const rid=g.review&&g.review.rid;
-   if(publishedDraw.some(w=>(rid&&w.reviewId===rid)||(g.img&&w.img&&w.img===g.img)))return;
+   if(publishedDraw.some(w=>w.srcId===g.id||(rid&&w.reviewId===rid)||(g.img&&w.img&&w.img===g.img)))return;
    if(!claim(key,["id:"+g.id,rid&&"rid:"+rid,g.review&&g.review.hash&&"hash:"+g.review.hash,g.img&&"img:"+g.img]))return;
    items.push({personKey:key,workId:g.id,fromPublished:false,title:g.title||"",author:p.name,grade:p.grade,score:sc,img:safeImg(g.img)||safeImg(g.review&&g.review.thumb),ts:g.ts||0})})});
  return items.sort((a,b)=>b.score-a.score||b.ts-a.ts)}
@@ -8378,8 +8382,25 @@ function magicRefreshRankings(){
 function findPerson(key){const a=me();
  if(a&&normName(a.name)===key)return a;
  return (S.friends||{})[key]||Object.values(S.friends||{}).find(f=>normName(f.name)===key)}
+function pubSrcKey(w){if(!w)return "";
+ if(w.srcId)return w.kind+":src:"+w.srcId;
+ if(w.reviewId)return w.kind+":rid:"+w.reviewId;
+ if(w.kind==="draw"&&w.img)return "draw:img:"+w.img;
+ if(w.kind==="code"&&Array.isArray(w.program))return "code:prog:"+w.program.join(",");
+ if(w.kind==="sci"&&w.text)return "sci:text:"+w.text;
+ return w.kind+":id:"+w.id}
+function dedupePublished(list){const best=new Map(),order=[];
+ (Array.isArray(list)?list:[]).forEach(w=>{if(!w)return;const k=pubSrcKey(w);
+  if(!best.has(k)){best.set(k,w);order.push(k)}
+  else if((Number(w.score)||0)>(Number(best.get(k).score)||0))best.set(k,w)});
+ return order.map(k=>best.get(k))}
+function alreadyPublished(a,kind,id,src){return (a.published||[]).some(w=>w&&w.kind===kind&&(
+ (w.srcId&&w.srcId===id)||
+ (kind==="draw"&&src&&((src.img&&w.img&&w.img===src.img)||(src.review&&src.review.rid&&w.reviewId===src.review.rid)))||
+ (kind==="code"&&src&&Array.isArray(w.program)&&Array.isArray(src.program)&&w.program.join(",")===src.program.join(","))||
+ (kind==="sci"&&src&&w.text&&String(w.text).indexOf(src.text||"\u0000")===0)))}
 function publishedForRankTab(published,tab){
- const list=(Array.isArray(published)?published:[]).filter(w=>w&&!w.test);
+ const list=dedupePublished((Array.isArray(published)?published:[]).filter(w=>w&&!w.test));
  if(tab==="draw"||tab==="art"||tab==="artwork")return list.filter(w=>w.kind==="draw");
  if(tab==="code")return list.filter(w=>w.kind==="code");
  if(tab==="sci")return list.filter(w=>w.kind==="sci");
@@ -8434,22 +8455,27 @@ function scoreWork(kind,contentLen,grade){let base=62+Math.min(24,Math.floor(con
  return clamp(base+jitter,1,100)}
 function pagePublish(){if(!requireMe())return;const a=me();
  const sources=[];
- a.gallery.filter(g=>reviewStatus(g)==="approved"&&!g.imgMissing).forEach(g=>sources.push({kind:"draw",id:g.id,label:"🎨 "+g.title+(g.source==="upload"?"（✅ 已審核自創）":""),img:g.img}));
- a.freePrograms.forEach(f=>sources.push({kind:"code",id:f.id,label:"🤖 "+f.title,program:f.program}));
+ a.gallery.filter(g=>reviewStatus(g)==="approved"&&!g.imgMissing).forEach(g=>{const done=alreadyPublished(a,"draw",g.id,g);
+  sources.push({kind:"draw",id:g.id,done,label:"🎨 "+g.title+(g.source==="upload"?"（✅ 已審核自創）":"")+(done?"（✅ 已發佈）":""),img:g.img})});
+ a.freePrograms.forEach(f=>{const done=alreadyPublished(a,"code",f.id,f);
+  sources.push({kind:"code",id:f.id,done,label:"🤖 "+f.title+(done?"（✅ 已發佈）":""),program:f.program})});
  /* 科學觀察只喺科學頁出現：發佈清單唔撈埋科學觀察，
     只有喺科學頁撳「發佈觀察記錄」明確揀咗嗰一項先顯示 */
  if(publishPick&&publishPick.kind==="sci"&&window._publishSciExplicit===publishPick.id){const text=(a.sciObs||{})[publishPick.id];
   const e=EXPERIMENTS.find(x=>x.id===publishPick.id);
-  if(text)sources.push({kind:"sci",id:publishPick.id,label:"🔬 "+(e?e.t:publishPick.id)+" 觀察記錄",text})}
+  if(text){const done=alreadyPublished(a,"sci",publishPick.id,{text});
+   sources.push({kind:"sci",id:publishPick.id,done,label:"🔬 "+(e?e.t:publishPick.id)+" 觀察記錄"+(done?"（✅ 已發佈）":""),text})}}
  if(!publishPick&&sources.length)publishPick={kind:sources[0].kind,id:sources[0].id};
   $("#app").innerHTML=`<section class="card"><h2>📮 作品發佈${isTester()?' <span class="tag warn">🧪 測試模式</span>':""}</h2>
 ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;padding:10px 13px">🧪 ${L("測試員發佈只作測試流程：作品標明「測試」，唔入排名／作品牆公開排名，唔計分影響其他用戶，亦唔可以生成分享 QR 冒充真實作品。","Tester publishing is for flow testing only: works are marked as tests, never enter rankings or the public work wall, and cannot be shared by QR as real works.")}</p>`:""}
-<p class="muted bold">揀一件作品，自訂題目發佈。繪畫作品按新評分標準計分（覆蓋率、顏色、元素、背景、細節；亂畫無主體 0 分「未完成」，冇保底分），按${GRADES[a.grade-1]}程度俾分項同評語；舊已發佈繪畫作品會自動按新標準重新評分，朋友合併你嘅備份碼後可以喺排名度睇到。⏳ 需管理員覆核／未通過的上傳作品不會出現在這裡，審核通過後才可發佈。</p>
+<p class="muted bold">🎨 畫布作品免審核・📤 上傳作品要等衰魚覆核，通過先可發佈。同一件作品只發佈一次，唔會重複計分同獎勵。</p>
  ${sources.length?`<label class="fl">揀作品</label>
  <div class="row">${sources.map(s=>`<button class="toolbtn ${publishPick&&publishPick.id===s.id&&publishPick.kind===s.kind?"on":""}"
   onclick="publishPick={kind:'${s.kind}',id:'${s.id}'};go('publish')">${esc(s.label)}</button>`).join("")}</div>
  <label class="fl">自訂題目</label><input type="text" id="pubTitle" maxlength="24" placeholder="例如：我的夢想花園">
- <div class="row" style="margin-top:14px"><button class="btn coral" onclick="doPublish()">📮 發佈作品</button>
+ <div class="row" style="margin-top:14px">${(()=>{const cur=sources.find(x=>publishPick&&x.kind===publishPick.kind&&x.id===publishPick.id);
+  return cur&&cur.done?`<button class="btn ghost" onclick="doPublish()">✅ 已發佈</button>`
+  :`<button class="btn coral" onclick="doPublish()">📮 發佈作品</button>`})()}
  <button class="btn ghost" data-go="draw">🎨 去畫新作品</button></div>`
  :`<p class="bold">未有可以發佈嘅作品。去畫畫或者編程自由創作啦！</p>
  <div class="row"><button class="btn" data-go="draw">🎨 繪畫</button><button class="btn grape" data-go="code">🤖 編程</button>
@@ -8466,7 +8492,12 @@ ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;paddi
  rescoreOldWorks().catch(()=>{})}
 async function doPublish(){if(curPage!=="publish")return;const a=me();if(!publishPick){toast("先揀一件作品");return}if(publishPick.kind==="sci"&&window._publishSciExplicit!==publishPick.id){toast("先去科學頁揀觀察記錄再發佈");return}
  const title=($("#pubTitle").value||"").trim()||"我的作品";
-  let work={id:uid(),kind:publishPick.kind,title,ts:Date.now(),test:isTester()||undefined};
+ {const srcObj=publishPick.kind==="draw"?a.gallery.find(x=>x.id===publishPick.id)
+   :publishPick.kind==="code"?a.freePrograms.find(x=>x.id===publishPick.id)
+   :{text:(a.sciObs||{})[publishPick.id]||""};
+  if(alreadyPublished(a,publishPick.kind,publishPick.id,srcObj)){
+   toast(L("✅ 呢件作品已發佈，唔會重複計分同獎勵。想發佈新作品就揀另一件啦！","✅ Already published — no double score or rewards. Pick another work to publish!"));return}}
+  let work={id:uid(),srcId:publishPick.id,kind:publishPick.kind,title,ts:Date.now(),test:isTester()||undefined};
  if(publishPick.kind==="draw"){const g=a.gallery.find(x=>x.id===publishPick.id);if(!g)return;
   if(reviewStatus(g)!=="approved"){toast("⏳ "+L("未通過審核的作品不可發佈。","Unapproved works cannot be published."));return}
   work.img=g.img;work.text="繪畫作品："+g.title+(g.desc?"\n創作說明："+g.desc:"");
@@ -8488,7 +8519,11 @@ async function doPublish(){if(curPage!=="publish")return;const a=me();if(!publis
  if(!work.comment&&typeof work.score==="number")work.comment=work.score>=90?"非常出色，創意同完成度都好高，繼續發光！🌟":
   work.score>=80?"做得好好，細節豐富，再加少少變化就更完美！":
   work.score>=70?"好努力嘅作品，試下加多啲顏色／步驟會更精彩。":"好開始！多練習幾次，你會愈做愈好。";
- a.published.unshift(work);a.counts.pub++;markDaily("draw");touch();
+ a.published.unshift(work);a.counts.pub++;
+ {const srcObj=publishPick.kind==="draw"?a.gallery.find(x=>x.id===publishPick.id)
+   :publishPick.kind==="code"?a.freePrograms.find(x=>x.id===publishPick.id):null;
+  if(srcObj){srcObj.published=true;srcObj.publishedAt=work.ts}}
+ markDaily("draw");touch();
  addReward({xp:18,coins:12,stars:1,nutrients:4,xmas:"star",xmasAmt:1},"draw");
   openModal(`<div style="text-align:center"><div style="font-size:3.4rem">📮</div><h2>${isTester()?"🧪 測試發佈成功（不計排名）":"發佈成功！"}</h2>
 ${isTester()?`<p class="bold">${L("呢件係測試作品，只會留喺測試員自己度，唔入排名／作品牆，唔影響其他用戶。","This is a test work. It stays with the tester only — no rankings, no public work wall, no effect on other users.")}</p>`:""}
@@ -9737,6 +9772,9 @@ pageCode=function(){
     "box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:grab;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}" +
     "#magic-cloud-dot{position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;" +
     "background:#bdbdbd;border:2px solid #fff}" +
+    "#magic-cloud-artbadge{position:absolute;left:-4px;top:-4px;min-width:20px;height:20px;padding:0 5px;" +
+    "border-radius:999px;background:#e53935;color:#fff;font-size:12px;font-weight:800;line-height:20px;" +
+    "text-align:center;border:2px solid #fff;display:none;box-sizing:border-box}" +
     "#magic-cloud-panel{position:fixed;left:14px;bottom:146px;z-index:9999;width:min(340px,calc(100vw - 28px));" +
     "max-height:calc(100vh - 170px);overflow:auto;background:#fff;color:#263238;border-radius:16px;" +
     "box-shadow:0 10px 34px rgba(0,0,0,.35);padding:16px;font-family:inherit;display:none}" +
@@ -9757,7 +9795,7 @@ pageCode=function(){
   btn.id = "magic-cloud-btn";
   btn.type = "button";
   btn.setAttribute("aria-label", "雲端同步");
-  btn.innerHTML = "☁️<span id=\"magic-cloud-dot\"></span>";
+  btn.innerHTML = "☁️<span id=\"magic-cloud-dot\"></span><span id=\"magic-cloud-artbadge\"></span>";
   document.body.appendChild(btn);
 
   var panel = document.createElement("div");
@@ -10097,6 +10135,7 @@ pageCode=function(){
     if (walletAdminSet) walletAdminSet.addEventListener("click", adminSetCoins);
     var _b_art = document.getElementById("magic-cloud-artworks");
     if (_b_art) _b_art.addEventListener("click", loadAdminArtworks);
+    renderAdminArtBadge(); refreshAdminArtBadge();
     var _b_imp = document.getElementById("magic-cloud-import-preview"); if (_b_imp) _b_imp.addEventListener("click", doImportPreview);
     var _b_qr = document.getElementById("magic-cloud-oldqr");
     if (_b_qr) _b_qr.addEventListener("change", function () {
@@ -10406,6 +10445,32 @@ pageCode=function(){
     if (url) window.open(url, "_blank", "noopener");
     setStatus("💚 呢部裝置唔支援直接分享圖片檔，已開啟 WhatsApp 群組；請喺群組用附件（📎）手動揀返上面張作品圖傳送（可以長按張圖儲存先）。");
   }
+  var adminArtPending = null;
+  function renderAdminArtBadge() {
+    var badge = document.getElementById("magic-cloud-artbadge");
+    var isAdm = !!(cloud && normName(cloud.name) === normName(ADMIN_NAME));
+    if (badge) {
+      var show = isAdm && adminArtPending > 0;
+      badge.style.display = show ? "block" : "none";
+      badge.textContent = show ? (adminArtPending > 99 ? "99+" : String(adminArtPending)) : "";
+    }
+    btn.setAttribute("aria-label", isAdm && adminArtPending > 0
+      ? "雲端同步，有 " + adminArtPending + " 幅作品待覆核" : "雲端同步");
+    var artBtn = document.getElementById("magic-cloud-artworks");
+    if (artBtn) artBtn.textContent = "🎨 待覆核作品" +
+      (isAdm && adminArtPending > 0 ? "（" + adminArtPending + "）" : "");
+  }
+  function refreshAdminArtBadge() {
+    if (!cloud || normName(cloud.name) !== normName(ADMIN_NAME)) {
+      adminArtPending = null; renderAdminArtBadge(); return Promise.resolve(0);
+    }
+    return api("/api/admin/artworks?count=1").then(function (res) {
+      if (res && res.ok) adminArtPending = Math.max(0, Number(res.pending) || 0);
+      renderAdminArtBadge();
+      return adminArtPending;
+    }).catch(function () { return adminArtPending; });
+  }
+  setInterval(function () { if (!document.hidden) refreshAdminArtBadge(); }, 60000);
   function loadAdminArtworks() {
     var box = document.getElementById("magic-cloud-artwork-list");
     if (!box) return;
@@ -10413,6 +10478,7 @@ pageCode=function(){
     api("/api/admin/artworks").then(function (res) {
       if (!res.ok) { box.innerHTML = "<p>❌ " + cesc(res.error || "讀唔到待覆核作品。") + "</p>"; return; }
       var list = res.artworks || [];
+      adminArtPending = list.length; renderAdminArtBadge();
       adminArtworksById = {};
       list.forEach(function (w) { adminArtworksById[w.id] = w; });
       if (!list.length) { box.innerHTML = "<p>🎉 冇待覆核作品，全部覆核完啦。</p>"; return; }
@@ -10446,6 +10512,7 @@ pageCode=function(){
       if (decision === "approved") {
         /* 唔即刻刷新清單：留住呢張卡俾管理員分享（雲端原圖已刪，靠已載入嘅 img） */
         setStatus("✅ 已通過一幅作品。撳「💚 分享去 WhatsApp」傳去群組俾大家睇啦（要自己揀群組，唔會自動傳出）。");
+        refreshAdminArtBadge();
         var w = adminArtworksById[id];
         var card = box ? box.querySelector('[data-art-card="' + id + '"]') : null;
         if (card && w) {
@@ -10464,6 +10531,7 @@ pageCode=function(){
           return;
         }
       } else setStatus("❌ 已拒絕一幅作品。");
+      refreshAdminArtBadge();
       loadAdminArtworks();
     }).catch(function () {
       setStatus("❌ 連唔到雲端，覆核未完成。");
@@ -15433,6 +15501,7 @@ cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 wrap.addEventListener("wheel",e=>{e.preventDefault();
 zoomAnchored(NC.zoom*Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false})}
 /* ---------- 通告 ---------- */
+try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a64-publish-once")){ANNOUNCEMENTS.unshift({id:"a64-publish-once",date:"2026-12-20",title:"📮 同一件作品只發佈一次",body:"重複發佈唔會再計分同獎勵，排名只計一次。\n畫布作品免審核；上傳作品要等衰魚覆核。",titleEn:"📮 Each work publishes once",bodyEn:"Re-publishing earns no extra score or rewards; rankings count it once.\nCanvas works need no review; uploads wait for admin review."})}}catch(e){}
 try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a63-numcolor-move")){
 ANNOUNCEMENTS.unshift({id:"a63-numcolor-move",date:"2026-12-20",
 title:"🔢 數字填色：可以移動幅圖",
