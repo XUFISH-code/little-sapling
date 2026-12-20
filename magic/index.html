@@ -5220,6 +5220,7 @@ function pageGallery(){if(!requireMe())return;const a=me();
  $("#app").innerHTML=`<section class="card"><div class="row"><h2>🖼️ ${L("作品簿","Artwork Portfolio")}</h2><div class="spacer"></div>
  <button class="btn sm" data-go="draw">🎨 ${L("去畫畫／上傳","Draw / Upload")}</button>
  <button class="btn sm grape" data-go="lessons">🎓 ${L("技巧教室","Lessons")}</button></div>
+ <p class="bold" style="background:#fff1d6;border:2px solid #f2c14e;border-radius:14px;padding:10px 13px;margin:10px 0">${L("📮 發佈咗先入排名：相簿只係自己收藏，發佈先計分上榜。","📮 Publish to join the rankings: the album is your own collection — publishing scores and ranks your work.")}</p>
  <p class="small muted bold" style="margin:8px 0 0">${L("畫布作品同上傳審核作品都保存喺呢度，每幅都有狀態徽記同小老師評分（新標準，舊作品會自動重新評分；亂畫無主體係 0 分「未完成，未有分數」）。撳綠色「💚 一按傳俾管理員記錄」可以重新生成作品記錄圖同作品碼 QR，經 WhatsApp 傳俾管理員登記。","Canvas and uploaded artworks are all saved here with a status badge and teacher score (new standard; older works are rescored — scribbles with no subject score 0, unfinished). Tap the green button on any work to regenerate its record image and artwork-code QR and send it to the admin on WhatsApp.")}</p>
  ${a.gallery.length?`<div class="gallery" style="margin-top:14px">${a.gallery.map(g=>{const st=reviewStatus(g);
   const isUp=g.source==="upload";
@@ -8468,6 +8469,7 @@ function pagePublish(){if(!requireMe())return;const a=me();
  if(!publishPick&&sources.length)publishPick={kind:sources[0].kind,id:sources[0].id};
   $("#app").innerHTML=`<section class="card"><h2>📮 作品發佈${isTester()?' <span class="tag warn">🧪 測試模式</span>':""}</h2>
 ${isTester()?`<p class="bold" style="background:#fff1d6;border-radius:14px;padding:10px 13px">🧪 ${L("測試員發佈只作測試流程：作品標明「測試」，唔入排名／作品牆公開排名，唔計分影響其他用戶，亦唔可以生成分享 QR 冒充真實作品。","Tester publishing is for flow testing only: works are marked as tests, never enter rankings or the public work wall, and cannot be shared by QR as real works.")}</p>`:""}
+<p class="bold" style="background:#fff1d6;border:2px solid #f2c14e;border-radius:14px;padding:10px 13px;margin:10px 0">${L("📮 發佈咗先入排名：相簿只係自己收藏，發佈先計分上榜。","📮 Publish to join the rankings: the album is your own collection — publishing scores and ranks your work.")}</p>
 <p class="muted bold">🎨 畫布作品免審核・📤 上傳作品要等衰魚覆核，通過先可發佈。同一件作品只發佈一次，唔會重複計分同獎勵。</p>
  ${sources.length?`<label class="fl">揀作品</label>
  <div class="row">${sources.map(s=>`<button class="toolbtn ${publishPick&&publishPick.id===s.id&&publishPick.kind===s.kind?"on":""}"
@@ -16004,7 +16006,7 @@ var TUT_META=[
 ["星空專屬","🌌",["play"],"Your starry-sky page","你嘅星座、星星同星塵都喺星空頁。","Your constellation, stars and stardust.","sky constellation 星空 星座"],
 ["十二星座","♈",["play"],"The 12 constellations","逐個完成，未去到嘅星座完全隱藏。","Finish them one by one; unreached ones stay hidden.","zodiac constellation 星座"],
 ["獎勵同魔幻星空","🎁",["reward"],"Rewards & the magical sky","活動賺經驗、金幣同星塵，星塵每日有上限。","Earn XP, coins and stardust (daily stardust cap).","rewards stardust coins 星塵 金幣 徽章 稱號"],
-["作品發佈","📮",["play","reward"],"Publishing your works","發佈你嘅繪畫、編程同科學作品。","Publish your drawing, coding and science works.","publish 發佈"],
+["作品發佈","📮",["play","reward"],"Publishing your works","發佈咗先入排名；相簿只係自己收藏。","Publish to join the rankings; the album is your own collection.","publish 發佈 排名 rank"],
 ["上傳自己的畫作","📤",["play","parent"],"Upload your own drawing","影相或揀相簿圖片，旋轉裁剪再提交。","Photo or album picture — rotate, crop, then submit.","upload drawing 上傳 畫作"],
 ["審核規則","🛡️",["parent","play"],"Artwork review rules","只接受自己親手畫，AI／他人作品一律唔接受。","Only your own hand-drawn art; AI or others' work is refused.","review AI 審核 家長"],
 ["一按傳俾管理員","💚",["account","parent"],"Send record to the admin","生成作品記錄圖，經 WhatsApp 群組傳俾管理員。","Make a record image and send it via the WhatsApp group.","whatsapp admin 管理員"],
