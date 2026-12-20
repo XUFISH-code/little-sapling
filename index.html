@@ -14198,17 +14198,26 @@ function markAnnouncementsSeen(){
 /* 淨係呢則預熱通告用最頂走馬燈（Yu 2026-12-21「淨係呢個通告」），
    其他通告照舊彈窗＋通告頁。走馬燈撳 ✕ 或睇完詳情，只標記呢則已讀。 */
 var MARQUEE_ANNOUNCE_ID="2026-12-20-spelling-dictation-warmup";
+/* 走馬燈獨立記錄：之前撳走彈窗嘅人都會睇到一次走馬燈，
+   撳 ✕／睇完詳情／去通告頁先永久關閉。 */
+var MARQUEE_DISMISSED_KEY="hk-exam-share-marquee-dismissed-v1";
+function marqueeDismissed(){
+  try{return localStorage.getItem(MARQUEE_DISMISSED_KEY)===MARQUEE_ANNOUNCE_ID;}
+  catch(e){return true;}
+}
 function marqueeAnnouncement(){
-  if(!announceStoreOk)return null;
-  var seen=announceSeenIds();if(!seen)return null;
+  if(marqueeDismissed())return null;
   for(var i=0;i<ANNOUNCEMENTS.length;i++){
     var a=ANNOUNCEMENTS[i];
-    if(a.id===MARQUEE_ANNOUNCE_ID&&(!a.showFrom||Date.now()>=a.showFrom)&&seen.indexOf(a.id)<0)return a;
+    if(a.id===MARQUEE_ANNOUNCE_ID&&(!a.showFrom||Date.now()>=a.showFrom))return a;
   }
   return null;
 }
 function markAnnouncementSeen(id){
   if(testerMode)return;
+  if(id===MARQUEE_ANNOUNCE_ID){
+    try{localStorage.setItem(MARQUEE_DISMISSED_KEY,MARQUEE_ANNOUNCE_ID);}catch(e){}
+  }
   var seen=announceSeenIds()||[];
   if(seen.indexOf(id)<0)seen.push(id);
   saveAnnounceSeen(seen);
@@ -14229,6 +14238,7 @@ function initAnnouncements(){
 function enterNoticePage(){
   ui.noticeFlash=unseenAnnouncements().map(function(a){return a.id;});
   markAnnouncementsSeen();
+  markAnnouncementSeen(MARQUEE_ANNOUNCE_ID);
 }
 
 /* ===== 畫面 ===== */
