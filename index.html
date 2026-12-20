@@ -170,8 +170,13 @@ nav.tabs button.dragging{transition:none;z-index:3;background:var(--surface);
 @media(prefers-reduced-motion:reduce){nav.tabs .inner.nav-dragging button{transition:none}}
 
 /* 📋 我的默書中心大圓掣（2027-01-04，衰魚先行） */
-nav.tabs .inner.has-centre{grid-template-columns:1fr 1fr 1fr 84px 1fr 1fr 1fr}
-nav.tabs button.nav-centre{position:relative;align-self:start;justify-self:center;width:66px;height:66px;min-height:66px;border-radius:50%;padding:0;margin-top:-26px;color:#fff;font-size:30px;line-height:1;cursor:pointer;
+nav.tabs .inner.has-centre{position:relative;grid-template-columns:1fr 1fr 1fr 72px 1fr 1fr 1fr}
+nav.tabs .inner.has-centre>button{margin:.3rem .18rem;border-radius:1.1rem;min-height:3.7rem}
+nav.tabs .centre-wrap{position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+ display:flex;flex-direction:column;align-items:center;z-index:2}
+body:has(nav.tabs .inner.has-centre) main{padding-bottom:9.5rem}
+html{scroll-padding-bottom:9.5rem}
+nav.tabs button.nav-centre{position:relative;align-self:start;justify-self:center;width:58px;height:58px;min-height:58px;border-radius:50%;padding:0;margin-top:-14px;color:#fff;font-size:26px;line-height:1;cursor:pointer;
  background:radial-gradient(circle at 32% 26%,#9ccc65 0,#43a047 52%,#2e7d32 100%);border:5px solid #fff;
  box-shadow:0 8px 20px rgba(46,125,50,.42),0 2px 6px rgba(0,0,0,.18),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 8px rgba(0,0,0,.18)}
 nav.tabs button.nav-centre[aria-pressed="true"]{color:#fff;background:radial-gradient(circle at 32% 26%,#aed581 0,#388e3c 55%,#1b5e20 100%)}
@@ -25402,7 +25407,7 @@ function navHtml(){
         (id==="notice"&&unread?'<span class="nav-badge" aria-hidden>'+unread+"</span>":"")+
         "</button>";
     });
-  var centreHtml=centreOn?('<span style="display:flex;flex-direction:column;align-items:center"><button type="button" class="nav-centre'+
+  var centreHtml=centreOn?('<span aria-hidden="true"></span><span class="centre-wrap"><button type="button" class="nav-centre'+
     ((typeof dictDueSoon==="function"&&dictDueSoon(navUser()))?" due":"")+
     '" data-tab="dictation" aria-pressed="'+(ui.tab==="dictation")+'" aria-label="我的默書（固定正中）">📋<span class="due-dot"></span></button>'+
     '<span class="centre-label">我的默書</span></span>'):"";
