@@ -5601,6 +5601,41 @@ function renamedNamesText(renames){
     return "「"+r.from+"」已顯示為「"+r.to+"」";}).join("、")+"。";
 }
 function attemptsOf(uid){return S.attempts.filter(function(a){return a.userId===uid;});}
+/* ===== 練習模式：做較低年班卷唔入排名（2026-12-20 Yu 指示）=====
+   卷年級 < 自己年級 = 練習模式：成績照入個人記錄／最佳成績／
+   錯題本／弱項分析，獎勵縮減（見下），但唔計入任何排名（總榜／加權
+   平均分榜／科目／年級篩選／最近成績／名片加權分／朋友挑戰週榜）。
+   同級或高級（小六做中一卷）照舊入排名；衰魚本身唔入排名不受影響。
+   新交卷會標記 userGrade＋rankEligible；舊記錄冇標記就用「卷年級
+   vs 用戶現時年級」判斷（年級鎖定，只有衰魚改得自己，所以舊嘅
+   低年級卷即係當時做低年級卷），計算時排除、唔刪除任何記錄。 */
+function effectiveGradeOf(u){return !u?0:(u.grade===7?8:u.grade);}
+function isLowerGradePaper(paperGrade,u){
+  return !!u&&Number(paperGrade)<effectiveGradeOf(u);}
+function attemptRankEligible(a,u){
+  if(!a)return false;
+  if(a.rankEligible===false||a.practice)return false;
+  var ug=a.userGrade!=null?(a.userGrade===7?8:a.userGrade):effectiveGradeOf(u);
+  return !(Number(a.grade)<ug);}
+function rankedAttemptsOf(u){
+  return attemptsOf(u.id).filter(function(a){return attemptRankEligible(a,u);});}
+function rewardScaleFor(paperGrade,u){
+  var d=effectiveGradeOf(u)-Number(paperGrade);
+  return d<=0?1:(d===1?0.5:0.2);}
+function scaleRewardCoins(n,scale){
+  n=Math.floor(Number(n)||0);
+  if(n<=0||scale>=1)return n;
+  return Math.max(1,Math.round(n*scale));}
+function scaleRewardPoints(n,scale){
+  n=Math.floor(Number(n)||0);
+  if(n<=0||scale>=1)return n;
+  return Math.max(1,Math.round(n*scale));}
+function practiceTagHtml(paperGrade,u){
+  var pct=Math.round(rewardScaleFor(paperGrade,u)*100);
+  return '<span style="display:inline-block;border-radius:999px;background:#e8f6ec;'+
+    'color:#177245;border:1.5px solid #7bc47f;padding:.1rem .6rem;font-size:.75rem;'+
+    'font-weight:900;vertical-align:middle">🌱 練習模式 · 唔入排名 · 獎勵較少（金幣同養分 '+pct+'%） '+
+    '<span lang="en">Practice mode · Not ranked · Reduced rewards ('+pct+'%)</span></span>';}
 function levelFromXp(xp){var level=1,rem=xp,needed=200;
   while(rem>=needed){rem-=needed;level++;needed=200+(level-1)*100;}
   return {level:level,into:rem,needed:needed};}
@@ -8680,6 +8715,8 @@ function encodeSaveBytes(savedAt){
     if(a.score!==derivedScore)flags|=1;
     if(a.coins!==earn.coins||a.xp!==earn.xp)flags|=2;
     if(a.lang==="en")flags|=4; /* 英文版試卷（舊版解碼會忽略呢個旗標） */
+    var owner=S.users.filter(function(x){return x.id===a.userId;})[0];
+    if(!attemptRankEligible(a,owner))flags|=8; /* 練習模式：低年級卷唔入排名（舊版忽略） */
     var tsMs=a.ts;
     putVarint(userIndex[a.userId]||0);
     /* 年級科目打包：小一至小六四科照舊 0–23；中一四科 28–31；
@@ -9095,7 +9132,8 @@ function decodeSaveV2Bytes(bytes){
       subject:gs===32?"sci":SUBJECTS[gs%4],lang:(flags&4)?"en":"zh",
       score:score,correct:correct,durationSec:clamp(duration,0,7200),
       coins:coins,xp:xp,ts:clamp(tsMs,0,4102444800000),total:total,
-      challengeTotal:chTotal,challengeCorrect:chCorrect,level:level});
+      challengeTotal:chTotal,challengeCorrect:chCorrect,level:level,
+      practice:!!(flags&8),rankEligible:!(flags&8)});
   }
   var redCount=getVarint();
   if(redCount>500)bad();
@@ -9958,7 +9996,9 @@ function mergeSave(code){
     var mapped={id:S.nextAttemptId,userId:idMap[a.userId],grade:a.grade,subject:a.subject,
       score:a.score,correct:a.correct,durationSec:a.durationSec,coins:a.coins,xp:a.xp,
       ts:a.ts,total:a.total||10,challengeTotal:a.challengeTotal||0,
-      challengeCorrect:a.challengeCorrect||0,level:a.level||1};
+      challengeCorrect:a.challengeCorrect||0,level:a.level||1,
+      userGrade:a.userGrade,practice:!!a.practice,
+      rankEligible:a.rankEligible!==false&&!a.practice};
     if(seen[fingerprint(mapped)]){skipped++;return;}
     seen[fingerprint(mapped)]=1;
     S.nextAttemptId++;S.attempts.push(mapped);addedAttempts++;
@@ -12718,6 +12758,15 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+{id:"2026-12-20-lower-grade-practice-mode",date:"2026年12月20日",
+title:"⭐⭐【高亮】🌱 練習模式：做較低年班卷唔入排名、獎勵較少",
+titleEn:"⭐⭐ [Highlighted] 🌱 Practice mode: lower-grade papers are not ranked and earn reduced rewards",
+items:["🌱 公平新規則：做自己年級或更高年級嘅卷（例如小六試中一卷），成績照舊入排名；做較低年班嘅卷就係「練習模式」——成績照入自己記錄、最佳成績、錯題本同弱項分析，每日任務照計完成，但唔入任何排名（總榜、加權平均分榜、科目榜、朋友挑戰週榜都唔計），咁就唔可以用低年級卷刷高分上榜，對大家都公平。成長任務、知識探險隊、仿呈分試同限時卷全部適用，開始之前同成績頁都會標明「練習模式 · 唔入排名 · 獎勵較少」。",
+"🪙 練習模式獎勵亦會較少：低一級嘅卷，金幣同樹苗養分得返 50%；低兩級或以上得返 20%（最少都有 1 金幣，溫習都值得鼓勵）；同級或高級卷獎勵 100% 不變。魔法島遊玩時數一樣：只有做自己年級或以上嘅小樹苗卷先加 15 分鐘，低年級練習卷唔加時數。",
+"📚 已有嘅舊排名照呢個規則追溯重計：以前做過嘅低年級卷記錄全部保留、唔會刪除，個人記錄同最佳成績照舊，但排名重新計算嗰陣會自動剔走低年級卷，舊榜上面靠低年級卷刷返嚟嘅分唔再計。想入排名同攞足獎勵，就做返自己年級嘅卷啦；低年級卷留嚟溫故知新，一樣有幫助！"],
+itemsEn:["🌱 A fairness rule: papers at your own grade or higher (for example, Primary 6 trying a Form 1 paper) count towards rankings as before. A lower-grade paper is Practice mode — the score still goes into your own records, best scores, mistake book and weak-area analysis, and Daily Tasks still count as done, but it does not enter any ranking (overall, weighted-average, subject, or the friend-challenge weekly board). No more climbing the board with easy lower-grade papers. This applies to Growth Quests, Knowledge Explorers, imitation SSPA papers and timed papers, and the start and result screens label it Practice mode · Not ranked · Reduced rewards.",
+"🪙 Practice-mode rewards are reduced too: one grade below earns 50% coins and sapling nutrients; two or more grades below earns 20% (at least 1 coin, because revision still deserves encouragement); your own grade or higher stays at 100%. Magic Island play time follows the same rule: only Sapling papers at your own grade or higher add 15 minutes.",
+"📚 Existing rankings are recalculated under the same rule: past lower-grade paper records are all kept and personal records and best scores stay, but rankings now exclude lower-grade papers retroactively, so points farmed from easy papers no longer count on the old boards. Do papers at your own grade to rank and earn full rewards — lower-grade papers are still great for revision!"]},
 {id:"2026-12-20-newbie-quests-guide-cards",date:"2026年12月20日",
 title:"⭐⭐【高亮】🎒 新手任務清單登場＋📖 教學頁改圖文卡",
 titleEn:"⭐⭐ [Highlighted] 🎒 Newbie Quests checklist + 📖 Guide page is now visual cards",
@@ -26748,7 +26797,7 @@ function homeHtml(u){
         :gradeName(grade)+" · "+SUBJECT_META[subject].name+
           (EN_PAPER_SUBJECTS[subject]?" · "+langLabel(ui.homeLang):"")+
           " · "+plan.label+" "+plan.total+
-          " 題 · 輪流出題減少重覆 · 滿分 100 分 · 60 分合格")+"</p></div>";
+          " 題 · 輪流出題減少重覆 · 滿分 100 分 · 60 分合格")+"</p>"+(isLowerGradePaper(grade,u)?'<p class="center" style="margin:.5rem 0 0">'+practiceTagHtml(grade,u)+'</p>':"")+"</div>";
   if(history.length){
     h+='<section><h3 style="margin-bottom:.65rem">最近成績</h3><ul class="plain">'+
       history.slice(0,3).map(function(a){return historyRowHtml(a);}).join("")+"</ul></section>";
@@ -26765,7 +26814,8 @@ function historyRowHtml(a,showUser){
       (showUser&&u?'<span class="trunc">'+esc(u.name)+"</span>"+titleTag(u.title,userLevelOf(u))+
         '<span class="dim" style="font-weight:500">':'<span>')+
       gradeName(a.grade)+" · "+meta.name.split(" ")[0]+
-      (a.lang==="en"?" · English":"")+"</span></p>"+
+      (a.lang==="en"?" · English":"")+"</span>"+
+      (attemptRankEligible(a,u)?"":" "+practiceTagHtml(a.grade,u))+"</p>"+
     '<p class="dim tiny" style="margin:0">'+fmtDate(a.ts)+" · 答對 "+a.correct+"/"+(a.total||10)+
       ((a.challengeTotal||0)>0?" · 挑戰 "+(a.challengeCorrect||0)+"/"+a.challengeTotal:"")+
       "</p></div>"+
@@ -27479,7 +27529,7 @@ var h='<div class="stack">'+
 '<b>唔係任何學校嘅真題，唔抄原文，亦唔會用真學校名。</b>'+
 '小一小二每個探險 20 題，小三至中一 25 題，滿分 100 分，慢慢做就得。'+
 '題目偏向同年級較難嘅題，最難約三成有 ⭐ 標記；同一個探險題目固定，隔一排再探險可以睇到進步。'+
-'成績、錯題本、弱項分析、獎勵同排名照常記錄。你已完成 '+doneCount+' / '+all.length+' 個探險。</p></section>'+
+'成績、錯題本、弱項分析同獎勵照常記錄；做自己年級或以上嘅探險先入排名，較低年班嘅探險係練習模式，唔入排名。你已完成 '+doneCount+' / '+all.length+' 個探險。</p></section>'+
 '<section><h3>1. 揀年級</h3><div class="grid3" style="margin-top:.6rem">'+
 ELITE_LEVELS.map(function(lv){
 return '<button type="button" class="pick" data-elite-level="'+lv.id+
@@ -27509,7 +27559,8 @@ return '<div class="card" style="padding:1rem;border-left:6px solid '+meta.color
 eliteSections(m.subject,m.grade).map(function(sec){
 return sec[0]+" "+sec[1]+" 題";}).join(" · ")+
 (best!==null?' · <b style="color:var(--green)">最佳 '+best+' 分</b>':" · 未探險過")+
-(can?"":' · <b>'+eliteLockText(m)+"</b>")+"</div></div>"+
++(can?"":' · <b>'+eliteLockText(m)+"</b>")+
+(can&&isLowerGradePaper(m.grade,u)?' · '+practiceTagHtml(m.grade,u):"")+"</div></div>"+
 (can
 ?'<button type="button" class="btn btn-red" data-elite-start="'+m.id+
 '" style="padding:.65rem 1.1rem">'+(best!==null?"再探險一次":"出發探險")+" →</button>"
@@ -28004,7 +28055,7 @@ function pastHtml(u){
     '<h2 style="margin:0">📄 仿歷屆呈分試專區</h2>'+
     '<p class="dim small" style="line-height:1.8;margin:.6rem 0 0">按香港小學呈分試格式、題型同難度自製嘅仿卷，標明年度、年級階段同科目。'+
     '<b>唔係教育局或學校歷屆真題，唔抄原文。</b>每份 20 題、滿分 100 分、60 分合格；同一份卷題目固定，重做可以比較進步。'+
-    '成績、錯題本、弱項分析、獎勵同排名照常記錄。你已完成 '+doneCount+' / 36 份。</p></section>'+
+    '成績、錯題本、弱項分析同獎勵照常記錄；做自己年級或以上嘅仿卷先入排名，較低年班嘅仿卷係練習模式，唔入排名。你已完成 '+doneCount+' / 36 份。</p></section>'+
   '<section><h3>1. 揀年度（仿卷）</h3><div class="grid3" style="margin-top:.6rem">'+
     PAST_YEARS.map(function(y){
       return '<button type="button" class="pick" data-past-year="'+y+'" aria-pressed="'+
@@ -28029,7 +28080,8 @@ function pastHtml(u){
         '<div class="flex1"><b>'+esc(m.title)+"</b>"+
         '<div class="dim small" style="line-height:1.7;margin-top:.2rem">20 題 · 滿分 100 · 建議 '+m.time+' 分鐘 · '+
           PAST_SECTIONS[m.subject].map(function(s){return s[0]+" "+s[1]+" 題";}).join(" · ")+
-          (best!==null?' · <b style="color:var(--green)">最佳 '+best+' 分</b>':" · 未做過")+"</div></div>"+
+          (best!==null?' · <b style="color:var(--green)">最佳 '+best+' 分</b>':" · 未做過")+
+          (isLowerGradePaper(m.grade,u)?' · '+practiceTagHtml(m.grade,u):"")+"</div></div>"+
         '<button type="button" class="btn btn-red" data-past-start="'+m.id+
           '" style="padding:.65rem 1.1rem">'+(best!==null?"再做一次":"開始仿卷")+" ✏️</button>"+
         "</div></div>";
@@ -28727,6 +28779,11 @@ function submitExam(){
     return q.challenge&&ses.answers[i]!==null&&q.options[ses.answers[i]].correct;}).length;
   var score=Math.round(correct/total*100);
   var earn=earnings(score,correct,challengeCorrect);
+  /* 練習模式獎勵縮減：低一級金幣同養分 50%，低兩級或以上 20%，
+     同級／高級 100%。金幣喺稱號加成之前縮，稱號金幣跟住縮；
+     經驗值同每日任務完成照舊（鼓勵溫習），錯題本照入。 */
+  var practiceScale=rewardScaleFor(ses.grade,u);
+  earn.coins=scaleRewardCoins(earn.coins,practiceScale);
   /* 稱號能力結算（以開卷時佩戴嗰款、嗰個階級為準，每款只有一種能力）：
      經驗／專精／逆轉型按基礎經驗值（分數＋合格＋挑戰題）乘百分比四捨五入
      （專精只限指定科目、逆轉只限未合格）；挑戰型每題挑戰答對額外經驗；
@@ -28766,19 +28823,30 @@ function submitExam(){
      係咪令四科變均衡），金幣計入今份卷 coins，養分入樹苗養分袋。 */
   var nowTs=Date.now();
   var balanceInfo=balanceReward(u,ses.subject,score,nowTs);
+  if(practiceScale<1){
+    balanceInfo.coins=scaleRewardCoins(balanceInfo.coins,practiceScale);
+    balanceInfo.switchCoins=scaleRewardCoins(balanceInfo.switchCoins,practiceScale);
+    balanceInfo.milestoneCoins=scaleRewardCoins(balanceInfo.milestoneCoins,practiceScale);
+    balanceInfo.nutrients=scaleRewardPoints(balanceInfo.nutrients,practiceScale);
+    balanceInfo.switchNutrients=scaleRewardPoints(balanceInfo.switchNutrients,practiceScale);
+    balanceInfo.milestoneNutrients=scaleRewardPoints(balanceInfo.milestoneNutrients,practiceScale);
+  }
   var attempt={id:S.nextAttemptId++,userId:u.id,grade:ses.grade,subject:ses.subject,
     lang:ses.lang||"zh",
     score:score,correct:correct,durationSec:ses.elapsed,
     coins:earn.coins+titleCoinBonus+balanceInfo.coins,xp:xpTotal,ts:nowTs,total:total,
     challengeTotal:challengeTotal,challengeCorrect:challengeCorrect,level:ses.level,
-    pastId:ses.pastPaper?ses.pastPaper.id:null};
+    pastId:ses.pastPaper?ses.pastPaper.id:null,
+    userGrade:u.grade,rankEligible:!isLowerGradePaper(ses.grade,u),
+    practice:isLowerGradePaper(ses.grade,u)};
   S.attempts.push(attempt);
   /* 學習三件套：錯題入錯題本、逐題更新弱項分析、結算每日任務 */
   var learnInfo=recordLearnExam(u,ses,review);
   /* 做題供養小樹苗：儲養分、泥土變乾、引來害蟲；要手動淋水先吸收長大 */
   var wrongAnswered=review.filter(function(r){
     return r.chosen!==-1&&r.chosen!==r.answer;}).length;
-  var nutrientsEarned=examNutrients(correct,wrongAnswered,challengeCorrect,score>=60);
+  var nutrientsEarned=scaleRewardPoints(
+    examNutrients(correct,wrongAnswered,challengeCorrect,score>=60),practiceScale);
   var titleNutrientBonus=tAbility==="tree"
     ?Math.round(nutrientsEarned*tValue/100):0;
   feedTree(u,nutrientsEarned+titleNutrientBonus+balanceInfo.nutrients);
@@ -28800,6 +28868,7 @@ function submitExam(){
   var levelAfter=levelFromXp(attemptsOf(u.id).reduce(function(s,a){return s+a.xp;},0)).level;
   if(ses.pastPaper)recordPastBest(u,ses.pastPaper.id,score);
   ui.finished={grade:ses.grade,subject:ses.subject,lang:ses.lang||"zh",
+    practice:isLowerGradePaper(ses.grade,u),practiceScale:practiceScale,
     pastPaper:ses.pastPaper||null,
     durationSec:ses.elapsed,
     userName:u.name,level:ses.level,planLabel:ses.plan.label,
@@ -28914,6 +28983,8 @@ function resultHtml(){
         return '<span aria-hidden style="color:'+(i<stars?"var(--gold)":"var(--border)")+'">★</span>';
       }).join("")+"</div>"+
     '<p style="margin:.4rem 0 0;font-size:1.1rem;font-weight:900">'+message+"</p>"+
+    (f.practice?'<p style="margin:.5rem 0 0">'+practiceTagHtml(f.grade,currentUser())+
+      '<span class="dim small" style="font-weight:700"> 較低年班卷，成績入自己記錄同錯題本，金幣同養分獎勵較少，唔入排名。</span></p>':"")+
     '<p class="dim small" style="margin:.35rem 0 0;font-weight:700">⚔️ Lv.'+f.level+" "+f.planLabel+
       " · 共 "+f.total+" 題"+
       (f.challengeTotal>0?" · ⭐ 挑戰題答對 "+f.challengeCorrect+"/"+f.challengeTotal:"")+"</p>"+
@@ -30740,7 +30811,7 @@ function rankingHtml(u){
      其他人嘅名次唔受影響；衰魚自己嘅進度照常保留。 */
   var rows=S.users.filter(function(user){return !isUnrankedAccount(user);})
     .map(function(user){
-    var all=attemptsOf(user.id);
+    var all=rankedAttemptsOf(user); /* 練習模式（低年級卷）唔入排名 */
     var mine=all.filter(function(a){
       return (grade===null||a.grade===grade)&&(subject===null||a.subject===subject);});
     var userTree=ensureTree(user);
@@ -30766,11 +30837,15 @@ function rankingHtml(u){
   var unrankedIds={};
   S.users.forEach(function(user){
     if(isUnrankedAccount(user))unrankedIds[user.id]=1;});
-  var recent=S.attempts.filter(function(a){return !unrankedIds[a.userId];})
+  var recent=S.attempts.filter(function(a){
+      if(unrankedIds[a.userId])return false;
+      var owner=S.users.filter(function(x){return x.id===a.userId;})[0];
+      return attemptRankEligible(a,owner);})
     .sort(function(a,b){return b.ts-a.ts||b.id-a.id;}).slice(0,30);
   var h='<div class="stack"><div>'+
     '<h2 style="font-size:1.5rem">🏆 成績排名</h2>'+
     '<p class="dim small" style="margin:.3rem 0 0">所有用戶嘅成績排名。衰魚同測試員唔計入排名。</p>'+
+    '<p class="dim small" style="margin:.3rem 0 0;line-height:1.7">🌱 做較低年班嘅卷係<b>練習模式</b>：成績照入自己記錄、錯題本同獎勵，但唔入排名；做自己年級或更高年級嘅卷先計排名，咁先公平。</p>'+
     '<p class="dim small" style="margin:.3rem 0 0;line-height:1.7">⚖️ 平均分榜用加權分排：<b>加權分 ＝ 平均分 × 卷數 ÷（卷數＋5）</b>，最少 <b>5 卷</b>先入榜（按而家揀嘅年級／科目計）；未夠卷數會列喺下面寫明仲差幾多卷。</p>'+
     '<p class="dim small" style="margin:.3rem 0 0;line-height:1.7">👑 稱號顯示喺名字旁邊，去「我的」頁換。撳「🪪 名片」睇名片同森林。</p>'+
     '<p class="small" style="margin:.55rem 0 0;line-height:1.7;font-weight:700">🏆 交換名片／更新排名：撳右邊掣展開。</p></div>'+
@@ -37693,12 +37768,14 @@ function profileCardHtml(viewUser,editing){
         '<div><b>'+treeStage.emoji+'</b><div class="dim tiny">'+treeStage.name+"</div></div>"+
         '<div><b class="num">🌳 '+ensureTree(viewUser).forest.length+'</b><div class="dim tiny">已完成樹</div></div>'+
       "</div>"+
-      '<p class="dim tiny" style="margin:.55rem 0 0;font-weight:800">⚖️ 加權平均分 '+
-        (sum.exams?weightedAvgScore(sum.totalScore||0,sum.exams).toFixed(1):"—")+
-        " 分（平均分 × 卷數 ÷（卷數＋5））"+
-        (sum.exams<AVG_RANK_MIN_EXAMS
-          ?" · 平均分榜仲差 "+avgRankMissing(sum.exams)+" 卷先入榜"
-          :" · 已入平均分榜")+"</p>"+
+      (function(){var rk=rankedAttemptsOf(viewUser);
+        var rkTotal=rk.reduce(function(s2,a){return s2+a.score;},0);
+        return '<p class="dim tiny" style="margin:.55rem 0 0;font-weight:800">⚖️ 加權平均分 '+
+        (rk.length?weightedAvgScore(rkTotal,rk.length).toFixed(1):"—")+
+        " 分（平均分 × 卷數 ÷（卷數＋5），只計自己年級或以上嘅卷）"+
+        (rk.length<AVG_RANK_MIN_EXAMS
+          ?" · 平均分榜仲差 "+avgRankMissing(rk.length)+" 卷先入榜"
+          :" · 已入平均分榜")+"</p>";})()+
       (shownBadges.length
         ?'<p class="dim tiny" style="margin:.8rem 0 0;font-weight:900">🏅 徽章展示</p>'+
          '<div class="card-badge-row">'+shownBadges.map(function(bi){
@@ -41166,6 +41243,9 @@ function challengeHtml(u){
   return '<h3>🏆 朋友挑戰週榜</h3>'+
     '<p>本週挑戰：<b>'+gradeName(spec.grade)+'・'+SUBJ[spec.subject]+'</b> 10 題，'+
     '同一星期大家做同一份卷，星期一重置。管理員衰魚唔入榜。</p>'+
+    (isLowerGradePaper(spec.grade,u)
+      ?'<p>'+practiceTagHtml(spec.grade,u)+
+        ' 本週挑戰卷低過你嘅年級，成績入自己記錄，金幣同養分較少，唔入週榜。</p>':"")+
     '<p>挑戰碼：<b style="font-size:1.15rem">'+esc2(spec.code)+'</b> '+
     '<button type="button" class="btn" id="ea-ch-copy">📋 複製邀請</button></p>'+
     '<button type="button" class="btn btn-red" id="ea-ch-start">▶ 開始本週挑戰</button> '+
@@ -41197,7 +41277,9 @@ function renderChallenge(u){
   if(cq.done){
     box.innerHTML='<div style="background:#fff8e6;border:2px solid #e5b83b;border-radius:14px;padding:1rem">'+
       '<h4>🏆 挑戰完成：'+cq.score+' 分</h4><p>用時 '+cq.duration+' 秒。'+
-      (isEarlyAdmin()?'衰魚唔入榜，成績只俾你自己睇。':'成績已交去週榜。')+'</p>'+
+      (isEarlyAdmin()?'衰魚唔入榜，成績只俾你自己睇。'
+        :cq.practice?'🌱 練習模式：較低年班卷唔入週榜，成績入自己記錄，金幣同養分較少。'
+        :'成績已交去週榜。')+'</p>'+
       cq.questions.map(function(q,i){
         var chosen=cq.answers[i];
         var correctOpt=q.options.filter(function(o){return o.orig===0})[0];
@@ -41247,21 +41329,26 @@ function finishChallenge(u){
   cq.score=Math.round(correct/cq.questions.length*100);
   cq.duration=Math.max(1,Math.round((Date.now()-cq.startedAt)/1000));
   cq.done=true;
+  cq.practice=isLowerGradePaper(cq.spec.grade,u);
   try{
     var earn=earnings(cq.score,correct,0);
+    var chScale=rewardScaleFor(cq.spec.grade,u);
+    earn.coins=scaleRewardCoins(earn.coins,chScale);
     S.attempts.push({id:S.nextAttemptId++,userId:u.id,
       grade:cq.spec.grade,subject:cq.spec.subject,lang:"zh",score:cq.score,
       correct:correct,durationSec:cq.duration,coins:earn.coins,xp:earn.xp,
       ts:Date.now(),total:cq.questions.length,challengeTotal:0,
-      challengeCorrect:0,level:summarize(u).level,pastId:null});
+      challengeCorrect:0,level:summarize(u).level,pastId:null,
+      userGrade:u.grade,rankEligible:!cq.practice,practice:cq.practice});
     recordLearnExam(u,{subject:cq.spec.subject},review);
-    feedTree(u,examNutrients(correct,review.filter(function(r){
-      return r.chosen!==-1&&r.chosen!==r.answer}).length,0,cq.score>=60));
+    feedTree(u,scaleRewardPoints(examNutrients(correct,review.filter(function(r){
+      return r.chosen!==-1&&r.chosen!==r.answer}).length,0,cq.score>=60),chScale));
     render();
   }catch(e){}
   renderChallenge(u);
+  if(cq.practice)return; /* 練習模式唔交週榜 */
   api("/api/challenge/result",{method:"POST",
-    body:{week:cq.spec.week,score:cq.score,duration:cq.duration}})
+    body:{week:cq.spec.week,score:cq.score,duration:cq.duration,paperGrade:cq.spec.grade,userGrade:u.grade}})
     .then(function(){loadChallengeBoard(u)})
     .catch(function(e){
       var b=$("ea-ch-board");
