@@ -1737,6 +1737,14 @@ async function handleChallengeResult(request, env) {
   const week = challengeWeek(body.week);
   if (!week) return err("週次格式唔正確。");
   const score = Math.max(0, Math.min(100, Math.round(Number(body.score) || 0)));
+  /* 練習模式：較低年班卷唔入週榜（客戶端已唔交，後端再擋一次）。
+     舊週榜數據：週榜 12 月 27 日先開放俾普通用戶，之前只有衰魚
+     先行測試而且唔入榜，所以冇舊嘅低年級週榜成績要追溯剔走。 */
+  const paperGrade = Math.round(Number(body.paperGrade) || 0);
+  const userGradeRaw = Math.round(Number(body.userGrade) || 0);
+  const userGrade = userGradeRaw === 7 ? 8 : userGradeRaw;
+  if (paperGrade > 0 && userGrade > 0 && paperGrade < userGrade)
+    return json({ ok: true, counted: false, practice: true });
   const duration = Math.max(0, Math.min(7200, Math.round(Number(body.duration) || 0)));
   if (account.name_key !== ADMIN_NAME_KEY) {
     await env.DB.prepare(

@@ -3196,7 +3196,7 @@ function parseSaplingCode(text){
   const score=(flags&1)?clamp(getV(),0,100):Math.round(Math.min(total,correct)/total*100);
   if(flags&2){getV();getV()}
   const attGradeRaw=Math.floor(gs/4)+1;
-  attempts.push({name:users[ui].name,
+  attempts.push({name:users[ui].name,userGrade:users[ui].grade,practice:!!(flags&8),
    grade:gs===32?8:(attGradeRaw===8?8:clamp(attGradeRaw,1,6)),
    subject:gs===32?"sci":SUBJECTS[gs%4],lang:(flags&4)?"en":"zh",
    score,correct:Math.min(total,correct),total,
@@ -3222,7 +3222,7 @@ function pageTime(){if(!requireMe())return;const a=me();const pt=ensurePlayTime(
   <p class="bold" id="timeBalLine" style="font-size:1.15rem">${unlim
    ?L("你係不限時角色（管理員／測試員），唔使兌換，任玩！","You have unlimited time (admin / tester) — no need to redeem!") 
    :L("而家剩餘 ","Time left: ")+"<b>"+fmtRemain(bal)+"</b>"+L("（今日免費剩 "+fmtRemain(pt.free)+"・賺返嘅剩 "+fmtRemain(pt.earned)+"）"," (free today "+fmtRemain(pt.free)+" · earned "+fmtRemain(pt.earned)+")")}</p>
-  <p class="muted bold" style="line-height:1.8">${L("每日免費 15 分鐘，跨日自動補返（唔累積）。去小樹苗完成一卷試卷加 15 分鐘：喺小樹苗撳「一鍵存檔」生成 HK3. 存檔碼，貼落下面或者上載 QR 圖就兌換到，唔使入密碼。同一份試卷記錄只計一次；第一次兌換歷史卷最多計最近 4 卷，之後新卷逐卷計。賺返嘅時數最多儲 120 分鐘。時數只喺遊玩頁面有操作時先扣，放置 60 秒、切走 App、鎖屏都唔扣。","15 free minutes every day (refilled daily, no stacking). Finish one Sapling paper for +15 minutes: tap One-Tap Save in Sapling to make an HK3. code, paste it below or upload the QR image — no password needed. Each paper counts once; on your first redeem, at most the 4 most recent past papers count, then new papers count one by one. Earned time is capped at 120 minutes. Time only counts down on play pages while you are active — 60 seconds idle, switching app or locking the screen pauses it.")}</p>
+  <p class="muted bold" style="line-height:1.8">${L("每日免費 15 分鐘，跨日自動補返（唔累積）。去小樹苗完成一卷自己年級或以上嘅試卷加 15 分鐘（較低年班練習卷唔加時數）：喺小樹苗撳「一鍵存檔」生成 HK3. 存檔碼，貼落下面或者上載 QR 圖就兌換到，唔使入密碼。同一份試卷記錄只計一次；第一次兌換歷史卷最多計最近 4 卷，之後新卷逐卷計。賺返嘅時數最多儲 120 分鐘。時數只喺遊玩頁面有操作時先扣，放置 60 秒、切走 App、鎖屏都唔扣。","15 free minutes every day (refilled daily, no stacking). Finish one Sapling paper for +15 minutes: tap One-Tap Save in Sapling to make an HK3. code, paste it below or upload the QR image — no password needed. Each paper counts once; on your first redeem, at most the 4 most recent past papers count, then new papers count one by one. Earned time is capped at 120 minutes. Time only counts down on play pages while you are active — 60 seconds idle, switching app or locking the screen pauses it.")}</p>
   <div class="row" style="margin:10px 0"><a class="btn sapling-link-btn" href="${SAPLING_URL}" target="_self" onclick="location.href='/' ;return false;" style="text-decoration:none;position:relative;z-index:46;pointer-events:auto">🌱 ${L("去小樹苗做試卷","Go do a Sapling paper")} ↗</a></div>
   <label class="fl">${L("貼上小樹苗 HK3. 存檔碼（要用同一個角色名「"+esc(a.name)+"」嘅碼）","Paste your Sapling HK3. code (same character name: "+esc(a.name)+")")}</label>
   <textarea id="hk3Code" placeholder="HK3.…"></textarea>
@@ -3251,11 +3251,18 @@ function redeemSapling(){const a=me();if(!a){showCreate();return}
  const pt=ensurePlayTime(a);
  const doneKeys=new Set(pt.redeemed.map(r=>r.k));
  const now=Date.now();
- const fresh=mine.filter(at=>at.ts>0&&at.ts<=now+864e5&&!doneKeys.has(attemptKey(at)))
+ /* 練習模式（較低年班卷）唔加時數：只有自己年級或以上嘅卷先兌換 */
+ const effGrade=g=>g===7?8:g;
+ const isPractice=at=>at.practice||at.grade<effGrade(at.userGrade||0);
+ const practiceFresh=mine.filter(at=>at.ts>0&&at.ts<=now+864e5&&
+  !doneKeys.has(attemptKey(at))&&isPractice(at));
+ practiceFresh.forEach(at=>pt.redeemed.push({k:attemptKey(at),l:""}));
+ const fresh=mine.filter(at=>at.ts>0&&at.ts<=now+864e5&&!doneKeys.has(attemptKey(at))&&!isPractice(at))
   .sort((x,y)=>y.ts-x.ts);
  const already=mine.length-mine.filter(at=>!doneKeys.has(attemptKey(at))).length;
  if(!fresh.length){
-  show(`<p class="bold" style="color:var(--bad)">ℹ️ 呢串碼入面「${esc(a.name)}」嘅 ${mine.length} 份試卷記錄全部兌換過啦，同一卷唔可以重複兌換。去小樹苗完成新一卷，再生成新碼返嚟啦！</p>`);return}
+  save();
+  show(`<p class="bold" style="color:var(--bad)">ℹ️ 呢串碼入面「${esc(a.name)}」嘅 ${mine.length} 份試卷記錄${practiceFresh.length?"入面有 "+practiceFresh.length+" 份係較低年班練習卷，唔加時數；其餘":"全部"}兌換過啦，同一卷唔可以重複兌換。去小樹苗完成一份自己年級或以上嘅新卷，再生成新碼返嚟啦！</p>`);return}
  let candidates=fresh,voided=0;
  if(!pt.first){candidates=fresh.slice(0,4);voided=fresh.length-candidates.length;
   fresh.slice(4).forEach(at=>pt.redeemed.push({k:attemptKey(at),l:""}))}
@@ -3277,6 +3284,7 @@ function redeemSapling(){const a=me();if(!a){showCreate();return}
   <ul style="font-weight:700;line-height:1.9;margin:6px 0">${granted.map(at=>`<li>🌱 ${esc(attemptLabel(at))}（+15 分鐘）</li>`).join("")}</ul>
   ${voided?`<p class="small muted">第一次兌換歷史卷最多計最近 4 卷，更舊嘅 ${voided} 份記錄作廢，之後新完成嘅卷逐卷計。</p>`:""}
   ${already?`<p class="small muted">另外 ${already} 份記錄之前兌換過，冇重複計。</p>`:""}
+  ${practiceFresh.length?`<p class="small muted">🌱 有 ${practiceFresh.length} 份係較低年班練習卷，唔加時數；做自己年級或以上嘅卷先加 15 分鐘。</p>`:""}
   ${leftOver?`<p class="small muted">有 ${leftOver} 卷因為儲滿 120 分鐘上限未兌換，留返之後再兌換。</p>`:""}
   <p class="bold">而家剩餘 ${fmtRemain(bal)}，可以繼續玩啦！</p>
   <div class="row"><button class="btn coral" data-go="draw">🎨 去畫畫</button>
