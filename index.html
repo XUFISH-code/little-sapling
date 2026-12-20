@@ -310,6 +310,30 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 .announce-toggle:focus-visible{outline:3px solid color-mix(in srgb,var(--gold) 65%,transparent);
   outline-offset:3px;border-radius:.75rem}
 @media(prefers-reduced-motion:reduce){.announce-chevron{transition:none}}
+/* 串字花園＋默書預熱通告：最頂走馬燈，背景透明齋字（Yu 2026-12-21） */
+.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:2rem;z-index:44;
+  background:transparent;display:flex;align-items:center;gap:.25rem;
+  padding:0 7.6rem 0 .6rem;pointer-events:none}
+.announce-marquee-track{flex:1;min-width:0;overflow:hidden;pointer-events:auto;cursor:pointer;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 1.2rem,#000 calc(100% - 1.2rem),transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 1.2rem,#000 calc(100% - 1.2rem),transparent)}
+.announce-marquee-inner{display:inline-flex;white-space:nowrap;will-change:transform;
+  animation:announce-marquee-scroll var(--mq-dur,28s) linear infinite}
+.announce-marquee-inner>span{padding-right:3.5rem;font-size:.92rem;font-weight:900;line-height:2rem;
+  color:var(--text);text-shadow:0 1px 0 var(--bg),0 -1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 0 8px var(--bg)}
+@keyframes announce-marquee-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.announce-marquee:hover .announce-marquee-inner,
+.announce-marquee:active .announce-marquee-inner,
+.announce-marquee.is-paused .announce-marquee-inner{animation-play-state:paused}
+.announce-marquee-close{pointer-events:auto;flex-shrink:0;width:1.7rem;height:1.7rem;min-height:1.7rem;
+  display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:900;
+  color:var(--dim);background:transparent;text-shadow:0 1px 0 var(--bg),0 0 8px var(--bg)}
+@media(prefers-reduced-motion:reduce){
+  .announce-marquee-inner{animation:none}
+  .announce-marquee-inner>span:last-child{display:none}
+  .announce-marquee-track{-webkit-mask-image:none;mask-image:none}
+  .announce-marquee-inner>span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+}
 .modal-bg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);
   display:flex;align-items:flex-end;justify-content:center}
 .modal{background:var(--surface);width:100%;max-width:32rem;max-height:92vh;overflow-y:auto;
@@ -14171,6 +14195,24 @@ function markAnnouncementsSeen(){
   if(testerMode)return; /* 測試睇通告唔會令真實用戶變已讀 */
   saveAnnounceSeen(ANNOUNCEMENTS.filter(function(a){return !a.showFrom||Date.now()>=a.showFrom;}).map(function(a){return a.id;}));
 }
+/* 淨係呢則預熱通告用最頂走馬燈（Yu 2026-12-21「淨係呢個通告」），
+   其他通告照舊彈窗＋通告頁。走馬燈撳 ✕ 或睇完詳情，只標記呢則已讀。 */
+var MARQUEE_ANNOUNCE_ID="2026-12-20-spelling-dictation-warmup";
+function marqueeAnnouncement(){
+  if(!announceStoreOk)return null;
+  var seen=announceSeenIds();if(!seen)return null;
+  for(var i=0;i<ANNOUNCEMENTS.length;i++){
+    var a=ANNOUNCEMENTS[i];
+    if(a.id===MARQUEE_ANNOUNCE_ID&&(!a.showFrom||Date.now()>=a.showFrom)&&seen.indexOf(a.id)<0)return a;
+  }
+  return null;
+}
+function markAnnouncementSeen(id){
+  if(testerMode)return;
+  var seen=announceSeenIds()||[];
+  if(seen.indexOf(id)<0)seen.push(id);
+  saveAnnounceSeen(seen);
+}
 /* 第一次行呢個版本：已經玩緊嘅裝置只彈最新一則通告（舊通告去通告頁翻睇），
    全新裝置唔彈，申請帳戶之後去通告頁睇就得；之後每次加新通告，
    未睇過就會彈出提醒。儲存唔到嘅瀏覽器就唔彈，免得次次彈。 */
@@ -14182,7 +14224,7 @@ function initAnnouncements(){
       saveAnnounceSeen(ANNOUNCEMENTS.slice(1).map(function(a){return a.id;}));
     else markAnnouncementsSeen();
   }
-  ui.announcePopup=S.users.length>0&&unseenAnnouncements().length>0;
+  ui.announcePopup=S.users.length>0&&unseenAnnouncements().some(function(a){return a.id!==MARQUEE_ANNOUNCE_ID;});
 }
 function enterNoticePage(){
   ui.noticeFlash=unseenAnnouncements().map(function(a){return a.id;});
@@ -25213,6 +25255,7 @@ function renderMain(){
      其他彈窗開緊嗰陣先唔彈，返到主畫面先彈，唔阻住作答同睇成績 */
   if(ui.announcePopup&&!testerMode&&!ui.pwModal&&!ui.modal&&!ui.finished&&!ui.moreOpen&&
      !ui.essayDrawerOpen&&!ui.notice&&!ui.error)renderAnnouncePopup();
+  renderAnnounceMarquee();
 }
 /* 底部只留 6 個選擇（預設成長任務、知識探險隊、知識森林、排名、獎勵、更多），
    其餘分頁收喺「更多」面板，唔再逼埋一排。底部按鈕長按滿 3 秒
@@ -25535,10 +25578,83 @@ function bindNotice(u){
     if(badge)badge.remove();
   }
 }
+/* 預熱通告走馬燈：最頂透明齋字捲動，撳開詳情，✕ 關閉；
+   掂住／hover 暫停；prefers-reduced-motion 就靜止顯示。 */
+function renderAnnounceMarquee(){
+  var old=document.getElementById("announce-marquee");
+  var a=(!testerMode&&S.users.length>0&&!ui.pwModal)?marqueeAnnouncement():null;
+  if(!a){if(old)old.remove();return;}
+  if(old&&old.getAttribute("data-ann-id")===a.id)return; /* 已顯示，唔重起動畫 */
+  if(old)old.remove();
+  var en=typeof uiLangState!=="undefined"&&uiLangState.lang==="en";
+  var title=(en&&a.titleEn?a.titleEn:a.title)||"";
+  var items=(en&&Array.isArray(a.itemsEn)&&a.itemsEn.length?a.itemsEn:(a.items||[]));
+  var text="📣 "+title+"　"+items.join("　")+"　";
+  var dur=Math.max(18,Math.min(60,Math.round(text.length/4.5)));
+  var bar=document.createElement("div");
+  bar.id="announce-marquee";bar.className="announce-marquee";
+  bar.setAttribute("data-ann-id",a.id);
+  bar.setAttribute("role","region");
+  bar.setAttribute("aria-label",en?"Announcement":"通告");
+  bar.innerHTML='<div class="announce-marquee-track" id="announce-marquee-track" role="button" tabindex="0" '+
+    'aria-label="'+esc(en?"View announcement details":"查看通告詳情")+'">'+
+    '<div class="announce-marquee-inner" style="--mq-dur:'+dur+'s">'+
+    "<span>"+esc(text)+"</span><span aria-hidden=\"true\">"+esc(text)+"</span></div></div>"+
+    '<button type="button" class="announce-marquee-close" id="announce-marquee-close" '+
+    'aria-label="'+esc(en?"Dismiss announcement":"關閉通告")+'">✕</button>';
+  document.body.appendChild(bar);
+  var track=document.getElementById("announce-marquee-track");
+  track.addEventListener("click",function(){openMarqueeAnnouncement(a);});
+  track.addEventListener("keydown",function(e){
+    if(e.key==="Enter"||e.key===" "){e.preventDefault();openMarqueeAnnouncement(a);}});
+  track.addEventListener("touchstart",function(){bar.classList.add("is-paused");},{passive:true});
+  track.addEventListener("touchend",function(){
+    setTimeout(function(){bar.classList.remove("is-paused");},600);},{passive:true});
+  document.getElementById("announce-marquee-close").addEventListener("click",function(e){
+    e.stopPropagation();
+    markAnnouncementSeen(a.id);
+    bar.remove();
+  });
+}
+function openMarqueeAnnouncement(a){
+  var en=typeof uiLangState!=="undefined"&&uiLangState.lang==="en";
+  overlay.innerHTML='<div class="modal-bg" id="announce-bg">'+
+    '<div class="modal" role="dialog" aria-modal="true" aria-label="'+esc(en?"Announcement":"通告")+'">'+
+    '<div class="flex items-c" style="justify-content:space-between;margin-bottom:.6rem">'+
+    "<h2>📣 "+(en?"Announcement":"通告")+"</h2>"+
+    '<button type="button" class="icon-btn" id="announce-close" aria-label="'+esc(en?"Close":"關閉")+'">✕</button></div>'+
+    '<div class="stack" style="--x:0">'+announceCardHtml(a,true)+"</div>"+
+    '<div class="flex gap-s" style="margin-top:1.1rem;flex-wrap:wrap">'+
+    '<button type="button" class="btn btn-ghost flex1" id="announce-view-btn" style="min-width:9rem">📣 '+(en?"View notices page":"查看通告頁")+"</button>"+
+    '<button type="button" class="btn btn-red flex1" id="announce-ok-btn" style="min-width:9rem">'+(en?"Got it":"知道了")+"</button>"+
+    "</div></div></div>";
+  function dismiss(){
+    markAnnouncementSeen(a.id);
+    var bar=document.getElementById("announce-marquee");if(bar)bar.remove();
+    overlay.innerHTML="";
+    document.removeEventListener("keydown",onKey);
+    render();
+  }
+  function onKey(e){if(e.key==="Escape")dismiss();}
+  document.addEventListener("keydown",onKey);
+  document.getElementById("announce-close").addEventListener("click",dismiss);
+  document.getElementById("announce-ok-btn").addEventListener("click",dismiss);
+  document.getElementById("announce-bg").addEventListener("click",function(e){
+    if(e.target.id==="announce-bg")dismiss();});
+  document.getElementById("announce-view-btn").addEventListener("click",function(){
+    enterNoticePage();
+    var bar=document.getElementById("announce-marquee");if(bar)bar.remove();
+    overlay.innerHTML="";
+    document.removeEventListener("keydown",onKey);
+    ui.finished=null;ui.moreOpen=false;ui.tab="notice";
+    ui.notice="";ui.error="";
+    window.scrollTo(0,0);render();
+  });
+}
 /* 有更新時彈出提醒：未讀通告一次過列出，撳「知道了」或者去通告頁
    都會標記已讀，唔會再彈；通告內容之後去通告頁隨時翻睇到 */
 function renderAnnouncePopup(){
-  var list=unseenAnnouncements();
+  var list=unseenAnnouncements().filter(function(a){return a.id!==MARQUEE_ANNOUNCE_ID;});
   if(!list.length){ui.announcePopup=false;return;}
   overlay.innerHTML='<div class="modal-bg" id="announce-bg">'+
     '<div class="modal" role="dialog" aria-modal="true" aria-label="有新更新">'+
@@ -25553,7 +25669,7 @@ function renderAnnouncePopup(){
     '<button type="button" class="btn btn-red flex1" id="announce-ok-btn" style="min-width:9rem">知道了，開始玩！</button>'+
     "</div></div></div>";
   function dismiss(){
-    markAnnouncementsSeen();
+    list.forEach(function(a){markAnnouncementSeen(a.id);});
     ui.announcePopup=false;overlay.innerHTML="";
     document.removeEventListener("keydown",onKey);
     render();
