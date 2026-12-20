@@ -14888,7 +14888,7 @@ kick();
 (function(){
 "use strict";
 if(window.__magicNumColor)return;window.__magicNumColor=1;
-const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",catFilter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0};
+const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",catFilter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0,mode:"fill",panX:0,panY:0,panStart:null,pinchStart:null,deadPointers:new Set()};
 /* ---------- 圖案：原創像素圖，用形狀函數生成格仔 ---------- */
 function grid(w,h){return{ w,h,cells:new Array(w*h).fill(0)}}
 function set(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<g.w&&y<g.h)g.cells[y*g.w+x]=c}
@@ -15185,8 +15185,8 @@ const css=document.createElement("style");css.textContent=
 ".nc-card{border:3px solid #e3ddf7;border-radius:16px;padding:8px;background:#fff;cursor:pointer;text-align:center}"+
 ".nc-card canvas{width:100%;height:auto;border-radius:10px;image-rendering:pixelated}"+
 ".nc-card b{display:block;margin-top:6px}.nc-card.st{font-size:.82rem;font-weight:800;color:#7b5ea7}"+
-".nc-boardwrap{overflow:auto;border:3px solid #d8d2f0;border-radius:16px;background:#fff;max-height:62vh;-webkit-overflow-scrolling:touch}"+
-"#ncBoard{display:block;margin:0 auto;touch-action:none;image-rendering:pixelated;cursor:crosshair}"+
+".nc-boardwrap{position:relative;overflow:hidden;border:3px solid #d8d2f0;border-radius:16px;background:#fff;height:min(62vh,560px);min-height:300px;touch-action:none}.nc-tools .nc-mode.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7}.nc-pal-tools{flex-basis:100%;display:flex;gap:8px;justify-content:center}.nc-pal .nc-pal-tools button{width:auto;height:42px;padding:0 16px;font-size:.95rem;background:#fff}.nc-pal .nc-pal-tools button.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7;transform:none}"+
+"#ncBoard{display:block;position:absolute;left:0;top:0;margin:0;touch-action:none;image-rendering:pixelated;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}"+
 ".nc-pal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;position:sticky;bottom:64px;background:rgba(255,255,255,.94);padding:8px;border-radius:16px;box-shadow:0 4px 18px rgba(60,40,120,.18);z-index:5}"+
 ".nc-pal button{width:52px;height:52px;border-radius:12px;border:3px solid rgba(0,0,0,.18);font-weight:900;font-size:1.05rem;cursor:pointer;position:relative;color:#222;text-shadow:0 1px 0 rgba(255,255,255,.7)}"+
 ".nc-pal button.on{border-color:#222;transform:scale(1.14);box-shadow:0 4px 14px rgba(0,0,0,.3)}"+
@@ -15245,7 +15245,7 @@ if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
 window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
-window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;
+window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.mode="fill";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
@@ -15260,8 +15260,11 @@ $("#app").innerHTML='<section class="card">'+
 '<h2 style="margin:0">🔢 '+esc(L(p.zh,p.en))+'</h2><span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+' '+p.g.w+'×'+p.g.h+'</span>'+
 '<div class="spacer"></div><b id="ncPct">'+pct+'%</b></div>'+modesHTML()+
 '<div class="nc-bar" style="margin:8px 0"><i id="ncBarFill" style="width:'+pct+'%"></i></div>'+
-'<p class="small bold" id="ncHint">'+L("揀下面顏色編號，用手指／滑鼠撳住滑動填色；填錯色唔會填入。","Pick a colour number below, then press and slide to fill. Wrong colours will not fill.")+'</p>'+
-'<div class="nc-tools"><button class="btn sm ghost" onclick="ncZoom(-0.5)">➖</button>'+
+'<p class="small bold" id="ncHint">'+(NC.mode==="move"?L("✋ 移動模式：拖動幅圖；雙指可放大縮小。撳「🎨 填色」返去填色。","Move mode: drag the picture; pinch to zoom. Tap Fill to colour again."):L("揀下面顏色編號，撳住滑動填色；填錯色唔會填入。想郁幅圖撳「✋ 移動」，或者雙指拖動／縮放。","Pick a colour number, then press and slide to fill. Wrong colours will not fill. Tap Move to drag the picture, or use two fingers to pan and zoom."))+'</p>'+
+'<div class="nc-tools"><button class="btn sm ghost nc-mode'+(NC.mode==="fill"?" on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button>'+
+'<button class="btn sm ghost nc-mode'+(NC.mode==="move"?" on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button>'+
+'<button class="btn sm ghost" onclick="ncFitView()">⌂ '+L("全圖","Fit")+'</button>'+
+'<button class="btn sm ghost" onclick="ncZoom(-0.5)">➖</button>'+
 '<b id="ncZoomTxt">'+Math.round(NC.zoom*100)+'%</b><button class="btn sm ghost" onclick="ncZoom(0.5)">➕</button>'+
 '<button class="btn sm ghost" onclick="ncToggleNums()">🔢 '+L(NC.showNums?"隱藏數字":"顯示數字",NC.showNums?"Hide numbers":"Show numbers")+'</button>'+
 '<button class="btn sm ghost" onclick="ncReset()">🗑️ '+L("重新填過","Restart")+'</button>'+
@@ -15271,18 +15274,48 @@ $("#app").innerHTML='<section class="card">'+
 drawBoard();renderPal();bindBoard()}
 function boardCellPx(){const p=NC.pic;const wrap=$("#ncWrap");
 const avail=Math.min((wrap?wrap.clientWidth:360)-8,560);
-return Math.max(14,Math.floor(avail/p.g.w*NC.zoom))}
+return Math.max(6,Math.floor(avail/p.g.w*NC.zoom))}
+function clampPanAxis(pan,viewSize,contentSize){
+if(contentSize<=viewSize)return (viewSize-contentSize)/2;
+return Math.min(0,Math.max(viewSize-contentSize,pan))}
+function clampPan(){const wrap=$("#ncWrap"),cv=$("#ncBoard");if(!wrap||!cv)return;
+const cw=parseFloat(cv.style.width)||cv.width,ch=parseFloat(cv.style.height)||cv.height;
+if(NC.panX==null)NC.panX=(wrap.clientWidth-cw)/2;
+if(NC.panY==null)NC.panY=(wrap.clientHeight-ch)/2;
+NC.panX=clampPanAxis(NC.panX,wrap.clientWidth,cw);
+NC.panY=clampPanAxis(NC.panY,wrap.clientHeight,ch);
+cv.style.transform="translate("+NC.panX+"px,"+NC.panY+"px)";
+cv.style.cursor=NC.mode==="move"?"grab":"crosshair"}
 function drawBoard(){const a=me(),p=NC.pic,cv=$("#ncBoard");if(!a||!p||!cv)return;
 const cell=boardCellPx();drawPic(cv,p,new Set(progOf(a,p).filled),{cell,grid:true,nums:NC.showNums,sel:NC.sel});
-cv.style.width=(p.g.w*cell)+"px";cv.style.height=(p.g.h*cell)+"px"}
+cv.style.width=(p.g.w*cell)+"px";cv.style.height=(p.g.h*cell)+"px";clampPan()}
+function cellAtPoint(clientX,clientY,rect,w,h){
+const x=Math.floor((clientX-rect.left)/rect.width*w),y=Math.floor((clientY-rect.top)/rect.height*h);
+if(x<0||y<0||x>=w||y>=h)return -1;return y*w+x}
+function zoomAnchored(newZoom,anchorX,anchorY){const wrap=$("#ncWrap"),cv=$("#ncBoard"),p=NC.pic;
+if(!wrap||!cv||!p)return;
+const wr=wrap.getBoundingClientRect();
+const ax=anchorX==null?wr.width/2:anchorX-wr.left,ay=anchorY==null?wr.height/2:anchorY-wr.top;
+const oldW=parseFloat(cv.style.width)||cv.width,oldH=parseFloat(cv.style.height)||cv.height;
+const fx=oldW?(ax-(NC.panX||0))/oldW:0.5,fy=oldH?(ay-(NC.panY||0))/oldH:0.5;
+NC.zoom=Math.min(5,Math.max(0.4,newZoom));
+const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";
+drawBoard();
+const newW=parseFloat(cv.style.width)||cv.width,newH=parseFloat(cv.style.height)||cv.height;
+NC.panX=ax-fx*newW;NC.panY=ay-fy*newH;clampPan()}
+window.ncSetMode=function(m){NC.mode=m==="move"?"move":"fill";NC.painting=false;NC.lastCell=null;renderGame()};
+window.ncFitView=function(){const wrap=$("#ncWrap"),p=NC.pic;if(!wrap||!p)return;
+const avail=Math.min(wrap.clientWidth-8,560);
+const fitZoom=Math.min(avail/(avail/p.g.w*p.g.w),wrap.clientHeight/(avail/p.g.w*p.g.h));
+NC.zoom=Math.min(5,Math.max(0.4,fitZoom));NC.panX=null;NC.panY=null;
+const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
 function renderPal(){const a=me(),p=NC.pic,el=$("#ncPal");if(!a||!p||!el)return;
-el.innerHTML=p.pal.map((col,i)=>{const c=i+1,left=remaining(a,p,c);
+el.innerHTML='<div class="nc-pal-tools"><button type="button" class="'+(NC.mode==="fill"?"on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button><button type="button" class="'+(NC.mode==="move"?"on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button><button type="button" onclick="ncFitView()">⌂ '+L("全圖","Fit")+'</button></div>'+p.pal.map((col,i)=>{const c=i+1,left=remaining(a,p,c);
 return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+'" style="background:'+col+'" '+
 'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":c)+
 (left>0?'<span class="left">'+left+'</span>':"")+'</button>'}).join("")}
 window.ncPick=function(c){NC.sel=c;drawBoard();renderPal()};
-window.ncZoom=function(d){NC.zoom=Math.min(5,Math.max(0.6,NC.zoom+d));
-const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
+window.ncZoom=function(d){zoomAnchored(NC.zoom+d)};
 window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
 window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
 const doIt=()=>{const pr=progOf(a,p);pr.filled=[];pr.done=false;touch();ncPlay(p.id)};
@@ -15350,10 +15383,8 @@ openModal('<h2>💚 '+L("分享 WhatsApp","Share on WhatsApp")+'</h2>'+
 '<p class="bold">'+L("呢部裝置唔支援直接分享圖片檔：長按張圖儲存，再去 WhatsApp 用附件傳送；或者撳下面開 WhatsApp 傳文字。","This device cannot share the image file directly: long-press to save, then attach it in WhatsApp; or open WhatsApp below to send the text.")+'</p>'+
 '<div class="row" style="justify-content:center"><a class="btn record" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(text)+'">💚 WhatsApp</a>'+
 '<button class="btn ghost" onclick="closeModal()">'+L("關閉","Close")+'</button></div>')};
-function bindBoard(){const cv=$("#ncBoard");if(!cv)return;
-const cellAt=e=>{const r=cv.getBoundingClientRect(),p=NC.pic;
-const x=Math.floor((e.clientX-r.left)/r.width*p.g.w),y=Math.floor((e.clientY-r.top)/r.height*p.g.h);
-if(x<0||y<0||x>=p.g.w||y>=p.g.h)return -1;return y*p.g.w+x};
+function bindBoard(){const cv=$("#ncBoard"),wrap=$("#ncWrap");if(!cv||!wrap)return;
+const cellAt=e=>cellAtPoint(e.clientX,e.clientY,cv.getBoundingClientRect(),NC.pic.g.w,NC.pic.g.h);
 const paintTo=i=>{if(i<0)return;const p=NC.pic;let changed=false;
 if(NC.lastCell==null||NC.lastCell<0){changed=fillCell(i)}
 else{const x1=NC.lastCell%p.g.w,y1=Math.floor(NC.lastCell/p.g.w),x2=i%p.g.w,y2=Math.floor(i/p.g.w);
@@ -15361,23 +15392,53 @@ const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);
 for(let k=0;k<=n;k++){const x=Math.round(x1+(x2-x1)*k/n),y=Math.round(y1+(y2-y1)*k/n);
 if(fillCell(y*p.g.w+x))changed=true}}
 NC.lastCell=i;if(changed)afterFill()};
+const startPinch=()=>{const pts=[...NC.pointers.values()];
+const wr=wrap.getBoundingClientRect();
+const mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+const cw=parseFloat(cv.style.width)||cv.width,ch=parseFloat(cv.style.height)||cv.height;
+NC.pinchStart={d:Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)),zoom:NC.zoom,
+fx:cw?(mx-wr.left-(NC.panX||0))/cw:0.5,fy:ch?(my-wr.top-(NC.panY||0))/ch:0.5};
+NC.painting=false;NC.lastCell=null;NC.panStart=null};
 cv.addEventListener("pointerdown",e=>{e.preventDefault();
 NC.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 try{cv.setPointerCapture(e.pointerId)}catch(err){}
-if(NC.pointers.size===2){const pts=[...NC.pointers.values()];
-NC.pinchD=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);NC.painting=false;NC.lastCell=null;return}
+if(NC.pointers.size===2){startPinch();return}
+if(NC.pointers.size>2)return;
+if(NC.mode==="move"){NC.panStart={x:e.clientX,y:e.clientY,panX:NC.panX||0,panY:NC.panY||0};return}
 NC.painting=true;NC.lastCell=null;paintTo(cellAt(e))});
 cv.addEventListener("pointermove",e=>{if(!NC.pointers.has(e.pointerId))return;
 NC.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-if(NC.pointers.size===2){const pts=[...NC.pointers.values()];
-const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-if(NC.pinchD>0&&Math.abs(d-NC.pinchD)>24){ncZoom(d>NC.pinchD?0.5:-0.5);NC.pinchD=d}return}
+if(NC.pointers.size===2&&NC.pinchStart){e.preventDefault();
+const pts=[...NC.pointers.values()];
+const d=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+const mx=(pts[0].x+pts[1].x)/2,my=(pts[0].y+pts[1].y)/2;
+NC.zoom=Math.min(5,Math.max(0.4,NC.pinchStart.zoom*d/NC.pinchStart.d));
+const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";
+drawBoard();
+const wr=wrap.getBoundingClientRect();
+const cw=parseFloat(cv.style.width)||cv.width,ch=parseFloat(cv.style.height)||cv.height;
+NC.panX=(mx-wr.left)-NC.pinchStart.fx*cw;
+NC.panY=(my-wr.top)-NC.pinchStart.fy*ch;clampPan();return}
+if(NC.deadPointers.has(e.pointerId))return;
+if(NC.mode==="move"&&NC.panStart){e.preventDefault();
+NC.panX=NC.panStart.panX+(e.clientX-NC.panStart.x);
+NC.panY=NC.panStart.panY+(e.clientY-NC.panStart.y);clampPan();return}
 if(NC.painting){e.preventDefault();paintTo(cellAt(e))}});
-const end=e=>{NC.pointers.delete(e.pointerId);
-if(NC.pointers.size<2)NC.pinchD=0;
-if(NC.pointers.size===0){NC.painting=false;NC.lastCell=null;touch()}};
-cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end)}
+const end=e=>{const wasPinch=NC.pointers.size>=2;
+NC.pointers.delete(e.pointerId);NC.deadPointers.delete(e.pointerId);
+if(wasPinch){NC.pinchStart=null;
+NC.pointers.forEach((v,id)=>NC.deadPointers.add(id))}
+if(NC.pointers.size===0){NC.painting=false;NC.lastCell=null;NC.panStart=null;NC.deadPointers.clear();touch()}};
+cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+wrap.addEventListener("wheel",e=>{e.preventDefault();
+zoomAnchored(NC.zoom*Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false})}
 /* ---------- 通告 ---------- */
+try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a63-numcolor-move")){
+ANNOUNCEMENTS.unshift({id:"a63-numcolor-move",date:"2026-12-20",
+title:"🔢 數字填色：可以移動幅圖",
+body:"大圖撳「✋ 移動」拖動，雙指可縮放同移動；「⌂ 全圖」睇返成幅。填色撳「🎨 填色」。",
+titleEn:"🔢 Color by Number: move the picture",
+bodyEn:"Tap Move to drag big pictures; pinch with two fingers to zoom and pan. Tap Fit to see the whole picture, and Fill to colour."})}}catch(e){}
 try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a41-numcolor")){
 ANNOUNCEMENTS.unshift({id:"a41-numcolor",date:"2026-12-19",
 title:"🔢 新玩法：數字填色",
@@ -15390,7 +15451,7 @@ title:"🔢 數字填色加到 30 幅，仲有專家級",
 body:"新增 18 幅，共 30 幅；新「👑 專家」28×28 大圖 6 幅，10–14 隻顏色，首次完成 ✨10（每日上限不變）。\n圖庫可按分類篩選，睇到已完成數量；放大最高 500%。\n舊圖進度保留；完成品唔入作品簿，可下載同分享。",
 titleEn:"🔢 Color by Number: 30 pictures + Expert level",
 bodyEn:"18 new pictures, 30 in all, plus a new Expert level: six 28x28 pictures with 10-14 colours. First Expert completion earns ✨10 (daily cap applies).\nFilter the gallery by category, see your completed count, and zoom up to 500%.\nOld progress is kept; finished pictures stay out of the album and can be downloaded or shared."})}}catch(e){}
-window.__ncPics=PICS;window.__ncState=NC;
+window.__ncPics=PICS;window.__ncState=NC;window.__ncView={clampPanAxis,cellAtPoint};
 })();
 
 </script>
