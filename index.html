@@ -544,12 +544,23 @@ textarea.code:focus{border-color:var(--gold-text)}
 .podium .block{width:100%;border-radius:1rem 1rem 0 0;color:#fff;font-weight:800;
   display:flex;align-items:flex-start;justify-content:center;padding-top:.35rem;font-size:1.25rem;margin-top:.25rem}
 .rank-list{overflow:hidden;border-radius:1.5rem;border:1px solid var(--border);background:var(--surface)}
-.rank-list li{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem}
+/* 排名行：名次+頭像+文字+名片掣+分數。窄畫面文字欄保底闊度，
+   名片掣同分數換去第二行，唔好擠到文字直排、分數俾浮動掣遮住 */
+.rank-list li{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;flex-wrap:wrap}
 .rank-list li+li{border-top:1px solid var(--border)}
 .rank-list li.me{background:var(--surface2)}
-/* 編曲榜每行多一個收聽掣：窄畫面俾掣同分數換行，名字唔好擠成直行 */
-.music-rank-list li{flex-wrap:wrap}
-.music-rank-list .flex1{min-width:9.5rem}
+.rank-list .flex1{min-width:9.5rem}
+.rank-list .rank-score{margin-left:auto;text-align:right;flex-shrink:0}
+.rank-list .rank-stats{line-height:1.55}
+@media(max-width:560px){
+  .rank-list li{gap:.55rem;padding:.75rem .8rem}
+  .rank-list .flex1{min-width:8.5rem}
+  .rank-list .rank-card-btn{padding:.4rem .6rem;font-size:.82rem}
+  /* 右邊留位俾浮動 💬/☁️ 掣，分數唔俾遮 */
+  .rank-list li{padding-right:3.6rem}
+  .row-item{flex-wrap:wrap}
+  .row-item .flex1{min-width:8.5rem}
+}
 .review-opt{display:flex;align-items:center;gap:.5rem;border-radius:.75rem;padding:.5rem .75rem;font-weight:700}
 .empty{border:2px dashed var(--border);background:var(--surface);border-radius:1.5rem;
   padding:2.5rem 1.5rem;text-align:center}
@@ -30529,14 +30540,14 @@ function musicRankingHtml(u){
           '<span class="trunc">'+esc(r.user.name)+"</span>"+
           (isMe?'<span style="border-radius:999px;background:var(--accent);color:var(--on-accent);padding:.05rem .45rem;font-size:.7rem;font-weight:700">你</span>':"")+
           titleTag(r.user.title,userLevelOf(r.user))+"</p>"+
-        '<p class="dim tiny" style="margin:0">'+gradeShort(r.user.grade)+
+        '<p class="dim tiny rank-stats" style="margin:0">'+gradeShort(r.user.grade)+
           " · "+musicTimeSigLabel(r.music.timeSig)+" 拍 · "+r.music.notes.length+
           " 個音符 · 提交 "+r.music.count+" 次</p></div>"+
         '<button type="button" class="btn btn-gold" data-play-music="'+r.user.id+
           '" aria-label="播放'+esc(r.user.name)+'嘅編曲作品" style="padding:.5rem .85rem;font-size:.9rem;flex-shrink:0">▶ 收聽</button>'+
-        '<button type="button" class="btn btn-ghost" data-view-card="'+r.user.id+
+        '<button type="button" class="btn btn-ghost rank-card-btn" data-view-card="'+r.user.id+
           '" aria-label="睇'+esc(r.user.name)+'嘅個人名片" style="padding:.45rem .7rem;font-size:.85rem;flex-shrink:0">🪪 名片</button>'+
-        '<div style="text-align:right;flex-shrink:0"><p class="num" style="margin:0;font-size:1.25rem;font-weight:800">'+
+        '<div class="rank-score"><p class="num" style="margin:0;font-size:1.25rem;font-weight:800">'+
           r.music.best+'</p><p class="dim" style="margin:0;font-size:.7rem">編曲最高分</p></div></li>';
     }).join("")+"</ol>";
   }
@@ -30807,15 +30818,15 @@ function rankingHtml(u){
           '<span class="trunc">'+esc(r.user.name)+"</span>"+
           (isMe?'<span style="border-radius:999px;background:var(--accent);color:var(--on-accent);padding:.05rem .45rem;font-size:.7rem;font-weight:700">你</span>':"")+
           titleTag(r.user.title,r.level)+"</p>"+
-        '<p class="dim tiny" style="margin:0">Lv.'+r.level+" · 考了 "+r.exams+" 次 · 合格 "+
+        '<p class="dim tiny rank-stats" style="margin:0">Lv.'+r.level+" · 考了 "+r.exams+" 次 · 合格 "+
           r.passCount+" 次 · 平均 "+r.avgScore+" 分 · 加權 "+r.weightedAvg.toFixed(1)+" 分"+
-          (r.exams<AVG_RANK_MIN_EXAMS?"（平均分榜仲差 "+avgRankMissing(r.exams)+" 卷）":"")+
-          " · 🌱 "+r.treeStage.name+
+          (r.exams<AVG_RANK_MIN_EXAMS?"（平均分榜仲差 "+avgRankMissing(r.exams)+" 卷）":"")+"</p>"+
+        '<p class="dim tiny rank-stats" style="margin:0">🌱 '+r.treeStage.name+
           " · 🌳 已完成 "+r.forestCount+" 棵樹 · 總成長 "+r.treeGrowth+" 點"+
           (hasValidMusicRecord(r.user)?" · 🎵 編曲 "+ensureMusic(r.user).best+" 分":"")+"</p></div>"+
-        '<button type="button" class="btn btn-ghost" data-view-card="'+r.user.id+
+        '<button type="button" class="btn btn-ghost rank-card-btn" data-view-card="'+r.user.id+
           '" aria-label="睇'+esc(r.user.name)+'嘅個人名片" style="padding:.45rem .7rem;font-size:.85rem;flex-shrink:0">🪪 名片</button>'+
-        '<div style="text-align:right;flex-shrink:0"><p class="num" style="margin:0;font-size:1.25rem;font-weight:800">'+
+        '<div class="rank-score"><p class="num" style="margin:0;font-size:1.25rem;font-weight:800">'+
           (sort==="avgScore"?r.weightedAvg.toFixed(1):r[sort])+'</p><p class="dim" style="margin:0;font-size:.7rem">'+SORT_LABELS[sort]+"</p></div></li>";
     }).join("")+"</ol>";
   }
@@ -30831,10 +30842,10 @@ function rankingHtml(u){
             '<span class="trunc">'+esc(r.user.name)+"</span>"+
             (isMe?'<span style="border-radius:999px;background:var(--accent);color:var(--on-accent);padding:.05rem .45rem;font-size:.7rem;font-weight:700">你</span>':"")+
             titleTag(r.user.title,r.level)+"</p>"+
-          '<p class="dim tiny" style="margin:0">已做 '+r.exams+" 卷 · 平均 "+r.avgScore+
+          '<p class="dim tiny rank-stats" style="margin:0">已做 '+r.exams+" 卷 · 平均 "+r.avgScore+
             " 分 · 加權 "+r.weightedAvg.toFixed(1)+" 分 · <b>仲差 "+avgRankMissing(r.exams)+
             " 卷</b>先入平均分榜</p></div>"+
-          '<button type="button" class="btn btn-ghost" data-view-card="'+r.user.id+
+          '<button type="button" class="btn btn-ghost rank-card-btn" data-view-card="'+r.user.id+
             '" aria-label="睇'+esc(r.user.name)+'嘅個人名片" style="padding:.45rem .7rem;font-size:.85rem;flex-shrink:0">🪪 名片</button>'+
           "</li>";
       }).join("")+"</ol></section>";
@@ -41273,9 +41284,9 @@ function loadChallengeBoard(u){
     var rows=j.results||[];
     box.innerHTML='<h4>🏆 本週週榜（'+esc2(spec.week)+' 星期一重置）</h4>'+
       (rows.length?rows.map(function(r,i){
-        return '<div style="display:flex;justify-content:space-between;padding:.55rem .7rem;'+
+        return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:.2rem .6rem;padding:.55rem .7rem;'+
         'border-radius:10px;margin:.3rem 0;background:'+(i===0?'#fff1c2':'#f7f2e4')+'">'+
-        '<b>'+(i+1)+'. '+esc2(r.name)+'</b><span>'+r.score+' 分・'+r.duration+' 秒</span></div>';
+        '<b style="min-width:8.5rem">'+(i+1)+'. '+esc2(r.name)+'</b><span style="margin-left:auto;flex-shrink:0">'+r.score+' 分・'+r.duration+' 秒</span></div>';
       }).join(""):'<p class="dim">本週未有人上榜，做第一個啦！（衰魚唔入榜）</p>');
   }).catch(function(e){
     box.innerHTML='<p class="dim">週榜載入唔到：'+esc2(e.message)+'</p>';
