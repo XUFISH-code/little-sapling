@@ -168,6 +168,19 @@ nav.tabs .inner.nav-dragging button{transition:transform .18s ease}
 nav.tabs button.dragging{transition:none;z-index:3;background:var(--surface);
   color:var(--red);box-shadow:0 10px 24px rgba(0,0,0,.28);cursor:grabbing}
 @media(prefers-reduced-motion:reduce){nav.tabs .inner.nav-dragging button{transition:none}}
+
+/* 📋 我的默書中心大圓掣（2027-01-04，衰魚先行） */
+nav.tabs .inner.has-centre{grid-template-columns:1fr 1fr 1fr 84px 1fr 1fr 1fr}
+nav.tabs button.nav-centre{position:relative;align-self:start;justify-self:center;width:66px;height:66px;min-height:66px;border-radius:50%;padding:0;margin-top:-26px;color:#fff;font-size:30px;line-height:1;cursor:pointer;
+ background:radial-gradient(circle at 32% 26%,#9ccc65 0,#43a047 52%,#2e7d32 100%);border:5px solid #fff;
+ box-shadow:0 8px 20px rgba(46,125,50,.42),0 2px 6px rgba(0,0,0,.18),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -4px 8px rgba(0,0,0,.18)}
+nav.tabs button.nav-centre[aria-pressed="true"]{color:#fff;background:radial-gradient(circle at 32% 26%,#aed581 0,#388e3c 55%,#1b5e20 100%)}
+nav.tabs button.nav-centre:active{transform:translateY(3px) scale(.96)}
+nav.tabs .centre-label{font-size:.72rem;font-weight:900;color:#2e7d32;text-align:center;align-self:end;padding-bottom:.45rem;white-space:nowrap}
+nav.tabs button.nav-centre.due::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid rgba(255,167,38,.85);animation:dict-duering 1.6s ease-out infinite;pointer-events:none}
+@keyframes dict-duering{0%{transform:scale(.92);opacity:.9}70%{transform:scale(1.28);opacity:0}100%{opacity:0}}
+nav.tabs button.nav-centre .due-dot{position:absolute;top:0;right:0;width:14px;height:14px;border-radius:50%;background:#ff9800;border:2.5px solid #fff;display:none}
+nav.tabs button.nav-centre.due .due-dot{display:block}
 /* ----- 「更多」面板：其餘分頁大格選擇，唔使同常用分頁逼埋一排 ----- */
 .more-bg{position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.45);
   display:flex;align-items:flex-end;justify-content:center}
@@ -13598,6 +13611,14 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+{id:"2026-12-20-spelling-dictation-warmup",date:"2026年12月20日",title:"⭐⭐🔤 串字花園＋📋 我的默書（即將推出）",
+titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation (coming soon)",
+items:["🌳 知識森林新增串字花園：幼兒園至小三，字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","📅 1月4日推出。"],
+itemsEn:["🌳 Knowledge Forest adds Spelling Garden: kindergarten to Primary 3, build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","📅 Launching 4 January."]},
+{id:"2027-01-04-spelling-dictation-launch",date:"2027年1月4日",showFrom:new Date(2027,0,4,0,0,0,0).getTime(),title:"⭐⭐🔤 串字花園＋📋 我的默書推出",
+titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation is here",
+items:["🌳 知識森林新增串字花園：幼兒園至小三，字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。"],
+itemsEn:["🌳 Knowledge Forest adds Spelling Garden: kindergarten to Primary 3, build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day."]},
 {id:"2026-12-20-knowledge-forest-rename",date:"2026年12月20日",title:"🌳 「學習」改名「知識森林」",
 titleEn:"🌳 Learn is now Knowledge Forest",
 items:["🌳 底部「學習」改名「🌳 知識森林」。錯題本、弱項分析、每日任務、找錯練習照舊喺入面，你嘅排序唔變。"],
@@ -14139,11 +14160,11 @@ function unseenAnnouncements(){
   if(!announceStoreOk)return [];
   var seen=announceSeenIds();
   if(!seen)return [];
-  return ANNOUNCEMENTS.filter(function(a){return seen.indexOf(a.id)<0;});
+  return ANNOUNCEMENTS.filter(function(a){return (!a.showFrom||Date.now()>=a.showFrom)&&seen.indexOf(a.id)<0;});
 }
 function markAnnouncementsSeen(){
   if(testerMode)return; /* 測試睇通告唔會令真實用戶變已讀 */
-  saveAnnounceSeen(ANNOUNCEMENTS.map(function(a){return a.id;}));
+  saveAnnounceSeen(ANNOUNCEMENTS.filter(function(a){return !a.showFrom||Date.now()>=a.showFrom;}).map(function(a){return a.id;}));
 }
 /* 第一次行呢個版本：已經玩緊嘅裝置只彈最新一則通告（舊通告去通告頁翻睇），
    全新裝置唔彈，申請帳戶之後去通告頁睇就得；之後每次加新通告，
@@ -25139,6 +25160,7 @@ function renderMain(){
   var body="";
   if(ui.finished)body=resultHtml();
   else if(ui.tab==="exam")body=homeHtml(u);
+  else if(ui.tab==="dictation")body=dictHtml(u);
   else if(ui.tab==="learn"||ui.tab==="wrong")body=learnHtml(u);
   else if(ui.tab==="rank")body=rankingHtml(u);
   else if(ui.tab==="rewards")body=rewardsHtml(u);
@@ -25160,6 +25182,7 @@ function renderMain(){
   bindCommon(u);
   if(ui.finished)bindResult();
   else if(ui.tab==="exam")bindHome(u);
+  else if(ui.tab==="dictation")bindDict(u);
   else if(ui.tab==="learn"||ui.tab==="wrong")bindLearn(u);
   else if(ui.tab==="rank")bindRanking();
   else if(ui.tab==="rewards")bindRewards(u);
@@ -25354,8 +25377,8 @@ function navHtml(){
   layout={bottom:navVisiblePages(layout.bottom),more:navVisiblePages(layout.more)};
   var unread=unseenAnnouncements().length;
   var inMore=layout.more.indexOf(ui.tab)>=0;
-  var h='<nav class="tabs" aria-label="主要分頁"><div class="inner">'+
-    layout.bottom.map(function(id){
+  var centreOn=(typeof spellDictOn==="function"&&spellDictOn());
+  var navBtns=layout.bottom.map(function(id){
       if(id==="more"){
         return '<button type="button" id="nav-more-btn" aria-haspopup="dialog" aria-expanded="'+
           !!ui.moreOpen+'" aria-pressed="'+(ui.moreOpen||(inMore&&!ui.finished))+
@@ -25378,7 +25401,14 @@ function navHtml(){
         (id==="rewards"&&xmasActive()&&!nyPageLookOn()?'<span class="xmas-dot" aria-hidden></span>':"")+
         (id==="notice"&&unread?'<span class="nav-badge" aria-hidden>'+unread+"</span>":"")+
         "</button>";
-    }).join("")+"</div></nav>";
+    });
+  var centreHtml=centreOn?('<span style="display:flex;flex-direction:column;align-items:center"><button type="button" class="nav-centre'+
+    ((typeof dictDueSoon==="function"&&dictDueSoon(navUser()))?" due":"")+
+    '" data-tab="dictation" aria-pressed="'+(ui.tab==="dictation")+'" aria-label="我的默書（固定正中）">📋<span class="due-dot"></span></button>'+
+    '<span class="centre-label">我的默書</span></span>'):"";
+  var h='<nav class="tabs" aria-label="主要分頁"><div class="inner'+(centreOn?" has-centre":"")+'">'+
+    (centreOn?navBtns.slice(0,3).join("")+centreHtml+navBtns.slice(3).join(""):navBtns.join(""))+
+    "</div></nav>";
   if(ui.moreOpen)h+=moreSheetHtml();
   return h;
 }
@@ -25472,7 +25502,7 @@ function noticeHtml(u){
     '<h2 style="font-size:1.5rem">📣 更新通告</h2>'+
     '<p class="dim small" style="margin:.4rem 0 0;line-height:1.8">只顯示標題，撳標題展開內容。最近一週通告金色高亮。重新整理就用到最新版。</p></section>'+
     noticesHtml()+
-    '<div class="announce-list">'+ANNOUNCEMENTS.map(function(a){
+    '<div class="announce-list">'+ANNOUNCEMENTS.filter(function(a){return !a.showFrom||Date.now()>=a.showFrom;}).map(function(a){
       return announceCardHtml(a,newIds.indexOf(a.id)>=0,true);}).join("")+"</div>"+
     "</div>";
   return h;
@@ -25550,7 +25580,7 @@ var navPressBusy=false;
 function bindNavDrag(){
   var inner=app.querySelector("nav.tabs .inner");
   if(!inner)return;
-  var btns=Array.prototype.slice.call(inner.querySelectorAll("button"));
+  var btns=Array.prototype.slice.call(inner.querySelectorAll("button:not(.nav-centre)"));
   btns.forEach(function(btn){
     btn.addEventListener("contextmenu",function(e){e.preventDefault();});
     btn.addEventListener("pointerdown",function(e){
@@ -25604,8 +25634,9 @@ function navPressStart(e,btn,inner,btns){
     btn.style.transform="translateX("+dx+"px) scale(1.08)";
     var center=rects[fromIndex].left+rects[fromIndex].width/2+dx;
     var firstCenter=rects[0].left+rects[0].width/2;
-    targetIndex=Math.max(0,Math.min(btns.length-1,
-      Math.round((center-firstCenter)/slotW)));
+    targetIndex=0;var bestD=1e18;
+    rects.forEach(function(r,i){var d=Math.abs(center-(r.left+r.width/2));
+      if(d<bestD){bestD=d;targetIndex=i;}});
     btns.forEach(function(b,i){
       if(i===fromIndex)return;
       var shift=0;
@@ -25685,7 +25716,7 @@ function morePressStart(e,tile){
     tile.classList.add("dragging");
     if(moreBg)moreBg.classList.add("drag-out");
     navInner=app.querySelector("nav.tabs .inner");
-    navBtns=navInner?Array.prototype.slice.call(navInner.querySelectorAll("button")):[];
+    navBtns=navInner?Array.prototype.slice.call(navInner.querySelectorAll("button:not(.nav-centre)")):[];
     ghost=document.createElement("div");
     ghost.className="nav-drag-ghost";
     ghost.setAttribute("aria-hidden","true");
@@ -33692,6 +33723,8 @@ function bindFePractice(u){
     ses.done=true;window.scrollTo(0,0);render();});
 }
 function learnHtml(u){
+  if(ui.spell)return spellHtml(u);
+  if(ui.vocab)return vocabHtml(u);
   if(ui.review)return reviewHtml(u);
   if(ui.fePractice)return fePracticeHtml(u);
   var L=ensureLearn(u),d=ensureDaily(u);
@@ -33708,7 +33741,7 @@ function learnHtml(u){
       '<div class="stat"><b class="num">🔥 '+streak+'</b><div class="dim tiny">連續完成日數</div></div>'+
       '<div class="stat"><b class="num">'+L.wrong.length+'</b><div class="dim tiny">錯題待重溫</div></div>'+
       '<div class="stat"><b class="num">🎓 '+L.mastered+'</b><div class="dim tiny">錯題已畢業</div></div>'+
-    "</div>"+noticesHtml()+
+    "</div>"+noticesHtml()+spellEntryHtml(u)+
     '<section class="card" style="padding:1rem 1.25rem;border:2px solid var(--gold)"><h3 style="margin:0">🔍 找錯練習</h3>'+
     '<p class="dim small" style="margin:.4rem 0;line-height:1.7">中英文章找錯：一篇任意次序搵，撳錯處標記再打正確字修正，可改可清除。每篇 3 次提示，用提示答啱半分。唔入排名，錯題入錯題本。</p>'+
     '<div class="flex gap-s" style="flex-wrap:wrap">'+
@@ -33990,6 +34023,12 @@ function reviewHtml(u){
   return h+"</div>";
 }
 function bindLearn(u){
+  if(ui.spell){bindSpell(u);return;}
+  if(ui.vocab){bindVocab(u);return;}
+  app.querySelectorAll("[data-spell-band]").forEach(function(b){
+    b.addEventListener("click",function(){startSpell(u,b.getAttribute("data-spell-band"));});});
+  app.querySelectorAll("[data-vocab-challenge]").forEach(function(b){
+    b.addEventListener("click",function(){startVocab(u);});});
   if(ui.fePractice){bindFePractice(u);return;}
   app.querySelectorAll("[data-fe-practice]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -46714,5 +46753,327 @@ setInterval(scheduleEnsure,2500);
 })();
 </script>
 
+<script>
+/* ===== 🔤 串字花園 + 📋 我的默書（2027-01-04 出街，衰魚先行） =====
+   預熱通告 2026-12-20 即出；功能 1/4 前只有衰魚見到/用到。
+   默書原相只存呢部裝置（localStorage，細相先存得入），唔上雲端，
+   過咗默書日自動刪除。OCR 用 Tesseract.js 懶載入（撳上傳先下載），
+   失敗就手動入詞。獎勵係養分直接加樹成長，每日上限 80。 */
+var SPELLDICT_START=new Date(2027,0,4,0,0,0,0).getTime();
+function spellDictOn(){return Date.now()>=SPELLDICT_START||nyTreeEarlyAdmin();}
+function sdState(u){var L=ensureLearn(u);if(!L.sd||typeof L.sd!=="object")L.sd={};
+  var s=L.sd;if(!s.garden)s.garden={};if(!Array.isArray(s.sheets))s.sheets=[];
+  if(!s.reward)s.reward={day:0,amt:0};if(!Array.isArray(s.revDays))s.revDays=[];
+  return s;}
+function sdReward(u,amt,label){
+  var s=sdState(u),today=todayNum();
+  if(s.reward.day!==today)s.reward={day:today,amt:0};
+  var give=Math.max(0,Math.min(amt,80-s.reward.amt));
+  if(give>0){s.reward.amt+=give;var t=ensureTree(u);t.growth+=give;t.fedTotal+=give;
+    completeTreesIfReady(u,attemptsOf(u.id),u.ownedRewards||[],ensureMusic(u),{});
+    toast("🌿 +"+give+" 養分直接入小樹苗成長"+(label?"（"+label+"）":""));}
+  else if(amt>0)toast("🌿 今日養分已達上限 80，聽日再嚟");
+  return give;}
+function sdSpeak(text,lang){try{var v=new SpeechSynthesisUtterance(text);
+  v.lang=lang||"en-US";v.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(v);}catch(e){}}
+function sdShuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
+  var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+/* ---- 串字花園 K-P3 ---- */
+var SPELL_WORDS={"0": [["cat", "貓", "🐱", "The cat sleeps on the mat."], ["dog", "狗", "🐶", "My dog runs in the park."], ["sun", "太陽", "☀️", "The sun is hot today."], ["pig", "豬", "🐷", "The pig is pink."], ["hen", "母雞", "🐔", "The hen lays an egg."], ["fox", "狐狸", "🦊", "The fox is clever."], ["box", "盒子", "📦", "Toys are in the box."], ["bus", "巴士", "🚌", "We go to school by bus."], ["cup", "杯子", "🥤", "There is water in the cup."], ["hat", "帽子", "🎩", "He wears a yellow hat."], ["cap", "鴨舌帽", "🧢", "Put on your cap."], ["map", "地圖", "🗺️", "Look at the map."], ["bag", "書包", "🎒", "My bag is on the chair."], ["pen", "筆", "🖊️", "I write with a blue pen."], ["bed", "床", "🛏️", "I sleep in my bed."], ["yak", "犛牛", "🦬", "The yak has long hair."], ["ten", "十", "🔟", "I can count to ten."], ["six", "六", "6️⃣", "I have six stickers."], ["ant", "螞蟻", "🐜", "An ant carries some food."], ["egg", "蛋", "🥚", "I eat an egg for breakfast."], ["cow", "牛", "🐄", "The cow eats grass."], ["bee", "蜜蜂", "🐝", "A bee is on the flower."], ["sea", "海", "🌊", "We swim in the sea."], ["sky", "天空", "🌤️", "Birds fly in the sky."], ["van", "貨車", "🚐", "The van is white."], ["car", "汽車", "🚗", "Dad drives a car."], ["jet", "噴射機", "✈️", "The jet flies fast."], ["web", "蜘蛛網", "🕸️", "The spider makes a web."], ["net", "網", "🥅", "The fish is in the net."], ["pot", "煲", "🍲", "Soup is in the pot."], ["pan", "平底鑊", "🍳", "Mum cooks in a pan."], ["fan", "風扇", "🌀", "The fan blows cool air."], ["man", "男人", "👨", "The man is tall."], ["boy", "男仔", "👦", "The boy plays football."], ["mum", "媽媽", "👩", "Mum reads me a story."], ["dad", "爸爸", "👨", "Dad cooks dinner for us."], ["arm", "手臂", "💪", "Raise your arm, please."], ["leg", "腿", "🦵", "My leg is tired."], ["ear", "耳朵", "👂", "I listen with my ear."], ["eye", "眼睛", "👁️", "Close your eye and sleep."], ["toe", "腳趾", "🦶", "My toe is in the shoe."], ["rat", "老鼠", "🐭", "The rat is small."], ["bat", "蝙蝠", "🦇", "A bat flies at night."], ["mat", "墊", "🧘", "Sit on the mat."], ["jam", "果醬", "🍓", "I like jam on bread."], ["ham", "火腿", "🍖", "We eat ham for lunch."], ["pie", "批", "🥧", "Apple pie is sweet."], ["tea", "茶", "🍵", "Grandma drinks tea."], ["ice", "冰", "🧊", "Ice is cold."], ["owl", "貓頭鷹", "🦉", "The owl is awake at night."], ["zip", "拉鏈", "🤐", "Zip up your jacket."], ["top", "陀螺", "🪀", "Spin the top, please."], ["mop", "拖把", "🧹", "Clean the floor with a mop."], ["run", "跑", "🏃", "I run in the park."], ["sit", "坐", "🪑", "Please sit down."], ["dig", "掘", "⛏️", "Dogs dig in the sand."], ["big", "大", "🐘", "The elephant is big."], ["hot", "熱", "🔥", "The soup is hot."], ["wet", "濕", "💧", "My shoes are wet."], ["day", "日", "🌞", "Have a nice day!"], ["key", "鑰匙", "🔑", "I open the door with a key."]], "1": [["red", "紅色", "🔴", "I like the red balloon."], ["blue", "藍色", "🔵", "The sky is blue."], ["green", "綠色", "🟢", "The grass is green."], ["yellow", "黃色", "🟡", "The banana is yellow."], ["pink", "粉紅色", "🌸", "She wears a pink dress."], ["purple", "紫色", "🟣", "Grapes can be purple."], ["orange", "橙色", "🟠", "The orange ball is round."], ["brown", "啡色", "🟤", "The bear is brown."], ["black", "黑色", "⚫", "The cat is black."], ["white", "白色", "⚪", "Snow is white."], ["grey", "灰色", "🩶", "The elephant is grey."], ["gold", "金色", "🥇", "The medal is gold."], ["silver", "銀色", "🥈", "The coin is silver."], ["one", "一", "1️⃣", "I have one sister."], ["two", "二", "2️⃣", "Two birds are on the tree."], ["three", "三", "3️⃣", "There are three cats here."], ["four", "四", "4️⃣", "The table has four legs."], ["five", "五", "5️⃣", "I have five fingers."], ["seven", "七", "7️⃣", "There are seven days in a week."], ["eight", "八", "8️⃣", "The spider has eight legs."], ["nine", "九", "9️⃣", "She is nine years old."], ["eleven", "十一", "🔢", "Eleven children are here."], ["twelve", "十二", "🕛", "Twelve months make a year."], ["twenty", "二十", "🔢", "Twenty students are in class."], ["hundred", "一百", "💯", "A hundred cents make a dollar."], ["mother", "媽媽", "👩", "Mother reads me a story."], ["father", "爸爸", "👨", "Father cooks dinner for us."], ["sister", "姐妹", "👧", "My sister likes drawing."], ["brother", "兄弟", "👦", "My brother plays football."], ["baby", "嬰兒", "👶", "The baby is sleeping."], ["family", "家庭", "👨‍👩‍👧", "I love my family."], ["grandma", "嫲嫲／婆婆", "👵", "Grandma makes yummy soup."], ["grandpa", "爺爺／公公", "👴", "Grandpa tells funny stories."], ["uncle", "叔叔／舅父", "🧔", "Uncle visits us on Sunday."], ["aunt", "姨姨／姑姐", "👩‍🦰", "Aunt gives me a present."], ["cousin", "表兄弟姐妹", "🧒", "My cousin plays with me."], ["friend", "朋友", "🧑‍🤝‍🧑", "Tom is my good friend."], ["circle", "圓形", "⭕", "Draw a circle, please."], ["square", "正方形", "⬛", "The window is a square."], ["triangle", "三角形", "🔺", "A triangle has three sides."], ["star", "星星", "⭐", "I see a star in the sky."], ["heart", "心形", "❤️", "Draw a heart for Mum."], ["happy", "開心", "😊", "I am happy today."], ["sad", "傷心", "😢", "She is sad and quiet."], ["small", "小", "🐜", "The ant is small."], ["cold", "冷", "🧊", "The water is cold."], ["good", "好", "👍", "You did a good job."], ["monday", "星期一", "📅", "We have music on Monday."], ["tuesday", "星期二", "📅", "I swim on Tuesday."], ["wednesday", "星期三", "📅", "Wednesday is a school day."], ["thursday", "星期四", "📅", "We draw on Thursday."], ["friday", "星期五", "📅", "Friday is my favourite day."], ["saturday", "星期六", "📅", "We play on Saturday."], ["sunday", "星期日", "📅", "We visit Grandma on Sunday."], ["morning", "早上", "🌅", "Good morning, Miss Lee."], ["night", "夜晚", "🌃", "Stars shine at night."], ["today", "今日", "📆", "Today is my birthday."]], "2": [["school", "學校", "🏫", "I go to school by bus."], ["teacher", "老師", "👩‍🏫", "My teacher is kind."], ["classroom", "課室", "🏫", "Our classroom is bright."], ["book", "書", "📖", "This book is about animals."], ["pencil", "鉛筆", "✏️", "Sharpen your pencil, please."], ["ruler", "尺", "📏", "Use a ruler to draw a line."], ["paper", "紙", "📄", "Draw a picture on the paper."], ["desk", "書桌", "🗄️", "Put the book on your desk."], ["chair", "椅子", "🪑", "Please sit on the chair."], ["library", "圖書館", "📚", "We borrow books from the library."], ["playground", "遊樂場", "🛝", "Children run in the playground."], ["homework", "功課", "📝", "Finish your homework first."], ["subject", "科目", "📖", "English is my favourite subject."], ["english", "英文", "🔤", "We learn English at school."], ["chinese", "中文", "🀄", "She writes Chinese very well."], ["maths", "數學", "➗", "Maths helps us count money."], ["music", "音樂", "🎵", "Music makes me happy."], ["picture", "圖畫", "🖼️", "Draw a picture of your family."], ["story", "故事", "📖", "Grandma tells us a story."], ["question", "問題", "❓", "Ask a question if you do not know."], ["answer", "答案", "💡", "Write the answer in your book."], ["apple", "蘋果", "🍎", "She eats a red apple."], ["banana", "香蕉", "🍌", "The monkey eats a banana."], ["grape", "提子", "🍇", "I like purple grape juice."], ["bread", "麵包", "🍞", "We eat bread for breakfast."], ["cheese", "芝士", "🧀", "The mouse likes cheese."], ["milk", "牛奶", "🥛", "I drink milk every day."], ["rice", "飯", "🍚", "Mum cooks rice for dinner."], ["cake", "蛋糕", "🍰", "We share a big cake."], ["noodle", "麵", "🍜", "I like noodle soup."], ["chicken", "雞肉", "🍗", "We have chicken for dinner."], ["tomato", "番茄", "🍅", "This tomato is red and juicy."], ["potato", "薯仔", "🥔", "We bake a potato for lunch."], ["carrot", "紅蘿蔔", "🥕", "The rabbit loves carrot sticks."], ["sandwich", "三文治", "🥪", "She makes a cheese sandwich."], ["chocolate", "朱古力", "🍫", "Chocolate is sweet and brown."], ["juice", "果汁", "🧃", "Apple juice is my favourite."], ["water", "水", "💧", "Drink some water, please."], ["breakfast", "早餐", "🍳", "I have eggs for breakfast."], ["lunch", "午餐", "🍱", "We eat lunch at school."], ["dinner", "晚餐", "🍽️", "Dinner is ready now."], ["elephant", "大象", "🐘", "The elephant has a long nose."], ["giraffe", "長頸鹿", "🦒", "A giraffe has a long neck."], ["dolphin", "海豚", "🐬", "The dolphin jumps out of the sea."], ["penguin", "企鵝", "🐧", "A penguin cannot fly."], ["kangaroo", "袋鼠", "🦘", "The kangaroo carries its baby."], ["butterfly", "蝴蝶", "🦋", "A butterfly sits on the flower."], ["rabbit", "兔", "🐰", "The rabbit eats a carrot."], ["monkey", "馬騮", "🐵", "The monkey climbs the tree."], ["tiger", "老虎", "🐯", "The tiger has stripes."], ["panda", "熊貓", "🐼", "The panda eats bamboo."], ["zebra", "斑馬", "🦓", "The zebra has black stripes."], ["lion", "獅子", "🦁", "The lion roars loudly."], ["bear", "熊", "🐻", "The bear sleeps in winter."], ["snake", "蛇", "🐍", "The snake is long and green."], ["frog", "青蛙", "🐸", "The frog jumps into the pond."], ["duck", "鴨", "🦆", "The duck is in the pond."], ["fish", "魚", "🐟", "The fish swims in the sea."], ["bird", "鳥", "🐦", "A bird sings in the tree."], ["turtle", "龜", "🐢", "The turtle walks slowly."]], "3": [["read", "閱讀", "📚", "I read a story every night."], ["write", "寫", "✍️", "Write your name here."], ["sing", "唱歌", "🎤", "We sing a happy song."], ["dance", "跳舞", "💃", "She can dance very well."], ["swim", "游泳", "🏊", "Fish swim in the water."], ["jump", "跳", "🤸", "The frog can jump high."], ["sleep", "睡覺", "😴", "Babies sleep a lot."], ["eat", "吃", "🍴", "Eat your vegetables, please."], ["drink", "飲", "🥛", "Drink milk to grow strong."], ["play", "玩耍", "🎲", "Let us play together."], ["draw", "畫畫", "🎨", "Draw a picture for Mum."], ["cook", "煮食", "🍳", "Dad can cook noodles."], ["clean", "清潔", "🧹", "Clean your room, please."], ["wash", "洗", "🧼", "Wash your hands before lunch."], ["watch", "觀看", "👀", "We watch a film together."], ["listen", "聆聽", "👂", "Listen to the teacher."], ["speak", "說話", "🗣️", "Speak slowly, please."], ["learn", "學習", "📖", "We learn new words daily."], ["teach", "教導", "👩‍🏫", "Teachers teach us many things."], ["help", "幫助", "🤲", "Help your friends, please."], ["visit", "探訪", "🏠", "We visit Grandma on Sunday."], ["travel", "旅行", "🧳", "We travel by train."], ["climb", "爬", "🧗", "Monkeys climb trees."], ["catch", "接住", "🧤", "Catch the ball, please."], ["throw", "拋", "⚾", "Throw the ball to me."], ["kick", "踢", "⚽", "Kick the ball into the goal."], ["smile", "微笑", "😊", "Smile for the photo."], ["laugh", "笑", "😂", "The joke makes us laugh."], ["wait", "等待", "⏳", "Wait for me, please."], ["open", "打開", "🚪", "Open the door, please."], ["close", "關上", "🚪", "Close your book now."], ["start", "開始", "🏁", "Start your homework now."], ["finish", "完成", "✅", "Finish your lunch first."], ["brave", "勇敢", "🦁", "The brave firefighter helps people."], ["clever", "聰明", "🧠", "The clever fox finds food."], ["careful", "小心", "⚠️", "Be careful with the knife."], ["quiet", "安靜", "🤫", "Please be quiet in the library."], ["noisy", "嘈吵", "🔊", "The classroom is noisy."], ["beautiful", "美麗", "🌺", "The garden is beautiful."], ["favourite", "最喜愛", "💖", "Blue is my favourite colour."], ["funny", "有趣", "😂", "The clown is funny."], ["kind", "友善", "💛", "Be kind to your friends."], ["tall", "高", "🦒", "The giraffe is tall."], ["short", "矮", "🐭", "The mouse has a short tail."], ["fast", "快", "🐆", "The cheetah is fast."], ["slow", "慢", "🐢", "The turtle is slow."], ["dirty", "污糟", "🗑️", "His shoes are dirty."], ["hungry", "肚餓", "🍽️", "I am hungry for lunch."], ["thirsty", "口渴", "🥤", "The dog is thirsty."], ["tired", "疲倦", "😴", "She is tired after running."], ["busy", "忙碌", "🐝", "Mum is busy in the kitchen."], ["easy", "容易", "😌", "This puzzle is easy."], ["difficult", "困難", "🧩", "The question is difficult."], ["important", "重要", "⭐", "Sleep is important for health."], ["different", "不同", "🌈", "We wear different colours."], ["ready", "準備好", "🎒", "Are you ready for school?"], ["safe", "安全", "🛡️", "Hold my hand to stay safe."], ["strong", "強壯", "💪", "Exercise makes you strong."], ["weak", "虛弱", "🌱", "The plant is weak and small."], ["young", "年輕", "🧒", "The young puppy is playful."], ["sunny", "晴天", "☀️", "It is sunny and warm."]]};
+var SPELL_BANDS=[["0","幼兒園"],["1","小一"],["2","小二"],["3","小三"]];
+function spellEntryHtml(u){
+  if(!spellDictOn())return "";
+  var s=sdState(u),played=Object.keys(s.garden).length;
+  var grad=Object.keys(s.garden).filter(function(k){return s.garden[k].days.length>=3;}).length;
+  var older=(u.grade||1)>=4;
+  return '<section class="card" style="padding:1rem 1.25rem;border:2px solid #66bb6a"><h3 style="margin:0">🔤 串字花園'+(older?"＋📘 英文詞彙挑戰":"")+'</h3>'+
+  '<p class="dim small" style="margin:.4rem 0;line-height:1.7">'+(older?
+    "小四以上：聽音打字串、例句填空、詞性轉換。幼兒園至小三字母磚版都可以玩。":
+    "字母磚砌英文生字，串啱開花；錯字入待澆水，唔同日子串啱 3 次畢業。")+
+  ' 花園已種 '+played+' 個字，🎓 畢業 '+grad+' 個。</p>'+
+  '<div class="flex gap-s" style="flex-wrap:wrap">'+
+  SPELL_BANDS.map(function(b){return '<button type="button" class="btn btn-ghost flex1" data-spell-band="'+b[0]+'" style="min-width:5.5rem;padding:.65rem">'+b[1]+'</button>';}).join("")+
+  (older?'<button type="button" class="btn btn-red flex1" data-vocab-challenge="1" style="min-width:9rem;padding:.65rem">📘 英文詞彙挑戰</button>':"")+
+  '</div></section>';}
+function spellPick(u,band){
+  var s=sdState(u),pool=SPELL_WORDS[band]||[];
+  var due=pool.filter(function(w){var g=s.garden[w[0]];
+    return g&&g.wrong&&g.days.length<3&&g.days.indexOf(todayNum())<0;});
+  var fresh=pool.filter(function(w){return !s.garden[w[0]];});
+  var rest=pool.filter(function(w){var g=s.garden[w[0]];
+    return g&&g.days.length<3&&g.days.indexOf(todayNum())<0;});
+  var list=due.length?due:(fresh.length?fresh:(rest.length?rest:pool));
+  return list[Math.floor(Math.random()*list.length)];}
+function startSpell(u,band){
+  var w=spellPick(u,band);if(!w)return;
+  var extra=band==="2"?1:(band==="3"?2:0);
+  var letters=w[0].split("");
+  var alpha="abcdefghijklmnopqrstuvwxyz".split("").filter(function(c){return letters.indexOf(c)<0;});
+  letters=sdShuffle(letters.concat(sdShuffle(alpha).slice(0,extra)));
+  ui.spell={band:band,word:w,tiles:letters.map(function(c,i){return {c:c,id:i,used:false};}),
+    built:[],done:false,wrong:false,hint:false,msg:""};
+  ui.tab="learn";window.scrollTo(0,0);render();}
+function spellHtml(u){
+  var ses=ui.spell,w=ses.word,s=sdState(u);
+  var slots=w[0].split("").map(function(c,i){
+    return '<span style="display:inline-block;width:2.2rem;height:2.8rem;line-height:2.8rem;margin:.15rem;border-bottom:4px solid #66bb6a;font-size:1.7rem;font-weight:900;text-align:center">'+
+    (ses.built[i]?esc(ses.built[i].c):"")+"</span>";}).join("");
+  var tiles=ses.tiles.map(function(t){
+    return '<button type="button" data-spell-tile="'+t.id+'" '+(t.used||ses.done?"disabled":"")+
+    ' style="width:3.4rem;height:3.8rem;font-size:1.7rem;font-weight:900;border-radius:.9rem;border:2px solid #ffca28;background:#fff8e1;color:#5d4037;opacity:'+(t.used?.25:1)+'">'+esc(t.c)+"</button>";}).join(" ");
+  var garden=Object.keys(s.garden).sort(function(a,b){return s.garden[b].last-s.garden[a].last;});
+  var gardenHtml=garden.length?garden.map(function(k){var g=s.garden[k];
+    var icon=g.days.length>=3?"🎓🌸":(g.days.length?"🌷":"🌱");
+    var dots=[0,1,2].map(function(i){return '<span style="color:'+(i<g.days.length?"#43a047":"#ccc")+'">●</span>';}).join("");
+    return '<div class="stat"><b>'+icon+" "+esc(k)+"</b><div class=\"dim tiny\">"+dots+(g.wrong&&g.days.length<3?" 💧待澆水":"")+"</div></div>";}).join("")
+    :'<p class="dim small">🌱 花園仲係空嘅，串過嘅生字會種喺呢度。</p>';
+  return '<div class="stack"><div><button type="button" class="btn btn-ghost" id="spell-back">‹ 返回知識森林</button></div>'+
+  '<section class="card" style="padding:1.25rem;text-align:center"><div style="font-size:3.4rem">'+w[2]+'</div>'+
+  '<h3 style="margin:.2rem 0">'+esc(w[1])+'</h3><p class="dim small">'+esc(w[3].replace(new RegExp(w[0],"i"),"_____"))+'</p>'+
+  '<button type="button" class="btn btn-ghost" id="spell-say">🔊 聽讀音</button> '+
+  '<button type="button" class="btn btn-ghost" id="spell-hint">💡 提示</button>'+
+  (ses.hint?'<p class="dim small">首字母：<b>'+esc(w[0][0])+"</b>，共 "+w[0].length+" 個字母</p>":"")+
+  '<div style="margin:1rem 0">'+slots+'</div><div class="flex gap-s" style="justify-content:center;flex-wrap:wrap">'+tiles+'</div>'+
+  (ses.msg?'<p style="font-weight:900;margin-top:1rem">'+esc(ses.msg)+"</p>":"")+
+  '<div class="flex gap-s" style="margin-top:1rem;flex-wrap:wrap">'+
+  '<button type="button" class="btn btn-ghost flex1" id="spell-undo">↩ 退一格</button>'+
+  (ses.done?'<button type="button" class="btn btn-red flex1" id="spell-next">下一個字 →</button>':"")+
+  "</div></section>"+
+  '<section class="card" style="padding:1rem 1.25rem"><h3 style="margin:0 0 .5rem">🌸 我的花園</h3>'+
+  '<p class="dim tiny" style="line-height:1.7">🌱 幼苗＝啱啱學 · 🌷 開花＝答啱過 · 🎓 畢業＝記熟咗 · 💧 待澆水＝要再練。圓點＝唔同日子答啱次數，3 日全綠就畢業。</p>'+
+  '<div class="grid4">'+gardenHtml+"</div></section></div>";}
+function bindSpell(u){
+  var ses=ui.spell;if(!ses)return;
+  document.getElementById("spell-back").addEventListener("click",function(){ui.spell=null;render();});
+  document.getElementById("spell-say").addEventListener("click",function(){sdSpeak(ses.word[0]);});
+  document.getElementById("spell-hint").addEventListener("click",function(){ses.hint=true;render();});
+  var undo=document.getElementById("spell-undo");
+  if(undo)undo.addEventListener("click",function(){var b=ses.built.pop();if(b)b.used=false;render();});
+  var next=document.getElementById("spell-next");
+  if(next)next.addEventListener("click",function(){startSpell(u,ses.band);});
+  app.querySelectorAll("[data-spell-tile]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      if(ses.done)return;
+      var t=ses.tiles[Number(btn.getAttribute("data-spell-tile"))];
+      if(!t||t.used)return;
+      var need=ses.word[0][ses.built.length];
+      if(t.c!==need){ses.wrong=true;ses.msg="唔係呢塊磚，再試吓 💪";render();return;}
+      t.used=true;ses.built.push(t);ses.msg="";
+      if(ses.built.length===ses.word[0].length){
+        ses.done=true;var s=sdState(u),k=ses.word[0];
+        if(!s.garden[k])s.garden[k]={days:[],wrong:false,last:0};
+        var g=s.garden[k];g.last=Date.now();
+        if(ses.wrong||ses.hint)g.wrong=true;
+        if(g.days.indexOf(todayNum())<0)g.days.push(todayNum());
+        if(g.days.length>=3)g.wrong=false;
+        ses.msg="🎉 串啱啦："+k+(g.days.length>=3?" 🎓 畢業！":"（"+g.days.length+"/3 日）");
+        sdSpeak(k);
+        if(!ses.wrong&&!ses.hint)sdReward(u,2,"串字花園");
+      }
+      render();});});}
+/* ---- P4+ 英文詞彙挑戰 ---- */
+var VOCAB_Q=[
+ ["listen","She enjoys ___ to music.","listening","V-ing"],["decide","It was a hard ___.","decision","詞性：動詞轉名詞"],
+ ["happy","___ is sharing with friends.","Happiness","詞性：形容詞轉名詞"],["quick","He ran ___ to catch the bus.","quickly","詞性：形容詞轉副詞"],
+ ["care","Be ___ when you cross the road.","careful","詞性"],["teach","Miss Chan is our English ___.","teacher","詞性"],
+ ["swim","They went ___ yesterday.","swimming","V-ing"],["stop","Please stop ___ in class.","talking","V-ing"],
+ ["beauty","The garden is ___.","beautiful","詞性"],["strong","Exercise makes you ___.","strongly","詞性：副詞"],
+ ["create","She shows great ___ in art.","creativity","詞性：動詞轉名詞"],["expect","We have high ___ of you.","expectations","詞性"]];
+function startVocab(u){ui.vocab={i:0,score:0,order:sdShuffle(VOCAB_Q.map(function(_,i){return i;})).slice(0,8),msg:"",done:false};
+  ui.tab="learn";window.scrollTo(0,0);render();}
+function vocabHtml(u){var ses=ui.vocab;
+  if(ses.done)return '<div class="stack"><section class="card" style="padding:1.25rem;text-align:center"><h3>📘 英文詞彙挑戰完成</h3><p style="font-size:1.4rem;font-weight:900">'+ses.score+" / 8</p>"+
+   '<button type="button" class="btn btn-red" id="vocab-back">返回知識森林</button></section></div>';
+  var q=VOCAB_Q[ses.order[ses.i]];
+  return '<div class="stack"><div><button type="button" class="btn btn-ghost" id="vocab-back">‹ 返回知識森林</button></div>'+
+  '<section class="card" style="padding:1.25rem"><h3 style="margin:0">📘 英文詞彙挑戰（'+(ses.i+1)+'/8）</h3>'+
+  '<p class="dim small">聽音打字串／例句填空／詞性轉換：用啱形式填空。</p>'+
+  '<p style="font-size:1.2rem;line-height:1.8">'+esc(q[1])+'</p><p class="dim small">原詞：<b>'+esc(q[0])+"</b> · "+esc(q[3])+"</p>"+
+  '<button type="button" class="btn btn-ghost" id="vocab-say">🔊 聽例句</button>'+
+  '<input id="vocab-input" autocomplete="off" autocapitalize="none" placeholder="打正確形式" style="width:100%;font-size:1.2rem;padding:.8rem;margin:.8rem 0;border-radius:.8rem;border:2px solid var(--border)">'+
+  (ses.msg?'<p style="font-weight:900">'+esc(ses.msg)+"</p>":"")+
+  '<button type="button" class="btn btn-red" id="vocab-submit" style="width:100%;padding:.8rem">提交</button></section></div>';}
+function bindVocab(u){var ses=ui.vocab;if(!ses)return;
+  document.getElementById("vocab-back").addEventListener("click",function(){ui.vocab=null;render();});
+  if(ses.done)return;
+  var q=VOCAB_Q[ses.order[ses.i]];
+  document.getElementById("vocab-say").addEventListener("click",function(){sdSpeak(q[1].replace("___",q[2]));});
+  document.getElementById("vocab-submit").addEventListener("click",function(){
+    var v=(document.getElementById("vocab-input").value||"").trim().toLowerCase();
+    if(v===q[2].toLowerCase()){ses.score++;ses.msg="✅ 啱！";}
+    else ses.msg="❌ 正確係 "+q[2];
+    ses.i++;if(ses.i>=8){ses.done=true;sdReward(u,Math.round(ses.score/8*10),"詞彙挑戰");}
+    render();});}
+/* ---- 📋 我的默書 ---- */
+function dictDueSoon(u){if(!u)return false;var s=sdState(u),today=todayNum();
+  return s.sheets.some(function(sh){return !sh.done&&sh.dateNum-today<=1&&sh.dateNum>=today;});}
+function dictPhotoKey(u,sheetId){return "sd-photo-"+userNameKey(u.name)+"-"+sheetId;}
+function dictPurgePhotos(u){var s=sdState(u),today=todayNum();
+  s.sheets.forEach(function(sh){if(sh.dateNum<today&&sh.hasPhoto){
+    try{localStorage.removeItem(dictPhotoKey(u,sh.id));}catch(e){}
+    sh.hasPhoto=false;sh.photoDeleted=true;}});}
+function dictHtml(u){
+  if(!spellDictOn())return '<div class="stack"><section class="card" style="padding:1.25rem"><h3>📋 我的默書</h3><p class="dim" style="line-height:1.8">🔒 1 月 4 日推出，到時底部正中會有大圓掣。</p></section></div>';
+  dictPurgePhotos(u);
+  var s=sdState(u),d=ui.dict||(ui.dict={step:"list"});
+  var h='<div class="stack"><div><h2 style="font-size:1.5rem;margin:0">📋 我的默書</h2>'+
+   '<p class="dim small" style="line-height:1.8">上傳學校默書紙，中英文都得，跟日期溫習。🌿 溫習有養分直接入小樹苗成長（每日上限 80）。📸 原相只存呢部裝置、唔上雲端，過咗默書日自動刪除。</p></div>'+noticesHtml();
+  if(d.step==="list"){
+    h+='<section class="card" style="padding:1.25rem"><h3 style="margin:0">＋ 新默書紙</h3>'+
+    '<p class="dim small" style="line-height:1.7">影相上傳，自動認字抽詞表俾你確認；認唔到可以自己打詞。</p>'+
+    '<input type="file" accept="image/*" id="dict-file" style="width:100%">'+
+    '<p class="dim small" id="dict-ocr-status"></p>'+
+    '<div class="flex gap-s" style="flex-wrap:wrap"><button type="button" class="btn btn-ghost flex1" id="dict-manual-en">✍️ 自己打英文詞</button>'+
+    '<button type="button" class="btn btn-ghost flex1" id="dict-manual-zh">✍️ 自己打中文詞</button></div></section>';
+    if(s.sheets.length)h+=s.sheets.slice().reverse().map(function(sh){
+      var left=sh.dateNum-todayNum();
+      return '<section class="card" style="padding:1rem 1.25rem"><h3 style="margin:0">'+(sh.lang==="zh"?"🀄 中文默書":"🔤 英文默書")+" · "+esc(sh.dateStr)+"</h3>"+
+      '<p class="dim small">'+sh.words.length+" 個詞 · "+(left>0?"仲有 "+left+" 日":(left===0?"今日默書！":"已過默書日"))+
+      (sh.photoDeleted?" · 📸 原相已自動刪除":"")+"</p>"+
+      '<div class="flex gap-s" style="flex-wrap:wrap">'+
+      '<button type="button" class="btn btn-red flex1" data-dict-revise="'+sh.id+'">🌱 溫習</button>'+
+      '<button type="button" class="btn btn-gold flex1" data-dict-mock="'+sh.id+'">🎯 模擬默書</button>'+
+      '<button type="button" class="btn btn-ghost" data-dict-del="'+sh.id+'">刪除</button></div></section>';}).join("");
+  }
+  if(d.step==="confirm"){
+    h+='<section class="card" style="padding:1.25rem"><h3 style="margin:0">確認詞表（認字可能有錯，請檢查）</h3>'+
+    (d.photo?'<img src="'+d.photo+'" alt="默書紙" style="max-width:100%;border-radius:1rem;margin:.8rem 0">':"")+
+    '<div id="dict-words">'+d.words.map(function(w,i){
+      return '<div class="flex gap-s" style="margin:.4rem 0"><input data-dict-word="'+i+'" value="'+esc(w)+'" style="flex:1;font-size:1.1rem;padding:.6rem;border-radius:.7rem;border:2px solid var(--border)">'+
+      '<button type="button" class="btn btn-ghost" data-dict-rm="'+i+'">✕</button></div>';}).join("")+"</div>"+
+    '<button type="button" class="btn btn-ghost" id="dict-add">＋ 加詞</button>'+
+    '<p style="margin:1rem 0 .3rem;font-weight:900">默書日期</p>'+
+    '<input type="date" id="dict-date" value="'+esc(d.dateStr||"")+'" style="width:100%;font-size:1.1rem;padding:.7rem;border-radius:.7rem;border:2px solid var(--border)">'+
+    '<p class="dim small">📸 原相只留到默書日，過期自動刪除，唔公開、唔上雲端。</p>'+
+    '<div class="flex gap-s"><button type="button" class="btn btn-ghost flex1" id="dict-cancel">取消</button>'+
+    '<button type="button" class="btn btn-red flex1" id="dict-confirm">✅ 確認，開始溫習</button></div></section>';
+  }
+  if(d.step==="revise"||d.step==="mock"){
+    var sh=s.sheets.filter(function(x){return x.id===d.sheetId;})[0];
+    if(!sh){ui.dict={step:"list"};return dictHtml(u);}
+    if(d.done){
+      h+='<section class="card" style="padding:1.25rem;text-align:center"><h3>'+(d.step==="mock"?"🎯 模擬默書結果":"🌱 溫習完成")+'</h3>'+
+      '<p style="font-size:1.6rem;font-weight:900">'+d.correct+" / "+sh.words.length+"</p>"+
+      (d.wrongList.length?'<p class="dim">要再溫：'+d.wrongList.map(esc).join("、")+"</p>":'<p>全部啱晒 🎉</p>')+
+      '<button type="button" class="btn btn-red" id="dict-home">返回我的默書</button></section>';
+    }else{
+      var word=sh.words[d.idx];
+      h+='<section class="card" style="padding:1.25rem"><h3 style="margin:0">'+(d.step==="mock"?"🎯 模擬默書":"🌱 溫習")+"（"+(d.idx+1)+"/"+sh.words.length+"）</h3>"+
+      '<p class="dim small" style="line-height:1.7">計劃：今日學 · 聽日溫錯詞 · 前一日模擬。錯詞會優先再出。</p>'+
+      (d.step==="revise"?'<p style="font-size:2rem;font-weight:900;text-align:center;margin:1rem 0">'+esc(word)+"</p>"+
+        '<p class="dim small" style="text-align:center">睇清楚，記住佢，跟住遮住默寫。</p>':
+        '<p class="dim" style="text-align:center;margin:1rem 0">聽讀音，默寫出嚟。</p>')+
+      '<button type="button" class="btn btn-ghost" id="dict-say">🔊 聽讀音</button>'+
+      '<input id="dict-input" autocomplete="off" autocapitalize="none" placeholder="'+(sh.lang==="zh"?"打中文詞":"type the word")+'" style="width:100%;font-size:1.3rem;padding:.8rem;margin:.8rem 0;border-radius:.8rem;border:2px solid var(--border)">'+
+      (d.msg?'<p style="font-weight:900">'+esc(d.msg)+"</p>":"")+
+      '<button type="button" class="btn btn-red" id="dict-submit" style="width:100%;padding:.8rem">提交</button></section>';
+    }
+  }
+  return h+"</div>";}
+function dictStartSession(u,sheetId,mode){
+  var s=sdState(u),sh=s.sheets.filter(function(x){return x.id===sheetId;})[0];if(!sh)return;
+  var order=sh.words.map(function(w,i){return i;}).sort(function(a,b){
+    return ((sh.wrong[sh.words[b]]||0)-(sh.wrong[sh.words[a]]||0));});
+  sh.words=order.map(function(i){return sh.words[i];});
+  ui.dict={step:mode,sheetId:sheetId,idx:0,correct:0,wrongList:[],msg:"",done:false};
+  ui.tab="dictation";window.scrollTo(0,0);render();}
+function bindDict(u){
+  var s=sdState(u),d=ui.dict||(ui.dict={step:"list"});
+  function on(id,fn){var e=document.getElementById(id);if(e)e.addEventListener("click",fn);}
+  on("dict-manual-en",function(){ui.dict={step:"confirm",lang:"en",words:[""],photo:null,dateStr:""};render();});
+  on("dict-manual-zh",function(){ui.dict={step:"confirm",lang:"zh",words:[""],photo:null,dateStr:""};render();});
+  on("dict-cancel",function(){ui.dict={step:"list"};render();});
+  on("dict-home",function(){ui.dict={step:"list"};render();});
+  on("dict-add",function(){dictSyncWords();d.words.push("");render();});
+  app.querySelectorAll("[data-dict-rm]").forEach(function(b){b.addEventListener("click",function(){
+    dictSyncWords();d.words.splice(Number(b.getAttribute("data-dict-rm")),1);render();});});
+  app.querySelectorAll("[data-dict-revise]").forEach(function(b){b.addEventListener("click",function(){
+    dictStartSession(u,b.getAttribute("data-dict-revise"),"revise");});});
+  app.querySelectorAll("[data-dict-mock]").forEach(function(b){b.addEventListener("click",function(){
+    dictStartSession(u,b.getAttribute("data-dict-mock"),"mock");});});
+  app.querySelectorAll("[data-dict-del]").forEach(function(b){b.addEventListener("click",function(){
+    var id=b.getAttribute("data-dict-del");
+    try{localStorage.removeItem(dictPhotoKey(u,id));}catch(e){}
+    s.sheets=s.sheets.filter(function(x){return x.id!==id;});render();});});
+  function dictSyncWords(){app.querySelectorAll("[data-dict-word]").forEach(function(inp){
+    d.words[Number(inp.getAttribute("data-dict-word"))]=inp.value;});}
+  on("dict-confirm",function(){
+    dictSyncWords();
+    var words=d.words.map(function(w){return w.trim();}).filter(Boolean);
+    var dateStr=(document.getElementById("dict-date")||{}).value||"";
+    if(!words.length){toast("先入至少一個詞");return;}
+    if(!dateStr){toast("揀埋默書日期");return;}
+    var parts=dateStr.split("-"),dateNum=Math.floor(Date.UTC(+parts[0],+parts[1]-1,+parts[2])/86400000);
+    var id="sh"+Date.now();
+    var hasPhoto=false;
+    if(d.photo&&d.photo.length<900000){try{localStorage.setItem(dictPhotoKey(u,id),d.photo);hasPhoto=true;}catch(e){}}
+    s.sheets.push({id:id,lang:d.lang||"en",words:words,dateStr:dateStr,dateNum:dateNum,
+      wrong:{},hasPhoto:hasPhoto,photoDeleted:false,confirmed:true,graduated:false,mockDay:0});
+    ui.dict={step:"list"};
+    sdReward(u,5,"確認詞表");
+    render();});
+  var file=document.getElementById("dict-file");
+  if(file)file.addEventListener("change",function(){
+    var f=file.files&&file.files[0];if(!f)return;
+    var status=document.getElementById("dict-ocr-status");
+    var reader=new FileReader();
+    reader.onload=function(){
+      var photo=reader.result;
+      if(status)status.textContent="🔍 認字中，第一次要下載認字工具，稍等…";
+      dictOcr(photo).then(function(words){
+        var lang=words.some(function(w){return /[\u4e00-\u9fff]/.test(w);})?"zh":"en";
+        ui.dict={step:"confirm",lang:lang,words:words.length?words:[""],photo:photo,dateStr:""};
+        render();
+        if(!words.length)toast("認唔到字，請自己打詞表");
+      }).catch(function(){
+        ui.dict={step:"confirm",lang:"en",words:[""],photo:photo,dateStr:""};
+        render();toast("認字工具載入唔到，請自己打詞表");});
+    };
+    reader.readAsDataURL(f);});
+  var sh=s.sheets.filter(function(x){return x.id===d.sheetId;})[0];
+  if(sh&&(d.step==="revise"||d.step==="mock")&&!d.done){
+    var word=sh.words[d.idx];
+    on("dict-say",function(){sdSpeak(word,sh.lang==="zh"?"zh-HK":"en-US");});
+    on("dict-submit",function(){
+      var v=(document.getElementById("dict-input").value||"").trim();
+      var ok=sh.lang==="zh"?v===word:v.toLowerCase()===word.toLowerCase();
+      if(ok){d.correct++;d.msg="✅ 啱！";delete sh.wrong[word];}
+      else{d.wrongList.push(word);sh.wrong[word]=(sh.wrong[word]||0)+1;d.msg="❌ 正確係 "+word;}
+      d.idx++;
+      if(d.idx>=sh.words.length){
+        d.done=true;
+        var today=todayNum();
+        if(s.revDays.indexOf(today)<0)s.revDays.push(today);
+        var streak=0;for(var i=0;;i++){if(s.revDays.indexOf(today-i)>=0)streak++;else break;}
+        if(d.step==="revise")sdReward(u,10,"每日溫習");
+        else if(sh.mockDay!==today){sh.mockDay=today;
+          var pct=Math.round(d.correct/sh.words.length*100);
+          sdReward(u,pct>=90?30:(pct>=70?20:10),"模擬默書 "+pct+" 分");}
+        if(streak===3)sdReward(u,20,"連續溫習 3 日");
+        if(!sh.graduated&&Object.keys(sh.wrong).length===0&&d.correct===sh.words.length){
+          sh.graduated=true;sdReward(u,50,"全部詞畢業");}
+      }
+      render();});
+  }
+}
+function dictOcr(photo){
+  return new Promise(function(resolve,reject){
+    function run(){
+      Tesseract.recognize(photo,"eng+chi_tra").then(function(r){
+        var text=(r&&r.data&&r.data.text)||"";
+        var words=[];
+        text.split(/[\s,，、;；|]+/).forEach(function(tok){
+          tok=tok.trim().replace(/^[^A-Za-z\u4e00-\u9fff]+|[^A-Za-z\u4e00-\u9fff]+$/g,"");
+          if(tok.length>=2&&tok.length<=14&&words.indexOf(tok)<0)words.push(tok);});
+        resolve(words.slice(0,40));
+      }).catch(reject);
+    }
+    if(window.Tesseract){run();return;}
+    var sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    sc.onload=run;sc.onerror=reject;document.head.appendChild(sc);
+  });}
+
+</script>
 </body>
 </html>
