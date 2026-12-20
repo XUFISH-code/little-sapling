@@ -5611,6 +5611,234 @@ function renamedNamesText(renames){
   return "為免重複名字，"+renames.map(function(r){
     return "「"+r.from+"」已顯示為「"+r.to+"」";}).join("、")+"。";
 }
+/* ===== 後綴副本清理（2026-12-20 Yu：合併入豆豆，刪副本）=====
+   背景：匯入存檔碼認唔出同一人嗰陣，系統曾經加數字後綴
+   （豆豆 → 豆豆2／豆豆3），副本跟住快照同步，排名頭三位
+   俾同一人包晒。雲端確認只有一個豆豆帳戶，副本只係本機
+   快照記錄。清理規則好保守，證據唔夠就唔郁：
+   ① 名字係「本名＋數字」而且本名記錄存在；
+   ② 同年級；
+   ③ 成績指紋高度重疊（重疊 ≥3 份而且 ≥ 較少嗰邊 60%），
+      或者同頭像＋同顏色，而且有重疊成績／編曲音符完全
+      一樣／作文內容重疊。
+   真係叫「小明2」嘅另一位小朋友（頭像／年級／記錄唔同）
+   唔會俾人合併走。合併：成績聯集去重、成長取最高、
+   徽章／收藏／錯題聯集；錢包只保留本名嗰份，副本金幣
+   唔相加（併入嘅新成績金幣欄歸零、收藏使費差額用
+   bonusCoins 抵銷，推算金幣同餘額合併前後完全一樣，
+   後端錢包差額同步唔會多錢或者扣錢）。登入／密碼唔郁。
+   第一次合併前將成份狀態備份去 localStorage（唔同步），
+   衰魚可以用 restorePreMergeBackup() 還原。靜默清理，
+   唔出通告。 */
+var PREMERGE_BACKUP_KEY="hk-sapling-premerge-backup-v1";
+var copyCleanupMergedNames=[];
+function copyAttemptKey(a){
+  return [a.ts,a.subject,a.grade,a.score,a.correct,
+    a.total||10,a.durationSec].join("|");}
+function copyEvidence(base,copy,baseAtts,copyAtts){
+  if(!base||!copy||base.id===copy.id)return false;
+  if(base.grade!==copy.grade)return false;
+  var baseKeys={},overlap=0;
+  (baseAtts||[]).forEach(function(a){baseKeys[copyAttemptKey(a)]=1;});
+  (copyAtts||[]).forEach(function(a){
+    if(baseKeys[copyAttemptKey(a)])overlap++;});
+  var smaller=Math.min((baseAtts||[]).length,(copyAtts||[]).length);
+  if(overlap>=3&&smaller>0&&overlap>=smaller*0.6)return true;
+  if(base.avatar!==copy.avatar||base.color!==copy.color)return false;
+  if(overlap>=1)return true;
+  try{
+    var bm=ensureMusic(base),cm=ensureMusic(copy);
+    if(bm.notes.length&&cm.notes.length&&
+       JSON.stringify(bm.notes)===JSON.stringify(cm.notes))return true;
+    var baseEssays={};
+    ensureEssays(base).forEach(function(e){
+      baseEssays[checksum((e.title||"")+"\n"+(e.body||""))]=1;});
+    var essayHit=ensureEssays(copy).some(function(e){
+      return baseEssays[checksum((e.title||"")+"\n"+(e.body||""))];});
+    if(essayHit)return true;
+  }catch(e){}
+  return false;
+}
+function derivedCoinsInState(st,u){
+  var earned=0,spent=0;
+  st.attempts.forEach(function(a){if(a.userId===u.id)earned+=a.coins||0;});
+  st.redemptions.forEach(function(r){
+    if(r.userId===u.id&&
+       !STAGE_AVATARS.some(function(i){return i.id===r.rewardId;}))
+      spent+=r.cost||0;});
+  return earned-spent+ensureLearn(u).bonusCoins;
+}
+function stashPreMergeBackup(st){
+  try{
+    if(typeof localStorage==="undefined")return;
+    if(localStorage.getItem(PREMERGE_BACKUP_KEY))return;
+    localStorage.setItem(PREMERGE_BACKUP_KEY,JSON.stringify({
+      at:Date.now(),state:JSON.stringify(st)}));
+  }catch(e){}
+}
+function restorePreMergeBackup(){
+  var me=null;
+  try{me=currentUser();}catch(e){}
+  if(!me||userNameKey(me.name)!==userNameKey("衰魚")){
+    if(typeof toast==="function")toast("只有衰魚可以還原合併前備份。");
+    return false;}
+  try{
+    var raw=localStorage.getItem(PREMERGE_BACKUP_KEY);
+    if(!raw){toast("冇合併前備份。");return false;}
+    var data=JSON.parse(raw);
+    var st=JSON.parse(data.state);
+    if(!st||!Array.isArray(st.users)||!st.users.length)
+      throw new Error("bad backup");
+    S=st;ui.session=null;ui.finished=null;ui.lastSave=null;
+    render();deviceAutoSave(true);
+    toast("已還原合併前備份（"+new Date(data.at).toLocaleString()+"）。");
+    return true;
+  }catch(e){
+    if(typeof toast==="function")toast("還原唔到備份："+e.message);
+    return false;}
+}
+function mergeCopyIntoBase(st,base,copy){
+  var derivedBefore=derivedCoinsInState(st,base);
+  var walletBefore=ensureWallet(base);
+  var balanceBefore=walletBefore.migrated
+    ?walletBefore.coins+(derivedBefore-walletBefore.derivedBase)
+    :derivedBefore;
+  var bonusBefore=ensureLearn(base).bonusCoins;
+  /* 成績聯集去重：副本獨有嘅成績併入本名，金幣欄歸零
+     （嗰啲金幣已經喺副本度計過，唔可以再入錢包一次） */
+  var seen={};
+  st.attempts.forEach(function(a){
+    if(a.userId===base.id)seen[copyAttemptKey(a)]=1;});
+  st.attempts=st.attempts.filter(function(a){
+    if(a.userId!==copy.id)return true;
+    if(seen[copyAttemptKey(a)])return false;
+    seen[copyAttemptKey(a)]=1;
+    a.userId=base.id;a.coins=0;
+    return true;});
+  /* 收藏聯集：同一件只留一份，使費取較低（免費解鎖優先） */
+  var owned={};
+  st.redemptions.forEach(function(r){
+    if(r.userId===base.id)owned[r.rewardId]=r;});
+  st.redemptions=st.redemptions.filter(function(r){
+    if(r.userId!==copy.id)return true;
+    var existing=owned[r.rewardId];
+    if(existing){
+      if(r.cost<existing.cost)existing.cost=r.cost;
+      return false;}
+    r.userId=base.id;owned[r.rewardId]=r;
+    return true;});
+  /* 樹苗：成長取最高嗰棵做主，計數取較大，森林聯集 */
+  var localTree=ensureTree(base),copyTree=ensureTree(copy);
+  var counterKeys=["waterCount","dewormed","spellPlays","spellCorrect",
+    "idiomPlays","idiomCorrect","mathPlays","mathCorrect","gamesDone"];
+  function forestKey(r){
+    return [Math.floor((r.startedAt||0)/1000),
+      Math.floor((r.completedAt||0)/1000),r.growth||0,r.fed||0,
+      r.water||0,r.deworm||0,r.exams==null?-1:r.exams,
+      r.best==null?-1:r.best,r.admin?1:0].join("|");}
+  var forestUnion=localTree.forest.slice(),forestSeen={};
+  forestUnion.forEach(function(r){forestSeen[forestKey(r)]=1;});
+  copyTree.forest.forEach(function(r){
+    if(!forestSeen[forestKey(r)]){
+      forestSeen[forestKey(r)]=1;forestUnion.push(cloneTree(r));}});
+  forestUnion.sort(function(a,b){
+    return (a.completedAt||0)-(b.completedAt||0);});
+  if(treeTotalGrowth(copyTree)+copyTree.fedTotal>
+     treeTotalGrowth(localTree)+localTree.fedTotal){
+    var mergedTree=cloneTree(copyTree);
+    counterKeys.forEach(function(k){
+      mergedTree[k]=Math.max(localTree[k]||0,copyTree[k]||0);});
+    mergedTree.gameMask=(localTree.gameMask|copyTree.gameMask)&7;
+    mergedTree.forest=forestUnion;
+    base.tree=mergedTree;
+  }else{
+    counterKeys.forEach(function(k){
+      localTree[k]=Math.max(localTree[k]||0,copyTree[k]||0);});
+    localTree.gameMask=(localTree.gameMask|copyTree.gameMask)&7;
+    localTree.forest=forestUnion;
+  }
+  ensureTree(base);
+  var baseXmas=ensureXmas(base),copyXmas=ensureXmas(copy);
+  Object.keys(baseXmas).forEach(function(k){
+    baseXmas[k]=Math.max(baseXmas[k]||0,copyXmas[k]||0);});
+  /* 編曲取最高分嗰首；作文聯集（作者改返本名） */
+  var baseMusic=ensureMusic(base),copyMusic=ensureMusic(copy);
+  if(copyMusic.best>baseMusic.best){
+    base.music=cloneMusic(copyMusic);
+    base.music.count=Math.max(baseMusic.count,copyMusic.count);
+  }else{
+    baseMusic.count=Math.max(baseMusic.count,copyMusic.count);}
+  var essaySeen={},mergedEssays=[];
+  ensureEssays(base).concat(ensureEssays(copy)).forEach(function(e){
+    var key=checksum((e.title||"")+"\n"+(e.body||""));
+    if(essaySeen[key])return;
+    essaySeen[key]=1;
+    var item=JSON.parse(JSON.stringify(e));item.author=base.name;
+    mergedEssays.push(item);});
+  base.essays=mergedEssays;ensureEssays(base);
+  /* 學習／新手任務聯集；bonusCoins 之後還原，唔俾副本推高 */
+  mergeLearn(base,copy);
+  mergeNewbie(base,copy);
+  ensureLearn(base).bonusCoins=bonusBefore;
+  /* 徽章聯集；名片／稱號保留本名嗰份（本名冇先用副本） */
+  var badges={};
+  (base.badgesEarned||[]).concat(copy.badgesEarned||[]).forEach(
+    function(id){badges[id]=1;});
+  base.badgesEarned=Object.keys(badges);
+  if(!base.cardPresent&&copy.cardPresent){
+    base.card=cloneCard(copy.card);base.cardPresent=true;}
+  if(!base.title&&copy.title)base.title=copy.title;
+  /* 錢包：餘額同推算金幣合併前後完全一樣。
+     收藏聯集多咗使費嗰部分，用 bonusCoins 補返抵銷。 */
+  var derivedAfter=derivedCoinsInState(st,base);
+  ensureLearn(base).bonusCoins=
+    Math.max(0,bonusBefore+(derivedBefore-derivedAfter));
+  derivedAfter=derivedCoinsInState(st,base);
+  base.wallet={migrated:walletBefore.migrated,
+    coins:walletBefore.migrated?balanceBefore:walletBefore.coins,
+    derivedBase:walletBefore.migrated?derivedAfter
+      :walletBefore.derivedBase};
+  if(st.currentUserId===copy.id)st.currentUserId=base.id;
+  st.users=st.users.filter(function(u){return u.id!==copy.id;});
+}
+/* 掃描一份狀態，將證據足夠嘅後綴副本合併入本名並刪除。
+   回傳合併咗嘅副本名清單。快照匯入／同步之後再行一次，
+   舊裝置帶返嚟嘅副本會即刻再合併，唔會復活上排名。 */
+function cleanupSuffixCopies(st){
+  if(!st||!Array.isArray(st.users)||st.users.length<2)return [];
+  var merged=[];
+  var guard=0;
+  var changed=true;
+  while(changed&&guard++<20){
+    changed=false;
+    for(var i=0;i<st.users.length;i++){
+      var copy=st.users[i];
+      var m=normalizeUserName(copy.name).match(/^(.+?)(\d+)$/);
+      if(!m||!m[1].trim())continue;
+      var baseName=m[1].trim();
+      var base=null;
+      st.users.forEach(function(u){
+        if(!base&&u.id!==copy.id&&
+           userNameKey(u.name)===userNameKey(baseName))base=u;});
+      if(!base)continue;
+      var baseAtts=st.attempts.filter(function(a){
+        return a.userId===base.id;});
+      var copyAtts=st.attempts.filter(function(a){
+        return a.userId===copy.id;});
+      if(!copyEvidence(base,copy,baseAtts,copyAtts))continue;
+      stashPreMergeBackup(st);
+      mergeCopyIntoBase(st,base,copy);
+      merged.push(copy.name);
+      changed=true;
+      break;
+    }
+  }
+  if(merged.length){
+    copyCleanupMergedNames=copyCleanupMergedNames.concat(merged);
+    st.attempts.sort(function(x,y){return x.ts-y.ts||x.id-y.id;});
+  }
+  return merged;
+}
 function attemptsOf(uid){return S.attempts.filter(function(a){return a.userId===uid;});}
 /* ===== 練習模式：做較低年班卷唔入排名（2026-12-20 Yu 指示）=====
    卷年級 < 自己年級 = 練習模式：成績照入個人記錄／最佳成績／
@@ -9880,6 +10108,26 @@ function mergeSave(code){
       });
       match=best;
     }
+    if(!match){
+      /* 預防再產生後綴副本：入嚟嘅係「本名＋數字」而本地有本名，
+         或者入嚟係本名而本地只有後綴副本，只要證據足夠
+         （同年級＋成績重疊／編曲作文一樣，換咗頭像都認得），
+         就直接更新本名嗰份，唔再開新副本。 */
+      var iuAtts=incoming.attempts.filter(function(a){
+        return a.userId===iu.id;});
+      var iuSuffix=normalizeUserName(iu.name).match(/^(.+?)(\d+)$/);
+      originalUsers.forEach(function(u){
+        if(match)return;
+        var uAtts=S.attempts.filter(function(a){
+          return a.userId===u.id;});
+        var uSuffix=normalizeUserName(u.name).match(/^(.+?)(\d+)$/);
+        if(iuSuffix&&userNameKey(u.name)===userNameKey(iuSuffix[1].trim())&&
+           copyEvidence(u,iu,uAtts,iuAtts))match=u;
+        else if(uSuffix&&
+           userNameKey(iu.name)===userNameKey(uSuffix[1].trim())&&
+           copyEvidence(iu,u,iuAtts,uAtts))match=u;
+      });
+    }
     if(match){
       idMap[iu.id]=match.id;
       /* 保留本地顯示名（可能係之前撞名加咗後綴嘅名），唔會俾人哋串碼改走；
@@ -9953,7 +10201,11 @@ function mergeSave(code){
       ensureEssays(match);
       /* 共用錢包快取：以推算基準較新嗰份為準，舊碼唔會令使咗嘅金幣復活 */
       var inWallet=ensureWallet(iu),localWallet=ensureWallet(match);
-      if(inWallet.migrated&&(!localWallet.migrated||
+      var iuIsSuffixCopy=(function(){
+        var sm=normalizeUserName(iu.name).match(/^(.+?)(\d+)$/);
+        return !!(sm&&userNameKey(match.name)===
+          userNameKey(sm[1].trim()));})();
+      if(!iuIsSuffixCopy&&inWallet.migrated&&(!localWallet.migrated||
           inWallet.derivedBase>=localWallet.derivedBase))
         match.wallet={migrated:true,coins:inWallet.coins,
           derivedBase:inWallet.derivedBase};
@@ -9967,7 +10219,7 @@ function mergeSave(code){
       (iu.badgesEarned||[]).forEach(function(id){
         if(mergedBadges.indexOf(id)<0)mergedBadges.push(id);});
       match.badgesEarned=mergedBadges;
-      if(ensureUserPw(iu).mode===1){
+      if(!iuIsSuffixCopy&&ensureUserPw(iu).mode===1){
         match.pw=cloneUserPw(iu);
         if(pwSynced.indexOf(match.name)<0)pwSynced.push(match.name);
       }
@@ -10035,6 +10287,7 @@ function mergeSave(code){
   cancelTemplateMusicRecords(S.users).forEach(function(n){
     if(cancelledMusicNames.indexOf(n)<0)cancelledMusicNames.push(n);});
   applyAdminGradeDirective(S.users); /* 合併後衰魚保持中一 */
+  cleanupSuffixCopies(S); /* 匯入帶入嘅後綴副本即刻合併，唔再產生新副本 */
   return {addedUsers:addedUsers,addedAttempts:addedAttempts,skipped:skipped,
     pwSynced:pwSynced,cancelledMusicNames:cancelledMusicNames,
     savedAt:incoming.savedAt,renamedUsers:renamed,
@@ -10268,6 +10521,7 @@ function applyAutoSnapshot(raw){
     var restored=decodeSaveV2Bytes(b64ToBytes(data.state));
     if(!restored.users.length)throw new Error("empty autosave");
     S=restored;
+    cleanupSuffixCopies(S); /* 後綴副本靜默合併，唔復活上排名 */
     ui.savePassword=typeof data.pw==="string"?normalizePassword(data.pw):"";
     ui.savePasswordHint=typeof data.hint==="string"?data.hint.slice(0,20):"";
     ui.autoSaveAt=data.at||restored.savedAt||0;
@@ -26469,7 +26723,7 @@ function bindWelcome(){
     }
     try{
       var info=saveCodeInfo(welcomeTa.value);
-      S=decodeSave(welcomeTa.value,pw);
+      S=decodeSave(welcomeTa.value,pw);cleanupSuffixCopies(S);
       /* 載入嗰陣輸入嘅存檔碼密碼，就係嗰位角色嘅密碼（同一個） */
       adoptLoadedSavePassword(info.kind,pw,info.hint);
       ui.lastSave=null;ui.lockedPick=false;
@@ -31811,7 +32065,7 @@ function bindSave(){
   if(yes)yes.addEventListener("click",function(){
     try{
       var info=saveCodeInfo(ui.importText);
-      S=decodeSave(ui.importText,ui.importPassword);
+      S=decodeSave(ui.importText,ui.importPassword);cleanupSuffixCopies(S);
       /* 載入嗰陣輸入嘅存檔碼密碼，就係嗰位角色嘅密碼（同一個） */
       adoptLoadedSavePassword(info.kind,ui.importPassword,info.hint);
       ui.importText="";ui.importPassword="";
@@ -39481,7 +39735,11 @@ armStoragePersistence();
     data.pw = password || "";
     data.hint = "";
     data.lastSave = null;
+    var mergedBefore = (typeof copyCleanupMergedNames !== "undefined")
+      ? copyCleanupMergedNames.length : 0;
     if (!applyAutoSnapshot(JSON.stringify(data))) return false;
+    var cleanedCopies = (typeof copyCleanupMergedNames !== "undefined") &&
+      copyCleanupMergedNames.length > mergedBefore;
     // 確保目前角色係登入嗰位
     var me = null;
     S.users.forEach(function (u) {
@@ -39490,7 +39748,13 @@ armStoragePersistence();
     if (me) S.currentUserId = me.id;
     render();
     try { deviceAutoSave(true); } catch (e) {}
-    lastSyncedHash = snapshotHash(strippedSnapshotObject());
+    if (cleanedCopies) {
+      // 清理咗副本：將清理後快照上載返雲端，舊裝置副本唔會復活
+      lastSyncedHash = "";
+      scheduleUpload();
+    } else {
+      lastSyncedHash = snapshotHash(strippedSnapshotObject());
+    }
     return true;
   }
 
@@ -39631,13 +39895,22 @@ armStoragePersistence();
     // 保證 id 計數器唔會撞
     S.users.forEach(function (u) { if (u.id >= S.nextUserId) S.nextUserId = u.id + 1; });
     S.attempts.forEach(function (a) { if (a.id >= S.nextAttemptId) S.nextAttemptId = a.id + 1; });
-    S.currentUserId = currentId;
+    var cleanedCopies = (typeof cleanupSuffixCopies === "function")
+      ? cleanupSuffixCopies(S) : [];
+    if (S.users.some(function (u) { return u.id === currentId; }))
+      S.currentUserId = currentId;
     if (!S.users.some(function (u) { return u.id === S.currentUserId; }) && S.users.length)
       S.currentUserId = S.users[0].id;
     render();
     try { deviceAutoSave(true); } catch (e) {}
-    // 排名合併唔係自己進度，唔好因此上載觸發版本衝突
-    lastSyncedHash = snapshotHash(strippedSnapshotObject());
+    if (cleanedCopies.length) {
+      // 清理咗副本先上載清理後快照，副本唔會由雲端復活
+      lastSyncedHash = "";
+      scheduleUpload();
+    } else {
+      // 排名合併唔係自己進度，唔好因此上載觸發版本衝突
+      lastSyncedHash = snapshotHash(strippedSnapshotObject());
+    }
     return merged;
   }
 
