@@ -310,29 +310,43 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 .announce-toggle:focus-visible{outline:3px solid color-mix(in srgb,var(--gold) 65%,transparent);
   outline-offset:3px;border-radius:.75rem}
 @media(prefers-reduced-motion:reduce){.announce-chevron{transition:none}}
-/* 串字花園＋默書預熱通告：最頂走馬燈，背景透明齋字（Yu 2026-12-21） */
-.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:2rem;z-index:44;
+/* 串字花園＋默書預熱通告：最頂走馬燈，背景透明齋字（Yu 2026-12-21）
+   字大啲、生動啲；唔自動消失，淨係撳 ✕ 先關（Yu 2026-12-21） */
+.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:2.7rem;z-index:44;
   background:transparent;display:flex;align-items:center;gap:.25rem;
   padding:0 7.6rem 0 .6rem;pointer-events:none}
 .announce-marquee-track{flex:1;min-width:0;overflow:hidden;pointer-events:auto;cursor:pointer;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 1.2rem,#000 calc(100% - 1.2rem),transparent);
   mask-image:linear-gradient(90deg,transparent,#000 1.2rem,#000 calc(100% - 1.2rem),transparent)}
-.announce-marquee-inner{display:inline-flex;white-space:nowrap;will-change:transform;
+.announce-marquee-inner{display:inline-flex;align-items:center;white-space:nowrap;will-change:transform;
   animation:announce-marquee-scroll var(--mq-dur,28s) linear infinite}
-.announce-marquee-inner>span{padding-right:3.5rem;font-size:.92rem;font-weight:900;line-height:2rem;
-  color:var(--text);text-shadow:0 1px 0 var(--bg),0 -1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 0 8px var(--bg)}
+.announce-marquee-seq{display:inline-flex;align-items:center;padding-right:3.5rem}
+.mq-seg{display:inline-block;font-size:1.06rem;font-weight:900;letter-spacing:.02em;line-height:2.7rem;
+  padding-right:1.4rem;animation:mq-bob 1.5s ease-in-out infinite alternate;
+  text-shadow:0 1px 0 var(--bg),0 -1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 0 10px var(--bg),0 0 16px var(--bg)}
+.mq-seg:nth-child(6n+1){color:#15803d;animation-delay:0s}
+.mq-seg:nth-child(6n+2){color:#ea580c;animation-delay:.18s}
+.mq-seg:nth-child(6n+3){color:#7c3aed;animation-delay:.36s}
+.mq-seg:nth-child(6n+4){color:#0284c7;animation-delay:.54s}
+.mq-seg:nth-child(6n+5){color:#db2777;animation-delay:.72s}
+.mq-seg:nth-child(6n+6){color:#b45309;animation-delay:.9s}
+.mq-title{font-size:1.12rem;background:linear-gradient(90deg,#16a34a,#f59e0b,#db2777,#0284c7);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 1px 0 var(--bg)) drop-shadow(0 0 6px var(--bg))}
+@keyframes mq-bob{from{transform:translateY(1.5px)}to{transform:translateY(-2.5px)}}
 @keyframes announce-marquee-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .announce-marquee:hover .announce-marquee-inner,
 .announce-marquee:active .announce-marquee-inner,
 .announce-marquee.is-paused .announce-marquee-inner{animation-play-state:paused}
-.announce-marquee-close{pointer-events:auto;flex-shrink:0;width:1.7rem;height:1.7rem;min-height:1.7rem;
-  display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;font-weight:900;
+.announce-marquee-close{pointer-events:auto;flex-shrink:0;width:1.9rem;height:1.9rem;min-height:1.9rem;
+  display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:900;
   color:var(--dim);background:transparent;text-shadow:0 1px 0 var(--bg),0 0 8px var(--bg)}
 @media(prefers-reduced-motion:reduce){
   .announce-marquee-inner{animation:none}
-  .announce-marquee-inner>span:last-child{display:none}
+  .mq-seg{animation:none}
+  .announce-marquee-seq:last-child{display:none}
   .announce-marquee-track{-webkit-mask-image:none;mask-image:none}
-  .announce-marquee-inner>span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .announce-marquee-seq{overflow:hidden;text-overflow:ellipsis;max-width:100%}
 }
 .modal-bg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);
   display:flex;align-items:flex-end;justify-content:center}
@@ -14193,14 +14207,14 @@ function unseenAnnouncements(){
 }
 function markAnnouncementsSeen(){
   if(testerMode)return; /* 測試睇通告唔會令真實用戶變已讀 */
-  saveAnnounceSeen(ANNOUNCEMENTS.filter(function(a){return !a.showFrom||Date.now()>=a.showFrom;}).map(function(a){return a.id;}));
+  saveAnnounceSeen(ANNOUNCEMENTS.filter(function(a){return a.id!==MARQUEE_ANNOUNCE_ID&&(!a.showFrom||Date.now()>=a.showFrom);}).map(function(a){return a.id;}));
 }
 /* 淨係呢則預熱通告用最頂走馬燈（Yu 2026-12-21「淨係呢個通告」），
    其他通告照舊彈窗＋通告頁。走馬燈撳 ✕ 或睇完詳情，只標記呢則已讀。 */
 var MARQUEE_ANNOUNCE_ID="2026-12-20-spelling-dictation-warmup";
 /* 走馬燈獨立記錄：之前撳走彈窗嘅人都會睇到一次走馬燈，
    撳 ✕／睇完詳情／去通告頁先永久關閉。 */
-var MARQUEE_DISMISSED_KEY="hk-exam-share-marquee-dismissed-v1";
+var MARQUEE_DISMISSED_KEY="hk-exam-share-marquee-dismissed-v2";
 function marqueeDismissed(){
   try{return localStorage.getItem(MARQUEE_DISMISSED_KEY)===MARQUEE_ANNOUNCE_ID;}
   catch(e){return true;}
@@ -14238,7 +14252,7 @@ function initAnnouncements(){
 function enterNoticePage(){
   ui.noticeFlash=unseenAnnouncements().map(function(a){return a.id;});
   markAnnouncementsSeen();
-  markAnnouncementSeen(MARQUEE_ANNOUNCE_ID);
+  /* 走馬燈唔自動消失：去通告頁都唔關，淨係撳走馬燈 ✕ 先關 */
 }
 
 /* ===== 畫面 ===== */
@@ -25599,8 +25613,12 @@ function renderAnnounceMarquee(){
   var en=typeof uiLangState!=="undefined"&&uiLangState.lang==="en";
   var title=(en&&a.titleEn?a.titleEn:a.title)||"";
   var items=(en&&Array.isArray(a.itemsEn)&&a.itemsEn.length?a.itemsEn:(a.items||[]));
-  var text="📣 "+title+"　"+items.join("　")+"　";
-  var dur=Math.max(18,Math.min(60,Math.round(text.length/4.5)));
+  var segs=["📣 "+title].concat(items);
+  var text=segs.join("　");
+  var dur=Math.max(20,Math.min(60,Math.round(text.length/4)));
+  var seqHtml='<span class="announce-marquee-seq">'+segs.map(function(seg,i){
+    return '<span class="mq-seg'+(i===0?" mq-title":"")+'">'+esc(seg)+"</span>";
+  }).join("")+"</span>";
   var bar=document.createElement("div");
   bar.id="announce-marquee";bar.className="announce-marquee";
   bar.setAttribute("data-ann-id",a.id);
@@ -25609,7 +25627,7 @@ function renderAnnounceMarquee(){
   bar.innerHTML='<div class="announce-marquee-track" id="announce-marquee-track" role="button" tabindex="0" '+
     'aria-label="'+esc(en?"View announcement details":"查看通告詳情")+'">'+
     '<div class="announce-marquee-inner" style="--mq-dur:'+dur+'s">'+
-    "<span>"+esc(text)+"</span><span aria-hidden=\"true\">"+esc(text)+"</span></div></div>"+
++seqHtml+seqHtml.replace('announce-marquee-seq','announce-marquee-seq" aria-hidden="true')+"</div></div>"+
     '<button type="button" class="announce-marquee-close" id="announce-marquee-close" '+
     'aria-label="'+esc(en?"Dismiss announcement":"關閉通告")+'">✕</button>';
   document.body.appendChild(bar);
@@ -25639,8 +25657,7 @@ function openMarqueeAnnouncement(a){
     '<button type="button" class="btn btn-red flex1" id="announce-ok-btn" style="min-width:9rem">'+(en?"Got it":"知道了")+"</button>"+
     "</div></div></div>";
   function dismiss(){
-    markAnnouncementSeen(a.id);
-    var bar=document.getElementById("announce-marquee");if(bar)bar.remove();
+    /* 睇完詳情唔關走馬燈，淨係撳走馬燈 ✕ 先永久關閉 */
     overlay.innerHTML="";
     document.removeEventListener("keydown",onKey);
     render();
@@ -25653,7 +25670,6 @@ function openMarqueeAnnouncement(a){
     if(e.target.id==="announce-bg")dismiss();});
   document.getElementById("announce-view-btn").addEventListener("click",function(){
     enterNoticePage();
-    var bar=document.getElementById("announce-marquee");if(bar)bar.remove();
     overlay.innerHTML="";
     document.removeEventListener("keydown",onKey);
     ui.finished=null;ui.moreOpen=false;ui.tab="notice";
