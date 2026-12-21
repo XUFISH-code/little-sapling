@@ -47057,8 +47057,16 @@ function sdShuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor
   var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 
 /* ---- 🧸 幼兒園專區（2027-01-04 同串字/默書一齊出，衰魚先行） ---- */
-var KINDER_COLOURS=[["紅色","🔴"],["藍色","🔵"],["綠色","🟢"],["黃色","🟡"],["粉紅色","🌸"],["紫色","🟣"]];
-var KINDER_SHAPES=[["圓形","⭕"],["正方形","⬛"],["三角形","🔺"],["星星","⭐"],["心形","❤️"]];
+var KINDER_COLOURS=[["red","#ef5350"],["blue","#42a5f5"],["green","#66bb6a"],["yellow","#fdd835"],["pink","#ff8fb8"],["purple","#ab7be8"]];
+var KINDER_SHAPES=["circle","square","triangle","star","heart"];
+function kinderShapeSvg(shape,colour){
+  var inner="";
+  if(shape==="circle")inner='<circle cx="50" cy="50" r="38"/>';
+  else if(shape==="square")inner='<rect x="14" y="14" width="72" height="72" rx="8"/>';
+  else if(shape==="triangle")inner='<polygon points="50,10 90,86 10,86"/>';
+  else if(shape==="star")inner='<polygon points="50,6 61,37 94,37 67,57 77,90 50,70 23,90 33,57 6,37 39,37"/>';
+  else inner='<path d="M50 88 C18 62 8 44 8 29 C8 15 19 7 31 7 C41 7 48 13 50 20 C52 13 59 7 69 7 C81 7 92 15 92 29 C92 44 82 62 50 88 Z"/>';
+  return '<svg viewBox="0 0 100 100" width="72" height="72" aria-hidden="true" style="display:block;margin:auto"><g fill="'+colour+'" stroke="#fff" stroke-width="5" stroke-linejoin="round">'+inner+'</g></svg>';}
 function kinderNewQ(mode){
   var pool=(SPELL_WORDS&&SPELL_WORDS["0"])||[];
   var w=pool[Math.floor(Math.random()*pool.length)];
@@ -47068,11 +47076,21 @@ function kinderNewQ(mode){
       options:sdShuffle([w].concat(o)).map(function(x){return{label:x[2]+" "+x[0],ok:x===w};})};
   }
   if(mode==="colours"){
-    var all=Math.random()<.5?KINDER_COLOURS:KINDER_SHAPES;
-    var t=all[Math.floor(Math.random()*all.length)];
-    return {prompt:"撳出「"+t[0]+"」",
-      options:sdShuffle([t].concat(sdShuffle(all.filter(function(x){return x!==t;})).slice(0,3)))
-        .map(function(x){return{label:x[1],big:1,ok:x===t};})};
+    var tc=KINDER_COLOURS[Math.floor(Math.random()*KINDER_COLOURS.length)];
+    var ts=KINDER_SHAPES[Math.floor(Math.random()*KINDER_SHAPES.length)];
+    var combos=[{c:tc,sh:ts,ok:true}];
+    var guard=0;
+    while(combos.length<4&&guard++<100){
+      var c=KINDER_COLOURS[Math.floor(Math.random()*KINDER_COLOURS.length)];
+      var sh=KINDER_SHAPES[Math.floor(Math.random()*KINDER_SHAPES.length)];
+      if(c===tc&&sh===ts)continue;
+      if(combos.some(function(x){return x.c===c&&x.sh===sh;}))continue;
+      combos.push({c:c,sh:sh,ok:false});
+    }
+    var prompt="Find the "+tc[0]+" "+ts+".";
+    return {prompt:prompt,say:prompt,sayOnce:true,
+      options:sdShuffle(combos).map(function(x){
+        return{label:x.c[0]+" "+x.sh,html:kinderShapeSvg(x.sh,x.c[1]),big:1,ok:x.ok};})};
   }
   if(mode==="count"){
     var n=1+Math.floor(Math.random()*10);
@@ -47103,13 +47121,14 @@ function kinderHtml(u){
     }).join("")+"</div>";
   }
   var q=ks.q;
-  var body='<h3 style="font-size:1.45rem;margin:.2rem 0">'+esc(q.prompt)+"</h3>"+
+  var body='<div style="display:flex;align-items:center;justify-content:center;gap:.7rem;flex-wrap:wrap">'+
+    '<h3 style="font-size:1.55rem;margin:.2rem 0">'+esc(q.prompt)+"</h3>"+
+    (q.say?'<button type="button" class="btn btn-ghost" id="kinder-say" aria-label="播放題目讀音" style="font-size:1.5rem;padding:.8rem 1.3rem;border-radius:999px">🔊 再聽一次</button>':"")+'</div>'+
     (q.show?'<div style="font-size:2.1rem;line-height:1.6">'+esc(q.show)+"</div>":"")+
-    (q.say?'<button type="button" class="btn btn-ghost" id="kinder-say" style="font-size:1.2rem;padding:.7rem 1.4rem">🔁 再聽一次</button>':"")+
     ((ks.repeats||0)>=2&&ks.mode==="listen"&&q.say?'<p style="font-weight:900;color:#7e57c2;font-size:1.25rem;margin:.5rem 0">💡 提示：呢個字係「'+esc(q.say[0].toUpperCase())+'」開頭</p>':"")+
     '<div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin-top:1.1rem">'+
     q.options.map(function(o,i){
-      return '<button type="button" class="kinder-opt" data-kinder-opt="'+i+'" style="font-size:'+(o.big?"2.4rem":"1.3rem")+'">'+esc(o.label)+"</button>";
+      return '<button type="button" class="kinder-opt" data-kinder-opt="'+i+'" aria-label="'+esc(o.label)+'" style="font-size:'+(o.big?"2.4rem":"1.3rem")+'">'+(o.html||esc(o.label))+"</button>";
     }).join("")+"</div>"+
     (ks.msg?'<p style="font-weight:900;color:#ff5fa2;font-size:1.2rem">'+esc(ks.msg)+"</p>":"")+
     (ks.answered?'<button type="button" class="btn" id="kinder-next">下一題 →</button>':"");
@@ -47125,18 +47144,18 @@ function bindKinder(u){
       if(mode==="spell"){setKinderDrawerOpen(false);startSpell(u,"0");return;}
       ui.kinder={mode:mode,q:kinderNewQ(mode),answered:false,msg:"",repeats:0};
       render();
-      if(ui.kinder.q.say)sdSpeakTwice(ui.kinder.q.say);
+      if(ui.kinder.q.say){if(ui.kinder.q.sayOnce)sdSpeak(ui.kinder.q.say);else sdSpeakTwice(ui.kinder.q.say);}
     });
   });
   var menu=document.getElementById("kinder-menu");
   if(menu)menu.addEventListener("click",function(){ui.kinder=null;render();});
   var say=document.getElementById("kinder-say");
-  if(say)say.addEventListener("click",function(){if(!ui.kinder)return;ui.kinder.repeats=(ui.kinder.repeats||0)+1;sdSpeakTwice(ui.kinder.q.say);render();});
+  if(say)say.addEventListener("click",function(){if(!ui.kinder)return;ui.kinder.repeats=(ui.kinder.repeats||0)+1;if(ui.kinder.q.sayOnce)sdSpeak(ui.kinder.q.say);else sdSpeakTwice(ui.kinder.q.say);render();});
   var next=document.getElementById("kinder-next");
   if(next)next.addEventListener("click",function(){
     ui.kinder={mode:ui.kinder.mode,q:kinderNewQ(ui.kinder.mode),answered:false,msg:"",repeats:0};
     render();
-    if(ui.kinder.q.say)sdSpeakTwice(ui.kinder.q.say);
+    if(ui.kinder.q.say){if(ui.kinder.q.sayOnce)sdSpeak(ui.kinder.q.say);else sdSpeakTwice(ui.kinder.q.say);}
   });
   document.querySelectorAll("[data-kinder-opt]").forEach(function(b){
     b.addEventListener("click",function(){
