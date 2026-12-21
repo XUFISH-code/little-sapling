@@ -14399,6 +14399,9 @@ function applyUiLang(){
     }
   }
   i18nTranslating=true;try{translateDom(document.body);}finally{i18nTranslating=false;if(i18nObserver)try{i18nObserver.takeRecords();}catch(e){}}
+  /* 走馬燈有自己中英內容：切語言即刻按新語言重建，
+     唔靠逐字翻譯（唔重 render 嘅頁面都跟到） */
+  try{if(typeof renderAnnounceMarquee==="function")renderAnnounceMarquee();}catch(e){}
 }
 var I18N_EXACT={
 "慢慢玩，冇排名、冇計時。":"Take your time. No rankings, no timer.",
@@ -25724,10 +25727,11 @@ function renderAnnounceMarquee(){
   bar.setAttribute("data-ann-id",a.id);
   bar.setAttribute("role","region");
   bar.setAttribute("aria-label",en?"Announcement":"通告");
+  bar.setAttribute("data-no-i18n","1");
   bar.innerHTML='<div class="announce-marquee-track" id="announce-marquee-track" role="button" tabindex="0" '+
     'aria-label="'+esc(en?"View announcement details":"查看通告詳情")+'">'+
     '<div class="announce-marquee-inner" style="--mq-dur:'+dur+'s">'+
-+seqHtml+seqHtml.replace('announce-marquee-seq','announce-marquee-seq" aria-hidden="true')+"</div></div>"+
+    seqHtml+seqHtml.replace('announce-marquee-seq','announce-marquee-seq" aria-hidden="true')+"</div></div>"+
     '<button type="button" class="announce-marquee-close" id="announce-marquee-close" '+
     'aria-label="'+esc(en?"Dismiss announcement":"關閉通告")+'">✕</button>';
   document.body.appendChild(bar);
