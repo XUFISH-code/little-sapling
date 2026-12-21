@@ -102,7 +102,8 @@ h3{font-size:1.1rem;margin:0;font-weight:900}
 .score-pill.pass{background:var(--green-bg);color:var(--green)}
 .score-pill.fail{background:var(--red-bg);color:var(--red)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;border-radius:999px;
-  padding:.7rem 1.2rem;font-weight:900;min-height:2.9rem}
+  padding:.7rem 1.2rem;font-weight:900;min-height:2.9rem;transition:transform .06s ease,filter .06s ease}
+.btn:active,.pick:active{transform:scale(.96);filter:brightness(.94)}
 .btn-red{background:var(--red);color:#fff}
 .btn-accent{background:var(--accent);color:var(--on-accent)}
 .btn-ghost{background:var(--surface);border:2px solid var(--border);color:var(--text)}
@@ -14404,6 +14405,14 @@ function applyUiLang(){
   try{if(typeof renderAnnounceMarquee==="function")renderAnnounceMarquee();}catch(e){}
 }
 var I18N_EXACT={
+"已停。準備好就撳 🎤 再講一次。":"Stopped. Tap 🎤 when you are ready to speak again.",
+"已停播。撳 🔊 可以再聽一次。":"Stopped. Tap 🔊 to listen again.",
+"🔊 播緊示範，留心聽…":"🔊 Playing the example, listen carefully…",
+"聽完啦，撳 🎤 跟住讀啦！":"Done listening. Tap 🎤 and repeat!",
+"播唔到聲，請再撳一次 🔊。":"No sound came out. Please tap 🔊 again.",
+"🎤 準備緊個咪，等一陣…":"🎤 Getting the microphone ready…",
+"聽唔到聲，請再撳 🎤 講一次，或者打字代替。":"I could not hear you. Tap 🎤 to try again, or type instead.",
+"聽唔清楚，請再撳 🎤 講一次，或者打字代替。":"I could not hear clearly. Tap 🎤 to try again, or type instead.",
 "慢慢玩，冇排名、冇計時。":"Take your time. No rankings, no timer.",
 "串字花園":"Spelling Garden",
 "砌字母磚":"Build with letter tiles",
@@ -20575,6 +20584,13 @@ I18N_PAIRS.push(
 ["放大檢查","enlarge and check"],
 ["放大","enlarge"],
 ["檢查","check"],
+["🎤 跟住讀","🎤 Repeat after it"],
+["🔊 聽一次","🔊 Listen"],
+["🐢 慢速聽","🐢 Slow"],
+["← 上一句","← Previous"],
+["下一句 →","Next →"],
+["🗣️ 講一句跟一句","🗣️ Listen and repeat"],
+["💬 同 App 傾計","💬 Chat with the app"],
 ["第四步：生成面試檔案","Step 4: generate interview file"],
 ["第四步","Step 4"],
 ["生成面試檔案","generate interview file"],
@@ -28794,42 +28810,155 @@ function speakSaveStats(st){
   try{localStorage.setItem(st._key,JSON.stringify(
     {lines:st.lines,turns:st.turns,best:st.best}));}catch(e){}
 }
-function speakSay(text,slow){
+/* 播音／錄音狀態機（2026-12-21 修延遲同冇反應）：
+   撳掣即刻改掣面同狀態行，唔使等聲音先知撳中咗；
+   播緊再撳同一掣＝停；錄緊再撳咪掣＝停，唔開第二個錄音；
+   錄音冇結果就完（onend）都要回復掣面同出提示，唔卡「聽緊」。 */
+var speakTtsToken=0,speakTtsBtn=null,speakTtsRestore="";
+function speakStatus(msg){
+  var el=document.getElementById("speak-status");
+  if(el)el.textContent=msg||"";
+}
+function speakTtsRestoreBtn(){
+  if(speakTtsBtn&&document.contains(speakTtsBtn))
+    speakTtsBtn.textContent=speakTtsRestore;
+  speakTtsBtn=null;speakTtsRestore="";
+}
+function speakStopSay(){
+  speakTtsToken++;
+  try{if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
+  speakTtsRestoreBtn();
+}
+function speakSay(text,slow,btn){
   try{
     if(!window.speechSynthesis)return false;
-    window.speechSynthesis.cancel();
+    /* 播緊嗰陣再撳同一掣：停播，唔好 cancel 完又即刻重播
+       （Chrome cancel 後即 speak 有時會食咗成句，聽落冇反應） */
+    if(btn&&speakTtsBtn===btn){speakStopSay();speakStatus("已停播。撳 🔊 可以再聽一次。");return true;}
+    speakStopSay();
+    var token=++speakTtsToken;
+    if(btn){speakTtsBtn=btn;speakTtsRestore=btn.textContent;
+      btn.textContent="⏹️ 播緊…撳一下停";}
+    speakStatus("🔊 播緊示範，留心聽…");
     var ut=new SpeechSynthesisUtterance(text);
     ut.lang="en-US";ut.rate=slow?0.62:0.92;ut.pitch=1.05;
     var vs=window.speechSynthesis.getVoices()||[];
     for(var i=0;i<vs.length;i++)
-      if(/^en[-_]/i.test(vs[i].lang||"")){ut.voice=vs[i];break;}
-    window.speechSynthesis.speak(ut);return true;
-  }catch(e){return false;}
+      if(/^en[-_]/i.test(vs[i].lang||"")){try{ut.voice=vs[i];}catch(e){}break;}
+    var started=false;
+    ut.onstart=function(){started=true;};
+    ut.onend=ut.onerror=function(){
+      if(token!==speakTtsToken)return;
+      speakTtsRestoreBtn();
+      if(!started)speakStatus("播唔到聲，請再撳一次 🔊。");
+      else speakStatus("聽完啦，撳 🎤 跟住讀啦！");
+    };
+    /* cancel 之後隔一陣先 speak，避開 Chrome 食句；resume 防暫停狀態 */
+    setTimeout(function(){
+      if(token!==speakTtsToken)return;
+      try{window.speechSynthesis.resume();}catch(e){}
+      try{window.speechSynthesis.speak(ut);}catch(e){
+        if(token===speakTtsToken){speakTtsRestoreBtn();
+          speakStatus("播唔到聲，請再撳一次 🔊。");}}
+    },60);
+    /* 3 秒都未開始播：回復掣面出提示，唔好扮播緊 */
+    setTimeout(function(){
+      if(token!==speakTtsToken||started)return;
+      speakStopSay();
+      speakStatus("播唔到聲，請再撳一次 🔊。");
+      toast("播唔到聲，請再撳一次。");
+    },3000);
+    return true;
+  }catch(e){speakTtsRestoreBtn();return false;}
 }
 function speakRecCtor(){
   return window.SpeechRecognition||window.webkitSpeechRecognition||null;
 }
-function speakListen(onText,onErr){
+var speakRec=null,speakRecTimer=null,speakRecTick=null,speakRecRestore="";
+function speakRecCleanup(st,rec){
+  if(rec&&speakRec&&speakRec!==rec)return; /* 舊錄音遲到事件唔好清新錄音 */
+  if(speakRecTimer){clearTimeout(speakRecTimer);speakRecTimer=null;}
+  if(speakRecTick){clearInterval(speakRecTick);speakRecTick=null;}
+  speakRec=null;st.listening=false;
+}
+/* 切情境／切句／切模式嗰陣靜靜停錄音，唔好俾舊錄音結果評新句 */
+function speakStopListen(){
+  var st=speakState();
+  if(speakRec){var rec=speakRec;rec.__userStopped=true;speakRecCleanup(st);
+    try{rec.abort();}catch(e){try{rec.stop();}catch(e2){}}}
+  else st.listening=false;
+}
+function speakListen(onText,onErr,opts){
+  opts=opts||{};
   var Ctor=speakRecCtor(),st=speakState();
+  var btn=opts.btn||null,restore=btn?btn.textContent:"";
+  function restoreBtn(){if(btn&&document.contains(btn))btn.textContent=restore;}
   if(!Ctor){onErr("呢個瀏覽器唔支援語音輸入，請打字代替（Chrome／Android 通常支援）。");return;}
-  try{
-    var rec=new Ctor();
-    rec.lang="en-US";rec.interimResults=false;rec.maxAlternatives=1;
-    st.listening=true;
-    rec.onresult=function(ev){
-      st.listening=false;
-      var t="";try{t=ev.results[0][0].transcript||"";}catch(e){}
-      onText(t);
-    };
-    rec.onerror=function(ev){
-      st.listening=false;
-      onErr(ev&&ev.error==="not-allowed"
-        ?"未俾咪高峰權限：請喺瀏覽器允許用咪，或者打字代替。"
-        :"聽唔清楚，請再試一次，或者打字代替。");
-    };
-    rec.onend=function(){st.listening=false;};
-    rec.start();
-  }catch(e){st.listening=false;onErr("開唔到語音輸入，請打字代替。");}
+  /* 錄緊再撳：停，唔開第二個（兩個一齊錄會互相打架／重複評分） */
+  if(speakRec){var old=speakRec;old.__userStopped=true;speakRecCleanup(st);
+    try{old.stop();}catch(e){}
+    if(btn&&document.contains(btn)&&speakRecRestore)btn.textContent=speakRecRestore;
+    speakStatus("已停。準備好就撳 🎤 再講一次。");return;}
+  speakStopSay(); /* 停示範音，唔好俾咪錄到 App 把聲 */
+  var rec;
+  try{rec=new Ctor();}catch(e){onErr("開唔到語音輸入，請打字代替。");return;}
+  rec.lang="en-US";rec.interimResults=true;rec.maxAlternatives=1;
+  speakRec=rec;speakRecRestore=restore;st.listening=true;
+  var settled=false,started=false,userStopped=false,t0=Date.now();
+  if(btn)btn.textContent="🎤 準備緊…";
+  speakStatus("🎤 準備緊個咪，等一陣…");
+  function settle(fn,arg){
+    if(settled)return;settled=true;
+    var wasCurrent=(!speakRec||speakRec===rec);
+    speakRecCleanup(st,rec);if(wasCurrent)restoreBtn();fn(arg);
+  }
+  rec.onstart=function(){
+    started=true;
+    if(btn&&document.contains(btn))btn.textContent="🔴 聽緊…撳一下停";
+    speakStatus("🔴 聽緊…請讀出嚟（0 秒）");
+    speakRecTick=setInterval(function(){
+      var s=Math.round((Date.now()-t0)/1000);
+      speakStatus("🔴 聽緊…請讀出嚟（"+s+" 秒）");
+    },500);
+  };
+  rec.onresult=function(ev){
+    var finalT="",interim="";
+    try{
+      for(var i=0;i<ev.results.length;i++){
+        var r=ev.results[i];
+        if(r.isFinal)finalT+=r[0].transcript;
+        else interim+=r[0].transcript;
+      }
+    }catch(e){}
+    if(interim&&opts.onInterim)opts.onInterim(interim);
+    if(finalT.trim())settle(onText,finalT.trim());
+  };
+  rec.onerror=function(ev){
+    var code=ev&&ev.error||"";
+    if(code==="aborted"&&(userStopped||rec.__userStopped))return; /* 自己撳停，onend 處理 */
+    settle(onErr,code==="not-allowed"||code==="service-not-allowed"
+      ?"未俾咪高峰權限：請喺瀏覽器允許用咪，或者打字代替。"
+      :code==="audio-capture"
+      ?"搵唔到咪高峰，請檢查吓，或者打字代替。"
+      :code==="network"
+      ?"網絡唔穩，語音辨識唔到。請再試一次，或者打字代替。"
+      :"聽唔清楚，請再撳 🎤 講一次，或者打字代替。");
+  };
+  rec.onend=function(){
+    /* 冇結果冇錯誤就完：以前掣會永遠卡住「聽緊」，而家要回復同提示 */
+    if(userStopped||rec.__userStopped){settle(function(){},null);return;}
+    settle(onErr,started
+      ?"聽唔到聲，請再撳 🎤 講一次，或者打字代替。"
+      :"個咪準備唔到，請再撳 🎤 試一次，或者打字代替。");
+  };
+  /* 12 秒冇結果自動停，唔好無了期等 */
+  speakRecTimer=setTimeout(function(){
+    userStopped=true;
+    try{rec.stop();}catch(e){}
+    settle(onErr,"聽唔到聲，請再撳 🎤 講一次，或者打字代替。");
+  },12000);
+  try{rec.start();}
+  catch(e){settle(onErr,"開唔到語音輸入，請再撳 🎤 試一次，或者打字代替。");}
 }
 function speakWords(s){
   return String(s||"").toLowerCase().replace(/['’]/g,"")
@@ -28980,6 +29109,7 @@ function speakHtml(u){
         '<button type="button" class="btn" id="speak-slow" style="padding:.65rem 1.1rem">🐢 慢速聽</button>'+
         '<button type="button" class="btn btn-gold" id="speak-mic" style="padding:.65rem 1.1rem">🎤 跟住讀</button>'+
       "</div>"+
+      '<p id="speak-status" aria-live="polite" style="min-height:1.5em;margin:.6rem 0 0;font-weight:800;line-height:1.6"></p>'+
       '<div class="flex gap-s" style="margin-top:.9rem;flex-wrap:wrap">'+
         '<input id="speak-typed" type="text" autocomplete="off" placeholder="或者喺度打你讀嘅英文…" '+
           'value="'+esc(st.heard)+'" style="flex:1;min-width:12rem;padding:.7rem .9rem;border-radius:.9rem;border:2px solid var(--border);font-size:1rem;background:var(--surface);color:inherit">'+
@@ -29011,6 +29141,7 @@ function speakHtml(u){
         '<button type="button" class="btn btn-gold" id="speak-voice" style="padding:.65rem 1rem" aria-label="用咪講英文">🎤 講</button>'+
         '<button type="button" class="btn" id="speak-send" style="padding:.65rem 1.2rem;background:#0b7a55;color:#fff">Send ➤</button>'+
       "</div>"+
+      '<p id="speak-status" aria-live="polite" style="min-height:1.5em;margin:.6rem 0 0;font-weight:800;line-height:1.6"></p>'+
       '<div class="flex gap-s" style="margin-top:.8rem;flex-wrap:wrap">'+
         '<button type="button" class="btn" id="speak-hint" style="padding:.5rem .9rem">💡 俾提示我</button>'+
         '<button type="button" class="btn" id="speak-clear" style="padding:.5rem .9rem">🗑️ 清除對話</button>'+
@@ -29059,11 +29190,17 @@ function bindSpeak(u){
     if(window.__saplingOpenEarlyPanel)window.__saplingOpenEarlyPanel("group");
     else toast("四人英語小組載入唔到，請重新整理頁面再試。");
   });
+  /* 預載聲線，第一次撳 🔊 唔使等 getVoices 先有聲 */
+  try{if(window.speechSynthesis)window.speechSynthesis.getVoices();}catch(e){}
   app.querySelectorAll("[data-speak-mode]").forEach(function(b){
     b.addEventListener("click",function(){
+      speakStopListen();speakStopSay();
+      b.setAttribute("aria-pressed","true");
       st.mode=b.getAttribute("data-speak-mode");render();});});
   app.querySelectorAll("[data-speak-scene]").forEach(function(b){
     b.addEventListener("click",function(){
+      speakStopListen();speakStopSay();
+      b.setAttribute("aria-pressed","true");
       st.scene=b.getAttribute("data-speak-scene");st.line=0;st.heard="";
       st.score=null;st.missing=[];render();});});
   var scene=SPEAK_SCENES.filter(function(s){return s.id===st.scene;})[0]||SPEAK_SCENES[0];
@@ -29078,23 +29215,29 @@ function bindSpeak(u){
   }
   var play=document.getElementById("speak-play");
   if(play)play.addEventListener("click",function(){
-    if(!speakSay(line.en,false))toast("呢個瀏覽器唔支援朗讀，請自己讀出聲啦。");});
+    if(!speakSay(line.en,false,play))toast("呢個瀏覽器唔支援朗讀，請自己讀出聲啦。");});
   var slow=document.getElementById("speak-slow");
   if(slow)slow.addEventListener("click",function(){
-    if(!speakSay(line.en,true))toast("呢個瀏覽器唔支援朗讀，請自己慢慢讀啦。");});
+    if(!speakSay(line.en,true,slow))toast("呢個瀏覽器唔支援朗讀，請自己慢慢讀啦。");});
   var mic=document.getElementById("speak-mic");
   if(mic)mic.addEventListener("click",function(){
-    mic.textContent="🎤 聽緊…請讀出嚟";
-    speakListen(function(t){grade(t);},function(err){toast(err);render();});});
+    speakListen(function(t){grade(t);},
+      function(err){speakStatus(err);toast(err);},
+      {btn:mic,onInterim:function(t){
+        var inp=document.getElementById("speak-typed");
+        if(inp)inp.value=t;
+        speakStatus("🔴 聽緊…「"+t+"」");}});});
   var check=document.getElementById("speak-check");
   if(check)check.addEventListener("click",function(){
     var v=document.getElementById("speak-typed").value.trim();
     if(!v){toast("先打或者讀你嘅英文啦。");return;}grade(v);});
   var prev=document.getElementById("speak-prev");
   if(prev)prev.addEventListener("click",function(){
+    speakStopListen();speakStopSay();
     st.line=Math.max(0,st.line-1);st.heard="";st.score=null;render();});
   var next=document.getElementById("speak-next");
   if(next)next.addEventListener("click",function(){
+    speakStopListen();speakStopSay();
     st.line=(st.line+1)%scene.lines.length;st.heard="";st.score=null;render();});
   /* 自由傾計 */
   var auto=document.getElementById("speak-auto");
@@ -29123,11 +29266,14 @@ function bindSpeak(u){
     if(ev.key==="Enter"){ev.preventDefault();send();}});
   var voice=document.getElementById("speak-voice");
   if(voice)voice.addEventListener("click",function(){
-    voice.textContent="🎤 聽緊…";
     speakListen(function(t){
       if(t&&t.trim()){speakPushChat(u,t.trim());render();speakScrollChat();}
-      else{toast("聽唔清楚，請再試一次。");render();}
-    },function(err){toast(err);render();});});
+      else speakStatus("聽唔清楚，請再撳 🎤 講一次。");
+    },function(err){speakStatus(err);toast(err);},
+    {btn:voice,onInterim:function(t){
+      var inp2=document.getElementById("speak-input");
+      if(inp2)inp2.value=t;
+      speakStatus("🔴 聽緊…「"+t+"」");}});});
   var hint=document.getElementById("speak-hint");
   if(hint)hint.addEventListener("click",function(){
     var hints=["Hello! How are you today?","My favourite subject is English.",
