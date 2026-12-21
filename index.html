@@ -41513,23 +41513,27 @@ armStoragePersistence();
         if (!res.ok) { box.innerHTML = "<p>" + cesc(res.error || "讀唔到使用量。") + "</p>"; return; }
         function fmtTime(t) { return new Date(t).toLocaleString(); }
         function appHtml(title, a) {
-          var h = "<p><b>" + title + "</b><br>雲端帳戶：" + a.accounts +
-            " 個｜24 小時內活躍：" + a.active24h + "｜7 日內活躍：" + a.active7d +
-            "<br>進度資料總量：" + Math.round(a.totalBytes / 1024) + " KB" +
-            "<br>網站開啟次數（近 14 日）：" + a.visitsTotal + "</p>";
+          var today=(a.visits&&a.visits.length)?a.visits[0].count:0;
+          var card=function(label,val){return '<div style="flex:1;min-width:70px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:8px 4px;text-align:center"><div style="font-size:1.35rem;font-weight:900;color:#166534">'+val+'</div><div style="font-size:.72rem;color:#555">'+label+'</div></div>';};
+          var h='<div style="margin:14px 0"><div style="font-weight:900;font-size:1.05rem;margin-bottom:8px">'+title+'</div>'
+            +'<div style="display:flex;gap:6px;flex-wrap:wrap">'+card("今日到訪",today)+card("7日活躍",a.active7d)+card("24小時活躍",a.active24h)+card("帳戶",a.accounts)+'</div>';
           var PAGE_NAMES={home:"主頁",growth:"🌱 成長任務",explorers:"🗺️ 知識探險隊",forest:"🌳 知識森林",dictation:"📋 我的默書",rankings:"🏆 排名",rewards:"🎁 獎勵",more:"更多",kindergarten:"🧸 幼兒園專區",essay:"✍️ 小作文",shop:"🛍️ 商店",announcements:"📢 通告",tutorial:"📖 教學",messages:"💬 訊息",draw:"🎨 繪畫",code:"🤖 編程",sci:"🔬 科學",gallery:"🖼️ 畫作",publish:"📮 發佈",rank:"🏆 排名",reward:"🎁 獎勵",sky:"🌌 星空",profile:"名片",lessons:"課程",ann:"📢 通告",save:"存檔"};
-          if (a.pageViews && a.pageViews.length) {
-            h += "<p><b>📄 每個頁面使用量（今日／近 14 日）</b><br>" + a.pageViews.map(function (v) {
-              return "・" + (PAGE_NAMES[v.page] || cesc(v.page)) + "：" + v.today + "／" + v.last14 + " 次";
-            }).join("<br>") + "</p>";
-          } else {
-            h += "<p><b>📄 每個頁面使用量</b><br>啱啱開始統計，之後有人用就會有數字。</p>";
+          h+='<div style="font-weight:800;margin:12px 0 4px">📄 每頁使用量 <span style="font-weight:400;font-size:.75rem;color:#777">今日／近14日</span></div>';
+          if(a.pageViews&&a.pageViews.length){
+            var mx=Math.max.apply(null,a.pageViews.map(function(v){return v.last14;}))||1;
+            h+='<table style="width:100%;border-collapse:collapse;font-size:.9rem">'+a.pageViews.map(function(v){
+              return '<tr><td style="padding:4px 2px;border-bottom:1px solid #eee">'+(PAGE_NAMES[v.page]||cesc(v.page))+'</td><td style="width:38%;padding:4px 6px;border-bottom:1px solid #eee"><div style="height:10px;border-radius:5px;background:#dcfce7"><div style="height:10px;border-radius:5px;background:#22c55e;width:'+Math.round(v.last14/mx*100)+'%"></div></div></td><td style="padding:4px 2px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>'+v.today+'</b>／'+v.last14+'</td></tr>';
+            }).join("")+'</table>';
+          }else h+='<p style="color:#777;margin:4px 0">啱啱開始統計，有人用就會有數字。</p>';
+          if(a.visits&&a.visits.length){
+            var vm=Math.max.apply(null,a.visits.map(function(v){return v.count;}))||1;
+            h+='<div style="font-weight:800;margin:12px 0 4px">📅 每日到訪</div><div style="display:flex;align-items:flex-end;gap:3px;height:64px">'+a.visits.slice().reverse().map(function(v){
+              return '<div title="'+cesc(v.day)+'：'+v.count+'次" style="flex:1;text-align:center"><div style="font-size:.62rem;color:#555">'+v.count+'</div><div style="margin:2px auto 0;width:80%;border-radius:4px 4px 0 0;background:#38bdf8;height:'+Math.max(3,Math.round(v.count/vm*42))+'px"></div><div style="font-size:.58rem;color:#888">'+cesc(v.day.slice(8))+'</div></div>';
+            }).join("")+'</div>';
           }
-          if (a.visits.length) h += "<p>" + a.visits.map(function (v) {
-            return cesc(v.day) + "：" + v.count + " 次"; }).join("<br>") + "</p>";
-          h += "<p>" + a.users.map(function (u) {
-            return "・" + cesc(u.name) + "（同步 v" + u.version + "，最後 " + fmtTime(u.updatedAt) + "）";
-          }).join("<br>") + "</p>";
+          h+='<details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">👥 用戶（'+a.users.length+'）</summary><div style="font-size:.85rem;color:#444;margin-top:6px">'+a.users.map(function(u){
+            return '・'+cesc(u.name)+' <span style="color:#888">最後 '+fmtTime(u.updatedAt)+'</span>';
+          }).join("<br>")+'</div></details></div>';
           return h;
         }
         box.innerHTML = appHtml("🌱 小樹苗學堂大冒險", res.apps.sapling) +
