@@ -16199,6 +16199,36 @@ else ANNOUNCEMENTS.unshift(ann);
 })();
 </script>
 
+<script>
+/* 逐頁使用量：只計頁面次數，唔記邊個用戶 */
+(function(){
+  var APP="magic", MAP={"主頁": "home", "Home": "home", "繪畫": "draw", "Drawing": "draw", "編程": "code", "Coding": "code", "科學": "sci", "Science": "sci", "畫作": "gallery", "Gallery": "gallery", "發佈": "publish", "Publish": "publish", "排名": "rank", "Rankings": "rank", "獎勵": "reward", "Rewards": "reward", "星空": "sky", "Starry Sky": "sky", "名片": "profile", "課程": "lessons", "Lessons": "lessons", "通告": "ann", "Announcements": "ann", "存檔": "save", "Save": "save"}, counts={home:1}, last="";
+  function flush(){
+    var pages={}, any=false;
+    for(var k in counts){ if(counts[k]>0){pages[k]=counts[k]; any=true;} }
+    if(!any) return; counts={};
+    try{ fetch("/api/pageview",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({app:APP,pages:pages}),keepalive:true}).catch(function(){}); }catch(e){}
+  }
+  document.addEventListener("click",function(e){
+    var el=e.target&&e.target.closest?e.target.closest("button,a,[role=button]"):null;
+    if(!el) return;
+    var t=(el.textContent||"").replace(/\s+/g," ").trim();
+    for(var label in MAP){
+      if(t===label||t.indexOf(label)===0){
+        var page=MAP[label], now=Date.now();
+        if(page===last&&now-(window.__pvLastAt||0)<800) return;
+        last=page; window.__pvLastAt=now;
+        counts[page]=(counts[page]||0)+1; return;
+      }
+    }
+  },true);
+  setInterval(flush,30000);
+  document.addEventListener("visibilitychange",function(){ if(document.hidden) flush(); });
+  window.addEventListener("pagehide",flush);
+  setTimeout(flush,5000);
+})();
+</script>
 </body>
 </html>
 
