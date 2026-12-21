@@ -41517,6 +41517,14 @@ armStoragePersistence();
             " 個｜24 小時內活躍：" + a.active24h + "｜7 日內活躍：" + a.active7d +
             "<br>進度資料總量：" + Math.round(a.totalBytes / 1024) + " KB" +
             "<br>網站開啟次數（近 14 日）：" + a.visitsTotal + "</p>";
+          var PAGE_NAMES={home:"主頁",growth:"🌱 成長任務",explorers:"🗺️ 知識探險隊",forest:"🌳 知識森林",dictation:"📋 我的默書",rankings:"🏆 排名",rewards:"🎁 獎勵",more:"更多",kindergarten:"🧸 幼兒園專區",essay:"✍️ 小作文",shop:"🛍️ 商店",announcements:"📢 通告",tutorial:"📖 教學",messages:"💬 訊息",draw:"🎨 繪畫",code:"🤖 編程",sci:"🔬 科學",gallery:"🖼️ 畫作",publish:"📮 發佈",rank:"🏆 排名",reward:"🎁 獎勵",sky:"🌌 星空",profile:"名片",lessons:"課程",ann:"📢 通告",save:"存檔"};
+          if (a.pageViews && a.pageViews.length) {
+            h += "<p><b>📄 每個頁面使用量（今日／近 14 日）</b><br>" + a.pageViews.map(function (v) {
+              return "・" + (PAGE_NAMES[v.page] || cesc(v.page)) + "：" + v.today + "／" + v.last14 + " 次";
+            }).join("<br>") + "</p>";
+          } else {
+            h += "<p><b>📄 每個頁面使用量</b><br>啱啱開始統計，之後有人用就會有數字。</p>";
+          }
           if (a.visits.length) h += "<p>" + a.visits.map(function (v) {
             return cesc(v.day) + "：" + v.count + " 次"; }).join("<br>") + "</p>";
           h += "<p>" + a.users.map(function (u) {
@@ -47556,6 +47564,36 @@ function dictOcr(photo){
    呢次先綁到幼兒園/串字/默書入口同抽屜。 */
 try{if(typeof render==="function")render();}catch(e){console.error("[sapling spelldict rerender]",e);}
 
+</script>
+<script>
+/* 逐頁使用量：只計頁面次數，唔記邊個用戶 */
+(function(){
+  var APP="sapling", MAP={"成長任務": "growth", "Growth Quests": "growth", "知識探險隊": "explorers", "Knowledge Explorers": "explorers", "知識森林": "forest", "Knowledge Forest": "forest", "我的默書": "dictation", "My Dictation": "dictation", "排名": "rankings", "Rankings": "rankings", "獎勵": "rewards", "Rewards": "rewards", "更多": "more", "More": "more", "幼兒園專區": "kindergarten", "Kindergarten Zone": "kindergarten", "小作文": "essay", "商店": "shop", "Shop": "shop", "通告": "announcements", "Announcements": "announcements", "教學": "tutorial", "Tutorial": "tutorial"}, counts={home:1}, last="";
+  function flush(){
+    var pages={}, any=false;
+    for(var k in counts){ if(counts[k]>0){pages[k]=counts[k]; any=true;} }
+    if(!any) return; counts={};
+    try{ fetch("/api/pageview",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({app:APP,pages:pages}),keepalive:true}).catch(function(){}); }catch(e){}
+  }
+  document.addEventListener("click",function(e){
+    var el=e.target&&e.target.closest?e.target.closest("button,a,[role=button]"):null;
+    if(!el) return;
+    var t=(el.textContent||"").replace(/\s+/g," ").trim();
+    for(var label in MAP){
+      if(t===label||t.indexOf(label)===0){
+        var page=MAP[label], now=Date.now();
+        if(page===last&&now-(window.__pvLastAt||0)<800) return;
+        last=page; window.__pvLastAt=now;
+        counts[page]=(counts[page]||0)+1; return;
+      }
+    }
+  },true);
+  setInterval(flush,30000);
+  document.addEventListener("visibilitychange",function(){ if(document.hidden) flush(); });
+  window.addEventListener("pagehide",flush);
+  setTimeout(flush,5000);
+})();
 </script>
 </body>
 </html>
