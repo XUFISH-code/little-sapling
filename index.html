@@ -25203,9 +25203,19 @@ var ICONS={
   elite:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-5h6v5"/><path d="M12 4V2"/></svg>',
  essay:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden><path d="M20.2 12.2a6 6 0 0 0-8.5-8.5L5 10.5V19h8.5Z"/><path d="m16 8-9.6 9.6"/><path d="M17.5 15H9"/></svg>'
 };
+/* 串字/默書/幼兒園函數喺檔案最尾嘅 script 先定義，但開頁第一次
+   render 喺主 script 尾已經行，嗰陣佢哋未存在。先放安全後備，
+   最尾 script 載入後真函數會取代，之後會再 render 一次綁返。 */
+if(typeof spellDictOn!=="function")window.spellDictOn=function(){return false;};
+if(typeof kinderHtml!=="function")window.kinderHtml=function(){return "";};
+if(typeof bindKinder!=="function")window.bindKinder=function(){};
+if(typeof spellEntryHtml!=="function")window.spellEntryHtml=function(){return "";};
+if(typeof dictHtml!=="function")window.dictHtml=function(){return "";};
+if(typeof bindDict!=="function")window.bindDict=function(){};
 function render(){
   try{renderMain();}
   catch(e){
+    try{console.error("[sapling render]",e);window.__saplingRenderError=String(e&&e.message||e);}catch(_e){}
     /* 安全網：任何一頁顯示出錯，都唔可以成版空白只剩音樂掣。
        先退回成長任務主頁再顯示一次；進度同存檔完全唔郁。 */
     try{
@@ -47422,6 +47432,9 @@ function dictOcr(photo){
     sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
     sc.onload=run;sc.onerror=reject;document.head.appendChild(sc);
   });}
+/* 真函數定義好之後再顯示一次：開頁第一次 render 用咗安全後備，
+   呢次先綁到幼兒園/串字/默書入口同抽屜。 */
+try{if(typeof render==="function")render();}catch(e){console.error("[sapling spelldict rerender]",e);}
 
 </script>
 </body>
