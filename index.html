@@ -15,7 +15,7 @@
 <title>小樹苗學堂大冒險（分享版）</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Huninn&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:light dark;
@@ -312,7 +312,7 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 @media(prefers-reduced-motion:reduce){.announce-chevron{transition:none}}
 /* 串字花園＋默書預熱通告：最頂走馬燈，背景透明齋字（Yu 2026-12-21）
    字大啲、生動啲；唔自動消失，淨係撳 ✕ 先關（Yu 2026-12-21） */
-.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:2.7rem;z-index:44;
+.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:3.1rem;z-index:44;
   background:transparent;display:flex;align-items:center;gap:.25rem;
   padding:0 7.6rem 0 .6rem;pointer-events:none}
 .announce-marquee-track{flex:1;min-width:0;overflow:hidden;pointer-events:auto;cursor:pointer;
@@ -321,19 +321,18 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 .announce-marquee-inner{display:inline-flex;align-items:center;white-space:nowrap;will-change:transform;
   animation:announce-marquee-scroll var(--mq-dur,28s) linear infinite}
 .announce-marquee-seq{display:inline-flex;align-items:center;padding-right:3.5rem}
-.mq-seg{display:inline-block;font-size:1.06rem;font-weight:900;letter-spacing:.02em;line-height:2.7rem;
+.mq-seg{display:inline-block;font-family:"Huninn","Baloo 2","Noto Sans TC","PingFang TC",sans-serif;
+  font-size:1.22rem;font-weight:400;letter-spacing:.05em;line-height:3.1rem;
   padding-right:1.4rem;animation:mq-bob 1.5s ease-in-out infinite alternate;
   text-shadow:0 1px 0 var(--bg),0 -1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 0 10px var(--bg),0 0 16px var(--bg)}
-.mq-seg:nth-child(6n+1){color:#15803d;animation-delay:0s}
-.mq-seg:nth-child(6n+2){color:#ea580c;animation-delay:.18s}
-.mq-seg:nth-child(6n+3){color:#7c3aed;animation-delay:.36s}
-.mq-seg:nth-child(6n+4){color:#0284c7;animation-delay:.54s}
-.mq-seg:nth-child(6n+5){color:#db2777;animation-delay:.72s}
-.mq-seg:nth-child(6n+6){color:#b45309;animation-delay:.9s}
-.mq-title{font-size:1.12rem;background:linear-gradient(90deg,#16a34a,#f59e0b,#db2777,#0284c7);
-  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 1px 0 var(--bg)) drop-shadow(0 0 6px var(--bg))}
-@keyframes mq-bob{from{transform:translateY(1.5px)}to{transform:translateY(-2.5px)}}
+.mq-seg:nth-child(6n+1){--mq-rot:-1.6deg;color:#15803d;animation-delay:0s}
+.mq-seg:nth-child(6n+2){--mq-rot:1.2deg;color:#ea580c;animation-delay:.18s}
+.mq-seg:nth-child(6n+3){--mq-rot:-1deg;color:#7c3aed;animation-delay:.36s}
+.mq-seg:nth-child(6n+4){--mq-rot:1.6deg;color:#0284c7;animation-delay:.54s}
+.mq-seg:nth-child(6n+5){--mq-rot:-1.3deg;color:#db2777;animation-delay:.72s}
+.mq-seg:nth-child(6n+6){--mq-rot:1deg;color:#b45309;animation-delay:.9s}
+.mq-seg.mq-title{font-size:1.32rem;color:#db2777}
+@keyframes mq-bob{from{transform:translateY(1.5px) rotate(var(--mq-rot,0deg))}to{transform:translateY(-2.5px) rotate(calc(var(--mq-rot,0deg) * -0.6))}}
 @keyframes announce-marquee-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .announce-marquee:hover .announce-marquee-inner,
 .announce-marquee:active .announce-marquee-inner,
@@ -7678,7 +7677,7 @@ var GUIDE_META={
    sumZh:"小六面試個人檔案 PDF",sumEn:"Primary 6 interview portfolio PDF",
    kw:"升中 secondary 面試 interview pdf 小六"},
  "guide-past":{cat:"parent",icon:"📄",zh:"呈分試仿卷",en:"Mock allocation papers",
-   sumZh:"2023–2025 仿卷 36 份，唔係真題",sumEn:"36 mock papers 2023–2025, not real papers",
+   sumZh:"小五小六每科 10 份，共 80 份，唔係真題",sumEn:"10 mock papers per subject per grade, 80 total, not real papers",
    kw:"呈分試 past paper mock 仿卷 小五 小六"},
  "guide-cloud":{cat:"account",icon:"☁️",zh:"合併帳戶同雲端同步",en:"Merged account and cloud sync",
    sumZh:"一個密碼，兩個 App，自動同步",sumEn:"One password, both apps, auto-sync",
@@ -13654,6 +13653,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+{id:"2026-12-21-past-papers-80",date:"2026年12月21日",title:"📄 仿呈分試加卷：每科 10 份",
+titleEn:"📄 Mock allocation papers: 10 per subject",
+items:["📄 小五、小六中英數常每科各 10 份仿卷，共 80 份。","✏️ 新增「加練卷」，喺呈分試專區揀年度同階段就見到。自製仿卷，唔係真題。"],
+itemsEn:["📄 Primary 5 and 6 now have 10 mock papers per subject, 80 in total.","✏️ New extra papers are in the mock paper section. Made by us, not real papers."]},
 {id:"2026-12-20-spelling-dictation-warmup",date:"2026年12月20日",title:"⭐⭐🔤 串字花園＋📋 我的默書（即將推出）",
 titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation (coming soon)",
 items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","📅 1月4日推出。"],
@@ -28109,19 +28112,37 @@ var PAST_SECTIONS={
   gs:[["甲部 · 知識理解",8],["乙部 · 生活應用",6],["丙部 · 分析與判斷",6]]};
 function pastPaperId(year,stage,subject){return year+"-"+stage+"-"+subject;}
 function pastStage(id){return PAST_STAGES.filter(function(x){return x.id===id;})[0]||PAST_STAGES[1];}
+/* 加練卷：令小五、小六每科各有 10 份（原有 36 份 ID 不變）。
+   小五原有每科 3 份，補 7 份；小六原有每科 6 份，補 4 份。
+   合共 80 份，全部自製仿卷，唔係真題。 */
+var PAST_EXTRA=[
+  [2025,"p5b",2],[2025,"p5b",3],[2025,"p5b",4],
+  [2024,"p5b",2],[2024,"p5b",3],
+  [2023,"p5b",2],[2023,"p5b",3],
+  [2025,"p6a",2],[2024,"p6a",2],
+  [2025,"p6b",2],[2024,"p6b",2]];
 function pastPaperMeta(id){
   var parts=String(id||"").split("-");
   var year=Number(parts[0]),stage=pastStage(parts[1]),subject=parts[2];
+  var variant=parts[3]?Number(String(parts[3]).replace(/^x/,"")):1;
   if(PAST_YEARS.indexOf(year)<0||PAST_SUBJECTS.indexOf(subject)<0)return null;
+  if(!(variant>=1))return null;
+  if(variant>1&&!PAST_EXTRA.some(function(e){
+    return e[0]===year&&e[1]===stage.id&&e[2]===variant;}))return null;
   return {id:id,year:year,stage:stage.id,stageLabel:stage.label,grade:stage.grade,
-    subject:subject,time:PAST_TIME[subject],
-    title:"仿"+year+"年度 · "+stage.label+" · "+SUBJECT_META[subject].name.split(" ")[0]+"科呈分試仿卷"};
+    subject:subject,time:PAST_TIME[subject],variant:variant,
+    title:"仿"+year+"年度 · "+stage.label+" · "+SUBJECT_META[subject].name.split(" ")[0]+
+      "科呈分試仿卷"+(variant>1?"（加練 "+(variant-1)+"）":"")};
 }
 function pastAllPapers(){
   var out=[];
   PAST_YEARS.forEach(function(y){PAST_STAGES.forEach(function(st){
     PAST_SUBJECTS.forEach(function(sub){out.push(pastPaperMeta(pastPaperId(y,st.id,sub)));});
   });});
+  PAST_EXTRA.forEach(function(e){
+    PAST_SUBJECTS.forEach(function(sub){
+      out.push(pastPaperMeta(pastPaperId(e[0],e[1],sub)+"-x"+e[2]));});
+  });
   return out;
 }
 function pastSeed(str){
@@ -28228,7 +28249,7 @@ function pastHomeBannerHtml(u){
     '<div class="flex items-c gap-s" style="flex-wrap:wrap">'+
     '<span style="font-size:1.5rem" aria-hidden>📄</span>'+
     '<div class="flex1"><b>仿歷屆呈分試專區</b>'+
-    '<div class="dim small" style="line-height:1.7">2023–2025 年度 · 小五下至小六下 · 中英數常 36 份仿卷，按呈分試格式自製，唔係真題。</div></div>'+
+    '<div class="dim small" style="line-height:1.7">小五、小六中英數常每科 10 份，共 80 份仿卷，按呈分試格式自製，唔係真題。</div></div>'+
     '<button type="button" class="btn btn-gold" data-go-past style="padding:.6rem 1.1rem">去做仿卷 →</button>'+
     "</div></section>";
 }
@@ -29033,9 +29054,9 @@ function pastHtml(u){
   var h='<div class="stack">'+
   '<section class="paper" style="padding:1.25rem">'+
     '<h2 style="margin:0">📄 仿歷屆呈分試專區</h2>'+
-    '<p class="dim small" style="line-height:1.8;margin:.6rem 0 0">按香港小學呈分試格式、題型同難度自製嘅仿卷，標明年度、年級階段同科目。'+
+    '<p class="dim small" style="line-height:1.8;margin:.6rem 0 0">按香港小學呈分試格式、題型同難度自製嘅仿卷，標明年度、年級階段同科目。小五、小六每科各 10 份（連加練卷），共 80 份。'+
     '<b>唔係教育局或學校歷屆真題，唔抄原文。</b>每份 20 題、滿分 100 分、60 分合格；同一份卷題目固定，重做可以比較進步。'+
-    '成績、錯題、弱項、獎勵照記；自己年級或以上先入排名，低年級係練習模式。已完成 '+doneCount+' / 36 份。</p></section>'+
+    '成績、錯題、弱項、獎勵照記；自己年級或以上先入排名，低年級係練習模式。已完成 '+doneCount+' / 80 份。</p></section>'+
   '<section><h3>1. 揀年度（仿卷）</h3><div class="grid3" style="margin-top:.6rem">'+
     PAST_YEARS.map(function(y){
       return '<button type="button" class="pick" data-past-year="'+y+'" aria-pressed="'+
@@ -34525,9 +34546,9 @@ function guideHtml(u){
 
   sec("guide-past","📄 呈分試仿卷",
     steps([
-      "<b>係咩嚟</b>：2023、2024、2025 年度，小五下、小六上、小六下，中英數常共 36 份，每份 20 題、滿分 100 分。自製仿卷，<b>唔係真題</b>。",
+      "<b>係咩嚟</b>：2023、2024、2025 年度加加練卷，小五、小六中英數常每科 10 份，共 80 份，每份 20 題、滿分 100 分。自製仿卷，<b>唔係真題</b>。",
       "<b>點入去</b>：「更多 → 呈分試」或主頁入口。每份有建議時間同分部格式；數學／常識跟主頁語言。",
-      "<b>點用先好</b>：限時做一次，再睇檢討同錯題本。唔好一日做晒 36 份。"
+      "<b>點用先好</b>：限時做一次，再睇檢討同錯題本。唔好一日做晒 80 份。"
     ])) +
 
   sec("guide-rank","🏆 排名點睇",
@@ -47018,6 +47039,7 @@ function bindSpell(u){
         if(!ses.wrong&&!ses.hint)sdReward(u,2,"串字花園");
       }
       render();});});}
+
 /* ---- P4+ 英文詞彙挑戰 ---- */
 var VOCAB_Q=[
  ["listen","She enjoys ___ to music.","listening","V-ing"],["decide","It was a hard ___.","decision","詞性：動詞轉名詞"],
