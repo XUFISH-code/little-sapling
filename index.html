@@ -47035,8 +47035,24 @@ function sdReward(u,amt,label){
     toast("🌿 +"+give+" 養分直接入小樹苗成長"+(label?"（"+label+"）":""));}
   else if(amt>0)toast("🌿 今日養分已達上限 80，聽日再嚟");
   return give;}
-function sdSpeak(text,lang){try{var v=new SpeechSynthesisUtterance(text);
-  v.lang=lang||"en-US";v.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(v);}catch(e){}}
+function sdVoice(lang){try{var vs=speechSynthesis.getVoices()||[];
+  var want=(lang||"en-US").toLowerCase();
+  var pref=vs.filter(function(v){return (v.lang||"").toLowerCase()===want;});
+  if(!pref.length)pref=vs.filter(function(v){return (v.lang||"").toLowerCase().indexOf(want.slice(0,2))===0;});
+  var good=["Google US English","Samantha","Microsoft Aria","Microsoft Jenny","Google UK English Female"];
+  for(var i=0;i<good.length;i++){var m=pref.filter(function(v){return v.name.indexOf(good[i])>=0;})[0];if(m)return m;}
+  return pref[0]||null;}catch(e){return null;}}
+function sdSpeak(text,lang){try{speechSynthesis.cancel();
+  var v=new SpeechSynthesisUtterance(text);
+  v.lang=lang||"en-US";v.rate=v.lang.indexOf("en")===0?.68:.8;
+  v.pitch=1;v.volume=1;var voice=sdVoice(v.lang);if(voice)v.voice=voice;
+  speechSynthesis.speak(v);}catch(e){}}
+function sdSpeakTwice(text,lang){try{speechSynthesis.cancel();
+  [0,1].forEach(function(i){var v=new SpeechSynthesisUtterance(text);
+    v.lang=lang||"en-US";v.rate=.68;v.pitch=1;v.volume=1;
+    var voice=sdVoice(v.lang);if(voice)v.voice=voice;
+    speechSynthesis.speak(v);});}catch(e){}}
+try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
 function sdShuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));
   var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 
@@ -47089,7 +47105,8 @@ function kinderHtml(u){
   var q=ks.q;
   var body='<h3 style="font-size:1.45rem;margin:.2rem 0">'+esc(q.prompt)+"</h3>"+
     (q.show?'<div style="font-size:2.1rem;line-height:1.6">'+esc(q.show)+"</div>":"")+
-    (q.say?'<button type="button" class="btn btn-ghost" id="kinder-say">🔊 聽一聽</button>':"")+
+    (q.say?'<button type="button" class="btn btn-ghost" id="kinder-say" style="font-size:1.2rem;padding:.7rem 1.4rem">🔁 再聽一次</button>':"")+
+    ((ks.repeats||0)>=2&&ks.mode==="listen"&&q.say?'<p style="font-weight:900;color:#7e57c2;font-size:1.25rem;margin:.5rem 0">💡 提示：呢個字係「'+esc(q.say[0].toUpperCase())+'」開頭</p>':"")+
     '<div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin-top:1.1rem">'+
     q.options.map(function(o,i){
       return '<button type="button" class="kinder-opt" data-kinder-opt="'+i+'" style="font-size:'+(o.big?"2.4rem":"1.3rem")+'">'+esc(o.label)+"</button>";
@@ -47106,20 +47123,20 @@ function bindKinder(u){
     b.addEventListener("click",function(){
       var mode=b.getAttribute("data-kinder-act");
       if(mode==="spell"){setKinderDrawerOpen(false);startSpell(u,"0");return;}
-      ui.kinder={mode:mode,q:kinderNewQ(mode),answered:false,msg:""};
+      ui.kinder={mode:mode,q:kinderNewQ(mode),answered:false,msg:"",repeats:0};
       render();
-      if(ui.kinder.q.say)sdSpeak(ui.kinder.q.say);
+      if(ui.kinder.q.say)sdSpeakTwice(ui.kinder.q.say);
     });
   });
   var menu=document.getElementById("kinder-menu");
   if(menu)menu.addEventListener("click",function(){ui.kinder=null;render();});
   var say=document.getElementById("kinder-say");
-  if(say)say.addEventListener("click",function(){if(ui.kinder)sdSpeak(ui.kinder.q.say);});
+  if(say)say.addEventListener("click",function(){if(!ui.kinder)return;ui.kinder.repeats=(ui.kinder.repeats||0)+1;sdSpeakTwice(ui.kinder.q.say);render();});
   var next=document.getElementById("kinder-next");
   if(next)next.addEventListener("click",function(){
-    ui.kinder={mode:ui.kinder.mode,q:kinderNewQ(ui.kinder.mode),answered:false,msg:""};
+    ui.kinder={mode:ui.kinder.mode,q:kinderNewQ(ui.kinder.mode),answered:false,msg:"",repeats:0};
     render();
-    if(ui.kinder.q.say)sdSpeak(ui.kinder.q.say);
+    if(ui.kinder.q.say)sdSpeakTwice(ui.kinder.q.say);
   });
   document.querySelectorAll("[data-kinder-opt]").forEach(function(b){
     b.addEventListener("click",function(){
