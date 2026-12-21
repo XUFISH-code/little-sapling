@@ -5863,11 +5863,13 @@ function mergeCopyIntoBase(st,base,copy){
     baseXmas[k]=Math.max(baseXmas[k]||0,copyXmas[k]||0);});
   /* 編曲取最高分嗰首；作文聯集（作者改返本名） */
   var baseMusic=ensureMusic(base),copyMusic=ensureMusic(copy);
+  var mergedWorks=mergeMusicWorks(baseMusic.works,copyMusic.works);
   if(copyMusic.best>baseMusic.best){
     base.music=cloneMusic(copyMusic);
     base.music.count=Math.max(baseMusic.count,copyMusic.count);
   }else{
     baseMusic.count=Math.max(baseMusic.count,copyMusic.count);}
+  base.music.works=mergedWorks;ensureMusic(base);
   var essaySeen={},mergedEssays=[];
   ensureEssays(base).concat(ensureEssays(copy)).forEach(function(e){
     var key=checksum((e.title||"")+"\n"+(e.body||""));
@@ -8134,6 +8136,8 @@ var TREE_COMPLETE_GROWTH=TREE_STAGES[TREE_STAGES.length-1].need; /* 2180 */
 var FOREST_TAIL_MAGIC=20261218; /* 存檔碼森林尾段標記 */
 var WALLET_TAIL_MAGIC=20261219; /* 共用錢包尾段：已合併旗標＋共用餘額快取＋推算基準 */
 var NQ_TAIL_MAGIC=20261220; /* 新手任務尾段：完成／已領 bitmask＋全完成獎勵／收埋／摺疊旗標 */
+var MUSIC_WORKS_TAIL_MAGIC=20261221; /* 編曲作品清單尾段：每位用戶最近提交嘅作品 */
+var MUSIC_WORKS_MAX=20; /* 我嘅作品最多保留最近 20 首 */
 function freshTree(){
   return {growth:0,nutrients:10,moisture:60,pests:1,waterCount:0,dewormed:0,
     fedTotal:0,gameMask:0,spellPlays:0,spellCorrect:0,idiomPlays:0,idiomCorrect:0,
@@ -9927,6 +9931,25 @@ function encodeSaveBytes(savedAt){
     var packed=nqPack(u);
     putVarint(packed.done);putVarint(packed.claimed);putVarint(packed.flags);
   });
+  /* 編曲作品清單尾段接喺新手任務之後：每位用戶最近 20 首提交作品
+     （音符、評分、速度、拍號、提交日期），雲端同步／存檔碼／裝置
+     自動存檔一齊保留，換裝置都睇得返自己編過嘅曲。
+     舊版解碼會忽略呢段尾（只睇到最高分嗰首）；新版讀舊碼冇呢段，
+     就用最高分嗰首做清單第一首。 */
+  var musicWorkUsers=S.users.map(function(u){return ensureMusic(u).works;});
+  if(musicWorkUsers.some(function(list){return list.length;})){
+    putVarint(MUSIC_WORKS_TAIL_MAGIC);
+    putVarint(1);
+    musicWorkUsers.forEach(function(list){
+      putVarint(list.length);
+      list.forEach(function(w){
+        putVarint(w.ts?Math.floor(w.ts/1000):0);
+        putVarint(w.score);putVarint(w.tempo);putVarint(w.timeSig);
+        putVarint(w.notes.length);
+        w.notes.forEach(function(n){putVarint((n.p+1)*16+n.d);});
+      });
+    });
+  }
   return bytes;
 }
 /* 統一存檔碼（HK3.，格式 5 壓縮短碼）：同一串共用——
@@ -10533,6 +10556,37 @@ function decodeSaveV2Bytes(bytes){
       }
     }catch(e){users.forEach(function(u){u.nq=freshNewbie();});}
   }
+  /* 編曲作品清單尾段（舊碼冇呢段：ensureMusic 會用最高分嗰首做第一首；
+     呢段壞咗都唔影響其他進度同最高分作品） */
+  if(freeTailParsed&&peekVarintAt(pos)===MUSIC_WORKS_TAIL_MAGIC){
+    try{
+      getVarint();
+      var worksVer=getVarint();
+      if(worksVer===1){
+        var parsedWorks=users.map(function(){
+          var wn=Math.min(MUSIC_WORKS_MAX,getVarint()),wlist=[];
+          for(var wei=0;wei<wn;wei++){
+            var wTs=getVarint()*1000;
+            var wScore=getVarint(),wTempo=getVarint(),wTs2=getVarint();
+            var wNoteCount=Math.min(128,getVarint()),wNotes=[];
+            for(var wni=0;wni<wNoteCount;wni++){
+              var wCode=getVarint();
+              var wp=Math.floor(wCode/16)-1,wd=wCode%16;
+              if(wp>=-1&&wp<=14&&wd<=11)wNotes.push({p:wp,d:wd});
+            }
+            if(wNotes.length)wlist.push({notes:wNotes,score:wScore,
+              tempo:wTempo,timeSig:wTs2,ts:wTs});
+          }
+          return wlist;
+        });
+        users.forEach(function(u,i){
+          u.music=ensureMusic(u);
+          if(parsedWorks[i].length)u.music.works=parsedWorks[i];
+          ensureMusic(u);
+        });
+      }
+    }catch(e){/* 編曲作品清單尾段唔完整：保留最高分嗰首，其他資料照常載入 */}
+  }
   users.forEach(function(u){
     var ownedIds=redemptions.filter(function(r){return r.userId===u.id;})
       .map(function(r){return r.rewardId;});
@@ -10867,12 +10921,14 @@ function mergeSave(code){
       /* 編曲作品：邊個最高分高啲就保留邊首作品，提交次數取較大值；
          之後可以喺排名頁／名片播放收聽 */
       var localMusic=ensureMusic(match),inMusic=ensureMusic(iu);
+      var mergedMusicWorks=mergeMusicWorks(localMusic.works,inMusic.works);
       if(inMusic.best>localMusic.best){
         match.music=cloneMusic(inMusic);
         match.music.count=Math.max(localMusic.count,inMusic.count);
       }else{
         localMusic.count=Math.max(localMusic.count,inMusic.count);
       }
+      match.music.works=mergedMusicWorks;ensureMusic(match);
       /* 學習三件套合併：取較高進度，錯題聯集，唔重複計獎勵 */
       mergeLearn(match,iu);
       mergeNewbie(match,iu);
@@ -18931,6 +18987,17 @@ I18N_PAIRS.push(
 ["拉到五線譜","drag to the staff"],
 ["揀好再撳五線譜放低","choose then tap the staff to place"],
 ["放低","place"],
+["撳 ▶ 播放，撳「睇譜」載入五線譜睇返音符","Tap ▶ to play, or tap View score to load it on the staff"],
+["我嘅作品","My Pieces"],
+["提交咗嘅曲會存喺度，最多保留最近 20 首","Submitted pieces are saved here — the latest 20 are kept"],
+["未有作品，作一首提交啦","No pieces yet — compose and submit one"],
+["睇譜","View score"],
+["最近作品","Latest piece"],
+["之前提交","Submitted earlier"],
+["呢首已存入「我嘅作品」","This piece is saved in My Pieces"],
+["已載入呢首作品，可以睇譜、播放或者改完再提交","Loaded this piece — view the score, play it, or edit and submit again"],
+["播放緊你嘅作品","Playing your piece"],
+["首作品","pieces"],
 ["編曲小作曲家","Little Composer"],
 ["小作曲家","Little Composer"],
 ["你嘅最高分作品","your highest-scoring piece"],
@@ -30648,7 +30715,7 @@ var musicUi={userId:null,notes:[],sel:-1,dur:1,rest:false,group:1,tempo:100,time
   result:null,playIdx:-1,history:[]};
 var musicCtx=null,musicTimers=[],musicOscs=[],musicPlayingKey=null;
 
-function freshMusic(){return {notes:[],score:0,best:0,count:0,tempo:100,timeSig:4,updatedAt:0};}
+function freshMusic(){return {notes:[],score:0,best:0,count:0,tempo:100,timeSig:4,updatedAt:0,works:[]};}
 function ensureMusic(u){
   if(!u.music||typeof u.music!=="object")u.music=freshMusic();
   var m=u.music;
@@ -30666,14 +30733,69 @@ function ensureMusic(u){
   m.tempo=clampN(m.tempo,60,160,100);
   m.timeSig=musicTimeSig(m.timeSig);
   m.updatedAt=clampN(m.updatedAt,0,4102444800000,0);
+  /* 我嘅作品：每首提交過嘅曲都保留（最近 20 首），唔再淨係存最高分一首。
+     舊存檔冇清單就用最高分嗰首做第一首，唔會唔見。 */
+  var seenWork={},works=[];
+  (Array.isArray(m.works)?m.works:[]).forEach(function(w){
+    if(!w||typeof w!=="object")return;
+    var wnotes=(Array.isArray(w.notes)?w.notes:[]).filter(function(n){
+      return n&&typeof n.p==="number"&&n.p>=-1&&n.p<=14&&
+        typeof n.d==="number"&&n.d>=0&&n.d<=11;
+    }).slice(0,128).map(function(n){
+      return {p:Math.round(n.p),d:Math.round(n.d)};});
+    if(!wnotes.length)return;
+    var work={notes:wnotes,score:clampN(w.score,0,100,0),
+      tempo:clampN(w.tempo,60,160,100),timeSig:musicTimeSig(w.timeSig),
+      ts:clampN(w.ts,0,4102444800000,0)};
+    var key=musicWorkKey(work);
+    if(seenWork[key])return;
+    seenWork[key]=1;works.push(work);
+  });
+  works.sort(function(a,b){return b.ts-a.ts;});
+  m.works=works.slice(0,MUSIC_WORKS_MAX);
   if(!m.notes.length){m.best=0;m.score=0;}
+  if(!m.works.length&&m.best>0&&m.notes.length)
+    m.works=[{notes:m.notes.map(function(n){return {p:n.p,d:n.d};}),
+      score:m.best,tempo:m.tempo,timeSig:m.timeSig,ts:m.updatedAt||0}];
   return m;
+}
+function musicWorkKey(w){
+  return JSON.stringify(w.notes)+"|"+w.tempo+"|"+w.timeSig;
+}
+function cloneMusicWork(w){
+  return {notes:w.notes.map(function(n){return {p:n.p,d:n.d};}),
+    score:w.score,tempo:w.tempo,timeSig:w.timeSig,ts:w.ts};
 }
 function cloneMusic(m){
   var c=ensureMusic({music:m});
   return {notes:c.notes.map(function(n){return {p:n.p,d:n.d};}),
     score:c.score,best:c.best,count:c.count,tempo:c.tempo,timeSig:c.timeSig,
-    updatedAt:c.updatedAt};
+    updatedAt:c.updatedAt,works:c.works.map(cloneMusicWork)};
+}
+/* 我嘅作品清單（新至舊）；範例相似嘅唔顯示，唔會俾取消咗嘅記錄復活 */
+function musicWorksOf(u){
+  return ensureMusic(u).works.filter(function(w){
+    return !musicExampleCheck(w.notes).blocked;});
+}
+/* 合併兩邊作品清單：聯集去重，保留最近 20 首，唔食作品 */
+function mergeMusicWorks(a,b){
+  var seen={},out=[];
+  (a||[]).concat(b||[]).forEach(function(w){
+    if(!w||!w.notes||!w.notes.length)return;
+    var key=musicWorkKey(w);
+    if(seen[key]){
+      if((w.ts||0)>(seen[key].ts||0))seen[key].ts=w.ts;
+      return;}
+    var item=cloneMusicWork(w);
+    seen[key]=item;out.push(item);
+  });
+  out.sort(function(x,y){return (y.ts||0)-(x.ts||0);});
+  return out.slice(0,MUSIC_WORKS_MAX);
+}
+function musicWorkDate(ts){
+  if(!ts)return "之前提交";
+  var d=new Date(ts);
+  return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();
 }
 function musicBeats(notes){
   return notes.reduce(function(s,n){return s+MUSIC_DUR_BEATS[n.d];},0);
@@ -30803,7 +30925,7 @@ function cancelTemplateMusicRecord(u){
   if(!u)return false;
   var m=ensureMusic(u);
   if(!isBlockedMusicRecord(u,m))return false;
-  m.notes=[];m.score=0;m.best=0;m.count=0;m.updatedAt=0;
+  m.notes=[];m.score=0;m.best=0;m.count=0;m.updatedAt=0;m.works=[];
   if(Array.isArray(u.badgesEarned))
     u.badgesEarned=u.badgesEarned.filter(function(id){
       return MUSIC_BADGE_IDS.indexOf(id)<0;});
@@ -31438,6 +31560,26 @@ function musicHtml(u){
       '<div class="flex gap-s" style="flex-wrap:wrap;margin-top:.7rem">'+
       '<button type="button" class="btn btn-whatsapp" data-music-whatsapp style="padding:.55rem 1.1rem">💬 傳存檔碼 QR 去 WhatsApp 俾朋友聽</button>'+
       '<button type="button" class="btn btn-gold" data-music-share style="padding:.55rem 1.1rem">📨 複製存檔碼俾朋友聽（唔使密碼）</button></div></section>';
+  var myWorks=musicWorksOf(u);
+  h+='<section class="card" style="padding:1rem 1.25rem" id="music-my-works">'+
+    '<h3 style="margin:0">🎵 我嘅作品'+(myWorks.length?'（'+myWorks.length+' 首作品）':'')+'</h3>'+
+    '<p class="dim small" style="margin:.35rem 0 .7rem;line-height:1.7">'+
+    "提交咗嘅曲會存喺度，最多保留最近 20 首。撳 ▶ 播放，撳「睇譜」載入五線譜睇返音符。</p>"+
+    (myWorks.length?myWorks.map(function(w,wi){
+      var isBestWork=w.score===m.best&&
+        JSON.stringify(w.notes)===JSON.stringify(m.notes);
+      return '<div class="flex items-c gap-s" style="flex-wrap:wrap;padding:.55rem 0;border-top:1px solid var(--border)">'+
+        '<div class="flex1" style="min-width:9rem"><p style="margin:0;font-weight:900">'+
+        (isBestWork?"🏆 ":"🎵 ")+w.score+" 分"+
+        '<span class="dim small" style="font-weight:700"> · '+musicWorkDate(w.ts)+
+        " · "+musicTimeSigLabel(w.timeSig)+" 拍 · "+w.notes.length+" 個音符</span></p></div>"+
+        '<button type="button" class="btn btn-gold" data-music-work-play="'+wi+
+        '" style="padding:.5rem .9rem;font-size:.9rem">▶ 播放</button>'+
+        '<button type="button" class="btn btn-ghost" data-music-work-load="'+wi+
+        '" style="padding:.5rem .9rem;font-size:.9rem">🎼 睇譜</button></div>';
+    }).join("")
+    :'<p class="dim small" style="margin:0;font-weight:700">未有作品，作一首提交啦！</p>')+
+    "</section>";
   h+='<div><p style="margin:0 0 .45rem;font-weight:900">🎼 拍號選擇 '+
     '<span class="dim small" style="font-weight:700">（揀完五線譜即刻按新拍號分小節）</span></p>'+
     '<div class="music-timesig" role="group" aria-label="拍號選擇">'+
@@ -31541,8 +31683,8 @@ function musicHtml(u){
             :"呢首作品已經登上編曲榜。")+"</p>"
         :'<p class="center dim small" style="margin:.35rem 0 0">未破你嘅最高分 '+m.best+
           (isUnrankedAccount(u)
-            ?" 分，你嘅名片會保留最高分嘅作品。</p>"
-            :" 分，編曲榜會保留你最高分嘅作品。</p>"))+
+            ?" 分，你嘅名片會保留最高分嘅作品。呢首已存入「我嘅作品」。</p>"
+            :" 分，編曲榜會保留你最高分嘅作品。呢首已存入「我嘅作品」。</p>"))+
       res.parts.map(function(p){
         return '<div class="music-score-bar"><span style="font-weight:900">'+p.name+"</span>"+
           '<span class="bar"><i style="width:'+Math.round(p.score/p.max*100)+'%"></i></span>'+
@@ -31783,6 +31925,29 @@ function bindMusic(u){
       render();
     });
   });
+  app.querySelectorAll("[data-music-work-play]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var w=musicWorksOf(u)[Number(b.getAttribute("data-music-work-play"))];
+      if(!w)return;
+      var started=playMusicNotes(w.notes,w.tempo,
+        "work-"+u.id+"-"+musicWorkKey(w),false,w.timeSig);
+      toast(started?("🎵 播放緊你嘅作品（"+w.score+" 分），再撳一次停止。")
+        :"⏹ 已停止播放。");
+    });});
+  app.querySelectorAll("[data-music-work-load]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var w=musicWorksOf(u)[Number(b.getAttribute("data-music-work-load"))];
+      if(!w)return;
+      stopMusicPlayback();
+      musicPushHistory();
+      musicUi.notes=w.notes.map(function(n){return {p:n.p,d:n.d};});
+      musicUi.tempo=w.tempo;musicUi.timeSig=musicTimeSig(w.timeSig);
+      musicUi.sel=-1;musicUi.result=null;
+      render();
+      var staff=document.getElementById("music-staff-wrap");
+      if(staff)staff.scrollIntoView({behavior:"smooth",block:"center"});
+      toast("🎼 已載入呢首作品，可以睇譜、播放或者改完再提交。");
+    });});
   var playBtn=document.getElementById("music-play-btn");
   if(playBtn)playBtn.addEventListener("click",function(){
     var started=playMusicNotes(musicUi.notes,musicUi.tempo,"draft",true,musicUi.timeSig);
@@ -31852,10 +32017,21 @@ function bindMusic(u){
     var badgesBeforeMusic=badgesForUser(u);
     m.count++;
     res.isBest=res.total>=m.best;
+    /* 每首提交都存入「我嘅作品」（最近 20 首）：未破紀錄都唔會唔見，
+       破紀錄亦唔會覆蓋走舊作品。同一旋律再提交就更新日期排最前。 */
+    var submittedWork={notes:musicUi.notes.map(function(n){
+        return {p:n.p,d:n.d};}),
+      score:res.total,tempo:musicUi.tempo,timeSig:musicUi.timeSig,
+      ts:Date.now()};
+    m.works=m.works.filter(function(w){
+      return musicWorkKey(w)!==musicWorkKey(submittedWork);});
+    m.works.unshift(submittedWork);
+    m.works=m.works.slice(0,MUSIC_WORKS_MAX);
     if(res.isBest){
       m.notes=musicUi.notes.map(function(n){return {p:n.p,d:n.d};});
       m.score=res.total;m.best=res.total;
-      m.tempo=musicUi.tempo;m.timeSig=musicUi.timeSig;m.updatedAt=Date.now();
+      m.tempo=musicUi.tempo;m.timeSig=musicUi.timeSig;
+      m.updatedAt=submittedWork.ts;
     }
     var musicDaily=bumpDaily(u,"music");
     musicUi.result=res;
@@ -31892,7 +32068,7 @@ function musicRankingHtml(u){
   var rows=S.users.filter(function(user){return !isUnrankedAccount(user);})
     .map(function(user){
     var m=ensureMusic(user);
-    return {user:user,music:m};
+    return {user:user,music:m,latest:musicWorksOf(user)[0]||null};
   }).filter(function(r){return hasValidMusicRecord(r.user);})
     .sort(function(a,b){return b.music.best-a.music.best||
       b.music.count-a.music.count;});
@@ -31920,7 +32096,9 @@ function musicRankingHtml(u){
           titleTag(r.user.title,userLevelOf(r.user))+"</p>"+
         '<p class="dim tiny rank-stats" style="margin:0">'+gradeShort(r.user.grade)+
           " · "+musicTimeSigLabel(r.music.timeSig)+" 拍 · "+r.music.notes.length+
-          " 個音符 · 提交 "+r.music.count+" 次</p></div>"+
+          " 個音符 · 提交 "+r.music.count+" 次"+
+          (r.latest?"<br>🎵 最近作品 "+r.latest.score+" 分 · "+
+            musicWorkDate(r.latest.ts):"")+"</p></div>"+
         '<button type="button" class="btn btn-gold" data-play-music="'+r.user.id+
           '" aria-label="播放'+esc(r.user.name)+'嘅編曲作品" style="padding:.5rem .85rem;font-size:.9rem;flex-shrink:0">▶ 收聽</button>'+
         '<button type="button" class="btn btn-ghost rank-card-btn" data-view-card="'+r.user.id+
