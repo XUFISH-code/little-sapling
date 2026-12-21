@@ -9508,8 +9508,16 @@ pageCode=function(){
   var statusText = "未登入雲端帳戶";
   var busy = false;
   var uploading = false;
+  var uploadPromise = null;  // 上載進行中：後來嘅上載/錢包要排隊等佢完成，唔好用舊 version 撞 409
+  var walletPromise = null;
   var lastSyncedHash = "";
   var conflict = null;       // {snapshot, version, updatedAt}
+  function setSyncedHash(h) {
+    lastSyncedHash = h;
+    /* 記住「邊個版本已同步」跨重開：切走頁面嗰次上載俾瀏覽器殺咗，
+       重開都知有未同步改動要補上載，唔會當已同步咁唔見咗 */
+    if (cloud) { cloud.lastHash = h; saveCloud(); }
+  }
   var healthOk = null;
   var debounceTimer = null;
   var rememberChoice = true; // 記住帳戶：一撳即入（只存 token，唔存明文密碼）
@@ -9602,11 +9610,16 @@ pageCode=function(){
     var headers = { "content-type": "application/json" };
     if (cloud && cloud.token && options.auth !== false)
       headers.authorization = "Bearer " + cloud.token;
+    var bodyText = options.body == null ? undefined : JSON.stringify(options.body);
+    /* Chrome keepalive 請求上限約 64KB：大進度用 keepalive 會直接 reject
+       （「暫時連唔到雲端」），大過上限就用普通 fetch，切走都盡量送到 */
+    var useKeepalive = !!options.keepalive && bodyText != null &&
+      new Blob([bodyText]).size <= 60000;
     return fetch(path, {
       method: options.method || "GET",
       headers: headers,
-      body: options.body == null ? undefined : JSON.stringify(options.body),
-      keepalive: !!options.keepalive,
+      body: bodyText,
+      keepalive: useKeepalive,
       credentials: "same-origin"
     }).then(function (res) {
       return res.text().then(function (text) {
@@ -9680,12 +9693,23 @@ pageCode=function(){
     save();
     try { renderHeader(); renderNav(); } catch (e) {}
     go("home");
-    lastSyncedHash = snapshotHash(snapshotObject());
+    setSyncedHash(snapshotHash(snapshotObject()));
     return true;
   }
 
   /* ---------- 自動上載 ---------- */
   function uploadNow(keepalive) {
+    /* 上載進行中唔好即刻返 false：錢包同步會攞住舊 version 去撞 409，
+       改進度嗰次上載又會唔見咗。排隊等完成再檢查有冇新改動要上載 */
+    if (uploadPromise)
+      return uploadPromise.then(function () { return uploadNow(keepalive); });
+    var p = uploadNowInner(keepalive);
+    uploadPromise = p;
+    var clear = function () { if (uploadPromise === p) uploadPromise = null; };
+    p.then(clear, clear);
+    return p;
+  }
+  function uploadNowInner(keepalive) {
     if (!cloud || uploading || conflict) return Promise.resolve(false);
     var data = snapshotObject();
     if (!data) return Promise.resolve(false);
@@ -9699,8 +9723,8 @@ pageCode=function(){
     }).then(function (res) {
       uploading = false;
       if (res.ok) {
-        cloud.version = res.version; cloud.updatedAt = res.updatedAt; saveCloud();
-        lastSyncedHash = hash;
+        cloud.version = res.version; cloud.updatedAt = res.updatedAt;
+        setSyncedHash(hash);
         setStatus("☁️ 已同步「" + cloud.name + "」嘅魔法島進度（" +
           new Date(res.updatedAt || Date.now()).toLocaleTimeString() + "）");
         return true;
@@ -9723,7 +9747,11 @@ pageCode=function(){
       return false;
     }).catch(function () {
       uploading = false;
-      setStatus("暫時連唔到雲端，進度已存喺呢部裝置，連返網會再同步。");
+      /* 切走頁面嗰陣送唔到唔係錯誤：返嚟會自動補上載，唔好彈「連唔到雲端」嚇用戶 */
+      if (document.hidden)
+        setStatus("☁️ 進度已存喺呢部裝置，返嚟會自動同步。");
+      else
+        setStatus("暫時連唔到雲端，進度已存喺呢部裝置，連返網會再同步。");
       return false;
     });
   }
@@ -9738,7 +9766,13 @@ pageCode=function(){
     if (data && snapshotHash(data) !== lastSyncedHash) scheduleUpload();
   }, 5000);
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden || !cloud || conflict) return;
+    if (!cloud || conflict) return;
+    if (!document.hidden) {
+      /* 返嚟頁面：補上載切走嗰陣未送到嘅改動 */
+      var data = snapshotObject();
+      if (data && snapshotHash(data) !== lastSyncedHash) scheduleUpload();
+      return;
+    }
     try { save(); } catch (e) {}
     uploadNow(true);
   });
@@ -9834,7 +9868,17 @@ pageCode=function(){
           "<button type=\"button\" class=\"secondary\" id=\"magic-wallet-admin-set\">👑 設定金幣數量</button>"
         : "") + "</div>";
   }
-  function syncWallet(showStatus, retried) {
+  function syncWallet(showStatus) {
+    /* 錢包同步進行中：排隊等佢完成再同步，唔好即刻當失敗（買星塵會誤報同步唔到） */
+    if (walletPromise)
+      return walletPromise.then(function () { return syncWallet(showStatus); });
+    var p = syncWalletInner(showStatus, false);
+    walletPromise = p;
+    var clearW = function () { if (walletPromise === p) walletPromise = null; };
+    p.then(clearW, clearW);
+    return p;
+  }
+  function syncWalletInner(showStatus, retried) {
     var a = currentAccount();
     if (!cloud || !a || normName(a.name) !== normName(cloud.name) ||
         walletSyncing || conflict) return Promise.resolve(false);
@@ -9852,15 +9896,28 @@ pageCode=function(){
         requestId: walletRequestId("wm") } }).then(function (res) {
         walletSyncing = false;
         if (!res.ok) {
-          if (res.conflict && !retried && (showStatus || panel.style.display === "block")) {
+          if (res.conflict && !retried) {
+            var pendingLocal = false;
+            try {
+              var cur = snapshotObject();
+              pendingLocal = !!cur && snapshotHash(cur) !== lastSyncedHash;
+            } catch (e) {}
+            if (pendingLocal) {
+              /* 本機有未上載改動：唔可以下載雲端覆蓋。先上載觸發衝突
+                 自動處理，完成後再同步錢包一次 */
+              setSyncedHash("");
+              return uploadNow(false).then(function () {
+                return syncWalletInner(showStatus, true);
+              });
+            }
             // 小樹苗嗰邊買咗星塵會更新魔法島雲端進度：下載返嚟再同步一次
             return api("/api/me?app=magic&snapshot=1").then(function (meRes) {
               if (meRes.ok && meRes.snapshot &&
                   applyCloudSnapshot(meRes.snapshot, cloud.name)) {
                 cloud.version = meRes.version; saveCloud();
-                return syncWallet(showStatus, true);
+                return syncWalletInner(showStatus, true);
               }
-              setStatus("❌ 共用錢包同步唔到，請重新整理再試。");
+              if (showStatus) setStatus("❌ 共用錢包同步唔到，請重新整理再試。");
               return false;
             });
           }
@@ -9971,7 +10028,7 @@ pageCode=function(){
         try { localStorage.removeItem(pendingKey); } catch (e) {}
         a.coins = res.coins; a.nutrients = res.stardust; a.walletMigrated = true;
         cloud.version = res.magicVersion || cloud.version; saveCloud();
-        lastSyncedHash = "";
+        setSyncedHash("");
         try { save(); renderHeader(); } catch (e) {}
         refreshPanel(); uploadNow(false);
         var _buyMsg = "買咗 ✨" + res.qty + " 粒星塵，扣咗 🪙" + res.cost +
@@ -10033,7 +10090,7 @@ pageCode=function(){
       a = currentAccount();
       if (a) { a.coins = res.coins; a.walletMigrated = true; }
       if (res.magicVersion) { cloud.version = res.magicVersion; saveCloud(); }
-      lastSyncedHash = "";
+      setSyncedHash("");
       try { save(); renderHeader(); } catch (e) {}
       try { refreshPanel(); } catch (e) {}
       try { uploadNow(false); } catch (e) {}
@@ -10178,7 +10235,7 @@ pageCode=function(){
     var useLocal = document.getElementById("magic-cloud-use-local");
     if (useLocal) useLocal.addEventListener("click", function () {
       cloud.version = conflict.version; saveCloud();
-      conflict = null; lastSyncedHash = "";
+      conflict = null; setSyncedHash("");
       refreshPanel();
       uploadNow(false);
     });
@@ -10305,7 +10362,7 @@ pageCode=function(){
       cloud = { name: res.name, token: res.token, version: res.version,
                 updatedAt: res.updatedAt, app: "magic" };
       saveCloud(); conflict = null; pendingImport = null;
-      lastSyncedHash = snapshotHash(snapshotObject());
+      setSyncedHash(snapshotHash(snapshotObject()));
       try { renderHeader(); renderNav(); go("home"); } catch (e) {}
       setStatus("🎉 已將「" + res.name + "」舊備份碼載入並同步雲端！" +
         "同一帳戶密碼而家登入小樹苗都得，之後唔使再傳備份碼。");
@@ -10352,7 +10409,7 @@ pageCode=function(){
       if (!res.ok) { handleApiError(res, "註冊失敗，請稍後再試。"); return; }
       cloud = { name: res.name, token: res.token, version: res.version, updatedAt: res.updatedAt, app: "magic" };
       saveCloud(); conflict = null;
-      lastSyncedHash = snapshotHash(data);
+      setSyncedHash(snapshotHash(data));
       setStatus("☁️ 已啟用合併帳戶「" + res.name + "」，同一密碼登入小樹苗都得，進度自動同步。");
       refreshPanel();
     }).catch(function () {
@@ -10816,9 +10873,34 @@ pageCode=function(){
     }).catch(function () {});
   }
   if (cloud) {
-    // 開頁時先記住本機現況；只有之後嘅改動先自動上載，避免舊裝置一開頁就覆蓋雲端
+    /* 開頁：用返上次記住嘅已同步 hash。本機有未上載改動（例如切走嗰次
+       俾瀏覽器殺咗）就補上載；雲端俾另一部裝置更新咗會行 409 自動處理，
+       唔會盲目覆蓋。舊版本未有記錄就當本機現況已同步（同以前一樣）。 */
     var initial = snapshotObject();
-    lastSyncedHash = initial ? snapshotHash(initial) : "";
+    if (cloud.lastHash != null) {
+      lastSyncedHash = cloud.lastHash;
+      if (initial && snapshotHash(initial) !== lastSyncedHash) {
+        /* 重開嗰陣舊頁面切走上載可能啱啱送到：先核對雲端版本，
+           雲端已經係同一份就唔好再上載撞 409 */
+        var localHash = snapshotHash(initial);
+        api("/api/me?app=magic&snapshot=1").then(function (res) {
+          if (res && res.ok && res.version !== cloud.version && res.snapshot) {
+            var cloudData = null;
+            try { cloudData = JSON.parse(res.snapshot); } catch (e) {}
+            if (cloudData && snapshotHash(cloudData) === localHash) {
+              cloud.version = res.version; cloud.updatedAt = res.updatedAt;
+              setSyncedHash(localHash);
+              setStatus("☁️ 已同步「" + cloud.name + "」嘅魔法島進度。");
+              return;
+            }
+          }
+          scheduleUpload();
+        }).catch(function () { scheduleUpload(); });
+      }
+    } else {
+      lastSyncedHash = initial ? snapshotHash(initial) : "";
+      if (initial) setSyncedHash(lastSyncedHash);
+    }
     checkHealth();
   }
 })();
