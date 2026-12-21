@@ -312,7 +312,7 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 @media(prefers-reduced-motion:reduce){.announce-chevron{transition:none}}
 /* 串字花園＋默書預熱通告：最頂走馬燈，背景透明齋字（Yu 2026-12-21）
    字大啲、生動啲；唔自動消失，淨係撳 ✕ 先關（Yu 2026-12-21） */
-.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:3.1rem;z-index:44;
+.announce-marquee{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:3.7rem;z-index:44;
   background:transparent;display:flex;align-items:center;gap:.25rem;
   padding:0 7.6rem 0 .6rem;pointer-events:none}
 .announce-marquee-track{flex:1;min-width:0;overflow:hidden;pointer-events:auto;cursor:pointer;
@@ -321,28 +321,46 @@ nav.tabs button.drop-target{background:color-mix(in srgb,var(--red) 18%,transpar
 .announce-marquee-inner{display:inline-flex;align-items:center;white-space:nowrap;will-change:transform;
   animation:announce-marquee-scroll var(--mq-dur,28s) linear infinite}
 .announce-marquee-seq{display:inline-flex;align-items:center;padding-right:3.5rem}
+/* 貼紙字：白邊描邊＋糖果色＋彩色底影，透明底都讀得清（Yu 2026-12-21 唔夠可愛） */
 .mq-seg{display:inline-block;font-family:"Huninn","Baloo 2","Noto Sans TC","PingFang TC",sans-serif;
-  font-size:1.22rem;font-weight:400;letter-spacing:.05em;line-height:3.1rem;
-  padding-right:1.4rem;animation:mq-bob 1.5s ease-in-out infinite alternate;
-  text-shadow:0 1px 0 var(--bg),0 -1px 0 var(--bg),1px 0 0 var(--bg),-1px 0 0 var(--bg),0 0 10px var(--bg),0 0 16px var(--bg)}
-.mq-seg:nth-child(6n+1){--mq-rot:-1.6deg;color:#15803d;animation-delay:0s}
-.mq-seg:nth-child(6n+2){--mq-rot:1.2deg;color:#ea580c;animation-delay:.18s}
-.mq-seg:nth-child(6n+3){--mq-rot:-1deg;color:#7c3aed;animation-delay:.36s}
-.mq-seg:nth-child(6n+4){--mq-rot:1.6deg;color:#0284c7;animation-delay:.54s}
-.mq-seg:nth-child(6n+5){--mq-rot:-1.3deg;color:#db2777;animation-delay:.72s}
-.mq-seg:nth-child(6n+6){--mq-rot:1deg;color:#b45309;animation-delay:.9s}
-.mq-seg.mq-title{font-size:1.32rem;color:#db2777}
-@keyframes mq-bob{from{transform:translateY(1.5px) rotate(var(--mq-rot,0deg))}to{transform:translateY(-2.5px) rotate(calc(var(--mq-rot,0deg) * -0.6))}}
+  font-size:1.42rem;font-weight:400;letter-spacing:.06em;line-height:3.7rem;
+  padding-right:.55rem;animation:mq-wave 1.05s ease-in-out infinite alternate;
+  -webkit-text-stroke:3px #fff;paint-order:stroke fill;
+  text-shadow:2px 0 0 #fff,-2px 0 0 #fff,0 2px 0 #fff,0 -2px 0 #fff,
+    2px 2px 0 #fff,-2px 2px 0 #fff,2px -2px 0 #fff,-2px -2px 0 #fff,
+    0 4px 0 var(--mq-under,rgba(236,72,153,.35)),0 6px 12px rgba(120,60,120,.22)}
+.mq-seg:nth-child(12n+1){--mq-rot:-2.2deg;--mq-under:rgba(34,197,94,.4);color:#15803d;animation-delay:0s}
+.mq-seg:nth-child(12n+3){--mq-rot:1.8deg;--mq-under:rgba(249,115,22,.4);color:#ea580c;animation-delay:.14s}
+.mq-seg:nth-child(12n+5){--mq-rot:-1.6deg;--mq-under:rgba(168,85,247,.4);color:#9333ea;animation-delay:.28s}
+.mq-seg:nth-child(12n+7){--mq-rot:2.2deg;--mq-under:rgba(14,165,233,.4);color:#0284c7;animation-delay:.42s}
+.mq-seg:nth-child(12n+9){--mq-rot:-2deg;--mq-under:rgba(236,72,153,.4);color:#db2777;animation-delay:.56s}
+.mq-seg:nth-child(12n+11){--mq-rot:1.6deg;--mq-under:rgba(245,158,11,.45);color:#b45309;animation-delay:.7s}
+.mq-seg.mq-title{font-size:1.58rem;color:#db2777;--mq-under:rgba(236,72,153,.45)}
+.mq-deco{display:inline-block;font-size:1.15rem;line-height:3.7rem;padding-right:.55rem;
+  -webkit-text-stroke:2.5px #fff;paint-order:stroke fill;
+  text-shadow:2px 0 0 #fff,-2px 0 0 #fff,0 2px 0 #fff,0 -2px 0 #fff,0 3px 6px rgba(120,60,120,.25);
+  animation:mq-deco-spin 1.6s ease-in-out infinite alternate}
+.mq-deco:nth-child(12n+2){color:#f472b6;animation-delay:.1s}
+.mq-deco:nth-child(12n+4){color:#facc15;animation-delay:.3s}
+.mq-deco:nth-child(12n+6){color:#fb7185;animation-delay:.5s}
+.mq-deco:nth-child(12n+8){color:#38bdf8;animation-delay:.7s}
+.mq-deco:nth-child(12n+10){color:#c084fc;animation-delay:.9s}
+.mq-deco:nth-child(12n+12){color:#4ade80;animation-delay:1.1s}
+@keyframes mq-wave{from{transform:translateY(3px) rotate(var(--mq-rot,0deg)) scale(1)}
+  to{transform:translateY(-4px) rotate(calc(var(--mq-rot,0deg) * -0.7)) scale(1.045)}}
+@keyframes mq-deco-spin{from{transform:translateY(2px) rotate(-14deg) scale(1)}
+  to{transform:translateY(-3px) rotate(14deg) scale(1.25)}}
 @keyframes announce-marquee-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .announce-marquee:hover .announce-marquee-inner,
 .announce-marquee:active .announce-marquee-inner,
 .announce-marquee.is-paused .announce-marquee-inner{animation-play-state:paused}
-.announce-marquee-close{pointer-events:auto;flex-shrink:0;width:1.9rem;height:1.9rem;min-height:1.9rem;
-  display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;font-weight:900;
-  color:var(--dim);background:transparent;text-shadow:0 1px 0 var(--bg),0 0 8px var(--bg)}
+.announce-marquee-close{pointer-events:auto;flex-shrink:0;width:2rem;height:2rem;min-height:2rem;
+  display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:900;
+  color:#db2777;background:#fff;border:2px solid #fbcfe8;border-radius:999px;
+  box-shadow:0 3px 0 #f9a8d4,0 5px 10px rgba(190,24,93,.18)}
 @media(prefers-reduced-motion:reduce){
   .announce-marquee-inner{animation:none}
-  .mq-seg{animation:none}
+  .mq-seg,.mq-deco{animation:none}
   .announce-marquee-seq:last-child{display:none}
   .announce-marquee-track{-webkit-mask-image:none;mask-image:none}
   .announce-marquee-seq{overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -13659,8 +13677,8 @@ items:["📄 小五、小六中英數常每科各 10 份仿卷，共 80 份。",
 itemsEn:["📄 Primary 5 and 6 now have 10 mock papers per subject, 80 in total.","✏️ New extra papers are in the mock paper section. Made by us, not real papers."]},
 {id:"2026-12-20-spelling-dictation-warmup",date:"2026年12月20日",title:"⭐⭐🔤 串字花園＋📋 我的默書（即將推出）",
 titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation (coming soon)",
-items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","📅 1月4日推出。"],
-itemsEn:["🌳 Knowledge Forest adds Spelling Garden, made especially for kindergarten to Primary 3: build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","📅 Launching 4 January."]},
+items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","🐰 幼兒園專區即將推出：串字、顏色形狀、數數，專為幼兒園小朋友而設。","📅 1月4日推出。"],
+itemsEn:["🌳 Knowledge Forest adds Spelling Garden, made especially for kindergarten to Primary 3: build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","🐰 Kindergarten Zone coming soon: spelling, colours and shapes, and counting, made especially for kindergarten children.","📅 Launching 4 January."]},
 {id:"2027-01-04-spelling-dictation-launch",date:"2027年1月4日",showFrom:new Date(2027,0,4,0,0,0,0).getTime(),title:"⭐⭐🔤 串字花園＋📋 我的默書推出",
 titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation is here",
 items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。"],
@@ -25619,8 +25637,10 @@ function renderAnnounceMarquee(){
   var segs=["📣 "+title].concat(items);
   var text=segs.join("　");
   var dur=Math.max(20,Math.min(60,Math.round(text.length/4)));
+  var mqDecos=["✿","★","♡","✦","❀","♥"];
   var seqHtml='<span class="announce-marquee-seq">'+segs.map(function(seg,i){
-    return '<span class="mq-seg'+(i===0?" mq-title":"")+'">'+esc(seg)+"</span>";
+    return '<span class="mq-seg'+(i===0?" mq-title":"")+'">'+esc(seg)+"</span>"+
+      '<span class="mq-deco" aria-hidden="true">'+mqDecos[i%mqDecos.length]+"</span>";
   }).join("")+"</span>";
   var bar=document.createElement("div");
   bar.id="announce-marquee";bar.className="announce-marquee";
