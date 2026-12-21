@@ -1135,6 +1135,15 @@ button.card-sticker{cursor:pointer}
 .hfrac-num:focus,.hfrac-den:focus{background:color-mix(in srgb,var(--gold) 30%,transparent);box-shadow:0 0 0 2px var(--gold)}
 .h-editor{min-height:4.6rem;white-space:pre-wrap;word-break:break-word;cursor:text}
 .h-editor:focus{outline:3px solid color-mix(in srgb,var(--gold) 65%,transparent);outline-offset:2px}
+
+/* EN layout + marquee/toggle spacing (2026-12-21) */
+body{padding-top:3.85rem}
+.lang-switch{top:calc(3.95rem + env(safe-area-inset-top,0px))}
+.announce-marquee{padding-right:.6rem}
+html[lang="en"] nav.tabs button{font-size:.56rem;line-height:1.15;padding:.45rem .05rem;word-break:normal;overflow-wrap:normal;min-width:0}
+html[lang="en"] .centre-label{font-size:.6rem;white-space:normal;text-align:center;line-height:1.1;max-width:4.2rem}
+.card .flex1{min-width:0}
+html[lang="en"] .card{overflow-wrap:break-word}
 </style>
 </head>
 <body>
@@ -8897,7 +8906,7 @@ document.addEventListener("click",function(e){
 });
 
 /* ----- 除蟲小遊戲題庫 ----- */
-var SPELL_WORDS={
+var MIXED_SPELL_WORDS={
   low:[["cat","貓"],["dog","狗"],["fish","魚"],["bird","雀鳥"],["apple","蘋果"],
     ["book","書"],["milk","牛奶"],["egg","雞蛋"],["sun","太陽"],["hat","帽子"],
     ["pig","豬"],["bus","巴士"],["cake","蛋糕"],["tree","樹"],["star","星星"],["frog","青蛙"]],
@@ -14312,7 +14321,7 @@ var overlay=document.getElementById("overlay");
    小作文同名片內容唔會被改。切換嗰陣唔重新整理頁面，
    輸入緊嘅內容同進行中嘅任務都唔受影響。 */
 var UI_LANG_KEY="hk-exam-share-ui-lang-v1";
-var uiLangState={lang:"zh",userKey:null};
+var uiLangState={lang:"zh",userKey:null};var i18nTranslating=false;
 function readUiLangStore(){
   try{
     var raw=localStorage.getItem(UI_LANG_KEY);
@@ -14389,9 +14398,39 @@ function applyUiLang(){
       btns[i].classList.toggle("on",on);
     }
   }
-  translateDom(document.body);
+  i18nTranslating=true;try{translateDom(document.body);}finally{i18nTranslating=false;if(i18nObserver)try{i18nObserver.takeRecords();}catch(e){}}
 }
 var I18N_EXACT={
+"慢慢玩，冇排名、冇計時。":"Take your time. No rankings, no timer.",
+"串字花園":"Spelling Garden",
+"砌字母磚":"Build with letter tiles",
+"字母聲音":"Letter Sounds",
+"邊個字母開頭":"Which letter starts it?",
+"顏色形狀":"Colours & Shapes",
+"撳出啱嘅":"Tap the right one",
+"數 1–10":"Count 1–10",
+"數一數":"Count them",
+"聽音撳圖":"Listen & Tap",
+"聽吓邊幅圖":"Which picture?",
+"🔊 再聽一次":"🔊 Hear again",
+"播放題目讀音":"Play question audio",
+"下一題 →":"Next →",
+"‹ 揀其他活動":"‹ Other activities",
+"數一數，有幾多個？":"Count them. How many?",
+"聽一聽，撳出啱嘅圖":"Listen and tap the right picture",
+"仿歷屆呈分試專區":"Past SSPA Practice Papers",
+"小五、小六中英數常每科 10 份，共 80 份仿卷，按呈分試格式自製，唔係真題。":"Primary 5 and 6: Chinese, English, Maths and General Studies, 10 papers each subject, 80 papers in total. Made in SSPA format; not real past papers.",
+"去做仿卷 →":"Do practice papers →",
+"‹ 🧸 幼兒園專區":"‹ 🧸 Kindergarten",
+"幼兒園專區":"Kindergarten Zone",
+"🌈 幼兒園專區 🌈":"🌈 Kindergarten Zone 🌈",
+"我的默書":"My Dictation",
+"我的默書（固定正中）":"My Dictation (centre)",
+"🎆 新功能":"🎆 New Features",
+"新功能":"New Features",
+"展開幼兒園專區":"Open Kindergarten Zone",
+"關閉幼兒園專區":"Close Kindergarten Zone",
+"📄 仿歷屆呈分試專區":"📄 Past SSPA Practice Papers",
 "圓面":"Round face",
 "鵝蛋":"Oval face",
 "瓜子":"Pointed face",
@@ -25131,6 +25170,9 @@ var i18nObserver=null;
 function startI18nObserver(){
   if(i18nObserver||typeof MutationObserver==="undefined")return;
   i18nObserver=new MutationObserver(function(mutations){
+    if(i18nTranslating)return;
+    i18nTranslating=true;
+    try{
     mutations.forEach(function(m){
       if(m.type==="characterData")translateTextNode(m.target);
       else if(m.type==="attributes")translateElementAttrs(m.target);
@@ -25138,6 +25180,7 @@ function startI18nObserver(){
         m.addedNodes.forEach(function(n){translateDom(n);});
       }
     });
+    }finally{i18nTranslating=false;try{i18nObserver.takeRecords();}catch(e){}}
   });
   i18nObserver.observe(document.body,{
     subtree:true,childList:true,characterData:true,attributes:true,
@@ -25663,7 +25706,7 @@ function renderAnnounceMarquee(){
   var old=document.getElementById("announce-marquee");
   var a=(!testerMode&&S.users.length>0&&!ui.pwModal)?marqueeAnnouncement():null;
   if(!a){if(old)old.remove();return;}
-  if(old&&old.getAttribute("data-ann-id")===a.id)return; /* 已顯示，唔重起動畫 */
+  var curLang=(typeof uiLangState!=="undefined"&&uiLangState.lang==="en")?"en":"zh";if(old&&old.getAttribute("data-ann-id")===a.id&&old.getAttribute("data-lang")===curLang)return;
   if(old)old.remove();
   var en=typeof uiLangState!=="undefined"&&uiLangState.lang==="en";
   var title=(en&&a.titleEn?a.titleEn:a.title)||"";
@@ -25677,7 +25720,7 @@ function renderAnnounceMarquee(){
       '<span class="mq-deco" aria-hidden="true">'+mqDecos[i%mqDecos.length]+"</span>";
   }).join("")+"</span>";
   var bar=document.createElement("div");
-  bar.id="announce-marquee";bar.className="announce-marquee";
+  bar.id="announce-marquee";bar.className="announce-marquee";bar.setAttribute("data-lang",curLang);
   bar.setAttribute("data-ann-id",a.id);
   bar.setAttribute("role","region");
   bar.setAttribute("aria-label",en?"Announcement":"通告");
@@ -36599,7 +36642,7 @@ function buildMixedQuestions(u){
     qs.push({kind:"idiom",idiom:pair[0],meaning:pair[1],
       options:shuffle([pair[1]].concat(distractors))});
   });
-  shuffle(SPELL_WORDS[band]).slice(0,3).forEach(function(w){
+  shuffle(MIXED_SPELL_WORDS[band]).slice(0,3).forEach(function(w){
     qs.push({kind:"spell",word:w[0],hint:w[1]});
   });
   for(var i=0;i<3;i++){
@@ -43371,7 +43414,7 @@ function refreshEntryBadge(){
   var btn=$("ea-entry");if(!btn)return;
   var u=meUser(),due=0;
   try{if(u&&can16())due=dueWrongItems(u).length}catch(e){}
-  var label="🎆 新功能"+(isEarlyAdmin()&&Date.now()<JAN1?"👑":"")+
+  var label=((typeof uiLangState!=="undefined"&&uiLangState.lang==="en")?"🎆 New Features":"🎆 新功能")+(isEarlyAdmin()&&Date.now()<JAN1?"👑":"")+
     (due?"（📕"+due+"）":"");
   if(btn.textContent!==label)btn.textContent=label;
 }
@@ -47042,14 +47085,43 @@ function sdVoice(lang){try{var vs=speechSynthesis.getVoices()||[];
   var good=["Google US English","Samantha","Microsoft Aria","Microsoft Jenny","Google UK English Female"];
   for(var i=0;i<good.length;i++){var m=pref.filter(function(v){return v.name.indexOf(good[i])>=0;})[0];if(m)return m;}
   return pref[0]||null;}catch(e){return null;}}
-function sdSpeak(text,lang){try{speechSynthesis.cancel();
+var SD_AUDIO={"answer":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-answer.ogg","ant":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ant.ogg","apple":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-apple.ogg","aunt":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-aunt.ogg","baby":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-baby.ogg","bag":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bag.ogg","ball":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ball.ogg","banana":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-banana.ogg","bat":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bat.ogg","bear":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bear.ogg","beautiful":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-beautiful.ogg","beauty":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-beauty.ogg","bed":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bed.ogg","bee":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bee.ogg","big":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-big.ogg","bird":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bird.ogg","black":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-black.ogg","blue":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-blue.ogg","book":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-book.ogg","box":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-box.ogg","boy":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-boy.ogg","brave":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-brave.ogg","bread":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bread.ogg","breakfast":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-breakfast.ogg","brother":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-brother.ogg","brown":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-brown.ogg","bus":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-bus.ogg","busy":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-busy.ogg","cake":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cake.ogg","cap":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cap.ogg","car":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-car.ogg","care":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-care.ogg","careful":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-careful.ogg","carrot":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-carrot.ogg","cat":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cat.ogg","catch":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-catch.ogg","chair":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-chair.ogg","cheese":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cheese.ogg","chicken":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-chicken.ogg","chocolate":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-chocolate.ogg","circle":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-circle.ogg","classroom":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-classroom.ogg","clean":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-clean.ogg","clever":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-clever.ogg","climb":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-climb.ogg","close":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-close.ogg","cold":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cold.ogg","cook":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cook.ogg","cousin":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cousin.ogg","cow":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cow.ogg","create":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-create.ogg","cup":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-cup.ogg","dad":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dad.ogg","dance":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dance.ogg","decide":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-decide.ogg","desk":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-desk.ogg","different":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-different.ogg","difficult":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-difficult.ogg","dig":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dig.ogg","dinner":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dinner.ogg","dirty":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dirty.ogg","dog":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dog.ogg","dolphin":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-dolphin.ogg","draw":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-draw.ogg","drink":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-drink.ogg","duck":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-duck.ogg","ear":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ear.ogg","easy":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-easy.ogg","eat":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-eat.ogg","egg":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-egg.ogg","eight":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-eight.ogg","elephant":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-elephant.ogg","eleven":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-eleven.ogg","english":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-english.ogg","expect":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-expect.ogg","eye":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-eye.ogg","family":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-family.ogg","fast":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-fast.ogg","father":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-father.ogg","favourite":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-favourite.ogg","find":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-find.ogg","finish":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-finish.ogg","fish":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-fish.ogg","five":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-five.ogg","four":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-four.ogg","fox":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-fox.ogg","friday":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-friday.ogg","friend":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-friend.ogg","frog":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-frog.ogg","funny":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-funny.ogg","giraffe":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-giraffe.ogg","gold":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-gold.ogg","good":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-good.ogg","grape":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-grape.ogg","green":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-green.ogg","grey":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-grey.ogg","ham":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ham.ogg","hand":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hand.ogg","happy":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-happy.ogg","hat":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hat.ogg","heart":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-heart.ogg","help":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-help.ogg","hen":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hen.ogg","hot":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hot.ogg","hundred":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hundred.ogg","hungry":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-hungry.ogg","ice":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ice.ogg","important":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-important.ogg","jar":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-jar.ogg","juice":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-juice.ogg","jump":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-jump.ogg","kangaroo":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-kangaroo.ogg","key":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-key.ogg","kick":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-kick.ogg","kind":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-kind.ogg","laugh":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-laugh.ogg","learn":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-learn.ogg","leg":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-leg.ogg","library":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-library.ogg","lion":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-lion.ogg","listen":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-listen.ogg","lunch":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-lunch.ogg","map":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-map.ogg","maths":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-maths.ogg","milk":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-milk.ogg","monkey":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-monkey.ogg","moon":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-moon.ogg","morning":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-morning.ogg","mother":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-mother.ogg","mum":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-mum.ogg","music":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-music.ogg","nest":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-nest.ogg","night":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-night.ogg","nine":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-nine.ogg","noisy":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-noisy.ogg","noodle":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-noodle.ogg","nose":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-nose.ogg","one":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-one.ogg","open":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-open.ogg","orange":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-orange.ogg","owl":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-owl.ogg","pan":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pan.ogg","panda":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-panda.ogg","paper":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-paper.ogg","pen":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pen.ogg","pencil":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pencil.ogg","penguin":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-penguin.ogg","picture":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-picture.ogg","pie":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pie.ogg","pig":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pig.ogg","pink":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-pink.ogg","play":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-play.ogg","playground":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-playground.ogg","pot":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-pot.ogg","potato":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-potato.ogg","purple":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-purple.ogg","question":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-question.ogg","quick":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-quick.ogg","quiet":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-quiet.ogg","rabbit":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-rabbit.ogg","rat":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-rat.ogg","read":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-read.ogg","ready":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ready.ogg","red":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-red.ogg","rice":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-rice.ogg","ruler":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ruler.ogg","run":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-run.ogg","sad":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sad.ogg","safe":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-safe.ogg","sandwich":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sandwich.ogg","school":"https://commons.wikimedia.org/wiki/Special:FilePath/En-uk-school.ogg","sea":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sea.ogg","seven":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-seven.ogg","short":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-short.ogg","silver":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-silver.ogg","sing":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sing.ogg","sister":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sister.ogg","sit":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sit.ogg","six":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-six.ogg","sky":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sky.ogg","sleep":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sleep.ogg","slow":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-slow.ogg","small":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-small.ogg","smile":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-smile.ogg","snake":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-snake.ogg","speak":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-speak.ogg","square":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-square.ogg","star":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-star.ogg","start":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-start.ogg","stop":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-stop.ogg","story":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-story.ogg","strong":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-strong.ogg","sun":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sun.ogg","sunny":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-sunny.ogg","swim":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-swim.ogg","tall":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-tall.ogg","tea":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-tea.ogg","teach":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-teach.ogg","teacher":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-teacher.ogg","ten":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-ten.ogg","the":"https://commons.wikimedia.org/wiki/Special:FilePath/En-the.ogg","thirsty":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-thirsty.ogg","three":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-three.ogg","throw":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-throw.ogg","tiger":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-tiger.ogg","tired":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-tired.ogg","today":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-today.ogg","tomato":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-tomato.ogg","travel":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-travel.ogg","triangle":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-triangle.ogg","turtle":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-turtle.ogg","twelve":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-twelve.ogg","twenty":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-twenty.ogg","two":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-two.ogg","uncle":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-uncle.ogg","van":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-van.ogg","visit":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-visit.ogg","wait":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-wait.ogg","wash":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-wash.ogg","watch":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-watch.ogg","water":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-water.ogg","weak":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-weak.ogg","web":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-web.ogg","wet":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-wet.ogg","white":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-white.ogg","write":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-write.ogg","yellow":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-yellow.ogg","young":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-young.ogg","zebra":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-zebra.ogg","zoo":"https://commons.wikimedia.org/wiki/Special:FilePath/En-us-zoo.ogg"};
+var sdAudioCache={},sdAudioCurrent=null;
+function sdPlayRecorded(words,done){
+  var i=0;
+  function next(){
+    if(i>=words.length){if(done)done();return;}
+    var w=words[i++],a=sdAudioCache[w];
+    if(!a){a=new Audio(SD_AUDIO[w]);a.preload="auto";sdAudioCache[w]=a;}
+    try{a.pause();a.currentTime=0;}catch(e){}
+    a.playbackRate=.88;sdAudioCurrent=a;
+    a.onended=function(){setTimeout(next,140);};
+    a.onerror=function(){try{var v=new SpeechSynthesisUtterance(w);v.lang="en-US";v.rate=.62;var voice=sdVoice("en-US");if(voice)v.voice=voice;v.onend=function(){setTimeout(next,140);};speechSynthesis.speak(v);}catch(e){setTimeout(next,140);}};
+    var pr=a.play();if(pr&&pr.catch)pr.catch(function(){setTimeout(next,140);});
+  }
+  next();return true;}
+function sdSpeak(text,lang){
+  var isEn=!lang||lang.indexOf("en")===0;
+  var words=String(text||"").toLowerCase().replace(/[^a-z' ]/g," ").split(/\s+/).filter(Boolean);
+  if(isEn&&words.length&&words.length<=6&&words.every(function(w){return SD_AUDIO[w];})){
+    try{speechSynthesis.cancel();}catch(e){}
+    if(sdAudioCurrent){try{sdAudioCurrent.pause();}catch(e){}}
+    sdPlayRecorded(words);return;}
+  try{speechSynthesis.cancel();
   var v=new SpeechSynthesisUtterance(text);
-  v.lang=lang||"en-US";v.rate=v.lang.indexOf("en")===0?.68:.8;
+  v.lang=lang||"en-US";v.rate=v.lang.indexOf("en")===0?.62:.8;
   v.pitch=1;v.volume=1;var voice=sdVoice(v.lang);if(voice)v.voice=voice;
   speechSynthesis.speak(v);}catch(e){}}
-function sdSpeakTwice(text,lang){try{speechSynthesis.cancel();
+function sdSpeakTwice(text,lang){
+  var isEn=!lang||lang.indexOf("en")===0;
+  var words=String(text||"").toLowerCase().replace(/[^a-z' ]/g," ").split(/\s+/).filter(Boolean);
+  if(isEn&&words.length&&words.length<=6&&words.every(function(w){return SD_AUDIO[w];})){
+    try{speechSynthesis.cancel();}catch(e){}
+    if(sdAudioCurrent){try{sdAudioCurrent.pause();}catch(e){}}
+    sdPlayRecorded(words,function(){setTimeout(function(){sdPlayRecorded(words);},350);});return;}
+  try{speechSynthesis.cancel();
   [0,1].forEach(function(i){var v=new SpeechSynthesisUtterance(text);
-    v.lang=lang||"en-US";v.rate=.68;v.pitch=1;v.volume=1;
+    v.lang=lang||"en-US";v.rate=.62;v.pitch=1;v.volume=1;
     var voice=sdVoice(v.lang);if(voice)v.voice=voice;
     speechSynthesis.speak(v);});}catch(e){}}
 try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
@@ -47116,7 +47188,7 @@ function kinderNewQ(mode){
 function kinderHtml(u){
   if(!spellDictOn())return "";
   var s=sdState(u),k=s.kinder,ks=ui.kinder||null;
-  var head='<div style="display:flex;justify-content:flex-end"><button type="button" class="btn btn-ghost" id="kinder-drawer-close" aria-label="關閉幼兒園專區">✕</button></div>'+
+  var head='<div style="display:flex;justify-content:flex-start;position:relative;z-index:5"><button type="button" id="kinder-drawer-close" aria-label="關閉幼兒園專區" style="width:3.4rem;height:3.4rem;border-radius:50%;border:4px solid #fff;background:#ff5fa2;color:#fff;font-size:1.6rem;font-weight:900;box-shadow:0 6px 0 rgba(255,95,162,.45);cursor:pointer">✕</button></div>'+
    '<div class="kinder-card"><div class="kinder-mascots"><span>🐰</span><span>🧸</span><span>🐱</span></div>'+
    '<h2 style="margin:.2rem 0;color:#ff5fa2;font-size:1.8rem">🌈 幼兒園專區 🌈</h2>'+
    '<p style="color:#9a86ad;line-height:1.7;margin:.3rem 0">慢慢玩，冇排名、冇計時。</p>'+
