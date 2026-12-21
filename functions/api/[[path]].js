@@ -274,6 +274,10 @@ async function ensureTablesOnce(db) {
     "CREATE TABLE IF NOT EXISTS visits (" +
     "app TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
     "PRIMARY KEY (app, day))").run();
+  await db.prepare(
+    "CREATE TABLE IF NOT EXISTS page_views (" +
+    "app TEXT NOT NULL, page TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, " +
+    "PRIMARY KEY (app, page, day))").run();
 }
 let ensureTablesPromise = null;
 async function ensureTables(db) {
@@ -1264,6 +1268,29 @@ async function handleVisit(request, env) {
   return json({ ok: true });
 }
 
+const PAGE_VIEW_PAGES = {
+  sapling: ["home","growth","explorers","forest","dictation","rankings","rewards","more","kindergarten","essay","shop","announcements","tutorial","messages"],
+  magic: ["home","draw","code","sci","gallery","publish","rank","reward","sky","profile","lessons","ann","save","messages"],
+};
+async function handlePageView(request, env) {
+  const body = await readJsonBody(request);
+  const app = appOf(body, null);
+  if (!app || !PAGE_VIEW_PAGES[app]) return err("app 唔正確。", 400);
+  const pages = body && body.pages && typeof body.pages === "object" ? body.pages : {};
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  let total = 0;
+  for (const page of PAGE_VIEW_PAGES[app]) {
+    const n = Math.min(200, Math.max(0, Math.floor(Number(pages[page]) || 0)));
+    if (!n) continue;
+    total += n;
+    await env.DB.prepare(
+      "INSERT INTO page_views (app, page, day, count) VALUES (?, ?, ?, ?) " +
+      "ON CONFLICT(app, page, day) DO UPDATE SET count = count + excluded.count")
+      .bind(app, page, day, n).run();
+  }
+  return json({ ok: true, counted: total });
+}
+
 async function handleAdminStats(request, env) {
   const account = await authenticate(request, env.DB, "sapling");
   if (!account || account.name_key !== ADMIN_NAME_KEY) {
@@ -1283,6 +1310,18 @@ async function handleAdminStats(request, env) {
       "SELECT day, count FROM visits WHERE app = ? ORDER BY day DESC LIMIT 14")
       .bind(app).all();
     const visitRows = visits && visits.results ? visits.results : [];
+    const pv = await env.DB.prepare(
+      "SELECT page, day, count FROM page_views WHERE app = ? AND day >= date('now', '+8 hours', '-13 days') ORDER BY count DESC")
+      .bind(app).all();
+    const pvRows = pv && pv.results ? pv.results : [];
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const pvMap = {};
+    for (const r of pvRows) {
+      if (!pvMap[r.page]) pvMap[r.page] = { page: r.page, today: 0, last14: 0 };
+      pvMap[r.page].last14 += r.count;
+      if (r.day === today) pvMap[r.page].today += r.count;
+    }
+    const pageViews = Object.values(pvMap).sort((a, b) => b.last14 - a.last14);
     out.apps[app] = {
       accounts: users.length,
       active24h: users.filter((u) => now - u.updatedAt < 86400000).length,
@@ -1291,6 +1330,7 @@ async function handleAdminStats(request, env) {
       users,
       visits: visitRows,
       visitsTotal: visitRows.reduce((a, v) => a + v.count, 0),
+      pageViews,
     };
   }
   return json(out);
@@ -2794,6 +2834,7 @@ export async function onRequest(context) {
     if (path === "/api/me" && request.method === "GET") return handleMe(request, env, url);
     if (path === "/api/community" && request.method === "GET") return handleCommunity(request, env, url);
     if (path === "/api/visit" && request.method === "POST") return handleVisit(request, env);
+    if (path === "/api/pageview" && request.method === "POST") return handlePageView(request, env);
     if (path === "/api/sapling-state" && request.method === "GET") return handleSaplingState(request, env);
     if (path === "/api/limited-cat/claim" && request.method === "POST") return handleLimitedCatClaim(request, env);
     if (path === "/api/limited-cat" && request.method === "GET") return handleLimitedCatStatus(request, env);
