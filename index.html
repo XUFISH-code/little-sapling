@@ -6722,6 +6722,10 @@ function feCountGrowth(grade){return grade<=2?3:grade<=4?4:grade<=6?5:6;}
 function feErrTotal(grade){return grade===1?3:grade===2?4:grade===3?5:grade===4?6:grade===5?7:grade===6?8:10;}
 function feCountElite(grade){return feErrTotal(grade);}
 function feMakeQuestions(subject,grade,count,seedOrRandom,section){
+/* 中一文章存喺 grade 7（超越級池 ADV），但用戶／試卷年級中一係 8：
+   唔映射嘅話中一用戶撳找錯練習入口只會彈「暫時冇找錯練習」，
+   成長任務中一卷亦會少咗校對部（2026-12-21 修） */
+if(grade===8)grade=7;
 var groups=fePassageGroups(subject,grade);
 if(!groups.length||count<=0)return [];
 var gi=seedOrRandom==null?Math.floor(Math.random()*groups.length)
