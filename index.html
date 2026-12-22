@@ -28868,7 +28868,7 @@ var SPEAK_SCENES=[
 ];
 function speakState(){
   if(!ui.speak)ui.speak={mode:"chat",scene:"school",line:0,heard:"",score:null,
-    missing:[],listening:false,autoSpeak:true,chat:[],started:false,hint:""};
+    missing:[],listening:false,autoSpeak:true,chat:[],started:false,hint:"",chatMem:null};
   return ui.speak;
 }
 function speakStats(u){
@@ -29079,60 +29079,736 @@ var SPEAK_TOPICS=[
  {id:"animal",label:"🐼 Animals",open:"I love animals! What is your favourite animal?"},
  {id:"dream",label:"🌈 My dream",open:"Let's dream a little. What do you want to be when you grow up?"}
 ];
-var SPEAK_FOLLOW=[
- "That sounds interesting! Can you tell me more?",
- "Wow, really? Why do you like it?",
- "Nice! And what about your friends — do they like it too?",
- "Good sentence! What did you do yesterday?",
- "I see. What are you going to do this weekend?",
- "Great job speaking English! What is your favourite colour?",
- "Lovely. Do you have a pet at home?",
- "Well done! Which subject do you find the hardest at school?"
+/* ---- 自由傾計大腦 v2（2026-12-22 修唔貼題＋重複問題）----
+   舊版用 SPEAK_FOLLOW[chat.length % 8] 輪住問固定問題，唔記用戶答過咩，
+   所以講 football 會問尋日做咩、講 pizza 會問邊科最難、答咗灰色又問顏色。
+   新版 session 內記住：問過嘅問題（唔再問）、用戶講過嘅事實（唔再問返）、
+   而家話題同講咗幾多輪；回覆先接住用戶句入面嘅實體（食物／動物／活動／
+   地點／家人／科目…）先追問相關問題；唔明就承認唔明請佢講多啲，唔亂轉話題；
+   話題講夠先用過渡句轉新話題。仍然係本地規則，唔用雲端 AI，唔改計分。 */
+var SPEAK_ENTITIES=[
+ {topic:"hobby",kind:"activity",items:[
+  ["playing football","football"],["football","football"],["basketball","basketball"],
+  ["badminton","badminton"],["table tennis","table tennis"],["swimming","swimming"],
+  ["swim","swimming"],["drawing","drawing"],["draw","drawing"],["painting","painting"],
+  ["paint","painting"],["reading","reading"],["read books","reading"],["singing","singing"],
+  ["sing","singing"],["dancing","dancing"],["dance","dancing"],["playing the piano","the piano"],
+  ["piano","the piano"],["guitar","the guitar"],["violin","the violin"],["running","running"],
+  ["run","running"],["cycling","cycling"],["riding a bike","riding a bike"],["cooking","cooking"],
+  ["cook","cooking"],["hiking","hiking"],["skating","skating"],["video games","video games"],
+  ["playing games","playing games"],["computer games","computer games"],["chess","chess"],
+  ["magic tricks","magic tricks"],["gardening","gardening"],["fishing","fishing"],
+  ["climbing","climbing"],["jumping rope","jumping rope"],["yoga","yoga"]]},
+ {topic:"food",kind:"food",items:[
+  ["ice cream","ice cream"],["noodles","noodles"],["dumplings","dumplings"],["pizza","pizza"],
+  ["burger","burgers"],["sushi","sushi"],["chicken","chicken"],["rice","rice"],["bread","bread"],
+  ["sandwich","sandwiches"],["cake","cake"],["chocolate","chocolate"],["strawberries","strawberries"],
+  ["strawberry","strawberries"],["apples","apples"],["apple","apples"],["bananas","bananas"],
+  ["banana","bananas"],["oranges","oranges"],["orange","oranges"],["grapes","grapes"],
+  ["watermelon","watermelon"],["soup","soup"],["eggs","eggs"],["egg","eggs"],["fish","fish"],
+  ["shrimp","shrimp"],["vegetables","vegetables"],["milk","milk"],["juice","juice"],["tea","tea"]]},
+ {topic:"animal",kind:"animal",items:[
+  ["cats","cats"],["cat","cats"],["dogs","dogs"],["dog","dogs"],["rabbit","rabbits"],
+  ["panda","pandas"],["bird","birds"],["hamster","hamsters"],["turtle","turtles"],
+  ["horse","horses"],["elephant","elephants"],["lion","lions"],["monkey","monkeys"],
+  ["duck","ducks"],["penguin","penguins"],["butterfly","butterflies"],["goldfish","goldfish"],
+  ["spider","spiders"],["snake","snakes"],["frog","frogs"],["bear","bears"],["puppy","puppies"],["kitten","kittens"]]},
+ {topic:"family",kind:"family",items:[
+  ["grandmother","your grandma"],["grandma","your grandma"],["grandfather","your grandpa"],
+  ["grandpa","your grandpa"],["mother","your mum"],["mum","your mum"],["mom","your mum"],
+  ["father","your dad"],["dad","your dad"],["sister","your sister"],["brother","your brother"],
+  ["parents","your parents"],["cousin","your cousin"],["aunt","your aunt"],["uncle","your uncle"],
+  ["family","your family"]]},
+ {topic:"place",kind:"place",items:[
+  ["the beach","the beach"],["beach","the beach"],["the park","the park"],["park","the park"],
+  ["the zoo","the zoo"],["zoo","the zoo"],["the library","the library"],["library","the library"],
+  ["the museum","the museum"],["museum","the museum"],["the market","the market"],
+  ["supermarket","the supermarket"],["the playground","the playground"],["playground","the playground"],
+  ["the mountain","the mountain"],["mountain","the mountain"],["the sea","the sea"],
+  ["the cinema","the cinema"],["cinema","the cinema"],["the garden","the garden"],
+  ["hong kong","Hong Kong"],["school","school"],["home","home"]]},
+ {topic:"school",kind:"subject",items:[
+  ["english","English"],["maths","Maths"],["math","Maths"],["chinese","Chinese"],
+  ["science","Science"],["music","Music"],["art","Art"],["physical education","PE"],
+  ["computer","Computer"],["history","History"],["geography","Geography"],["general studies","General Studies"]]},
+ {topic:"dream",kind:"job",items:[
+  ["teacher","a teacher"],["doctor","a doctor"],["nurse","a nurse"],["police officer","a police officer"],
+  ["policeman","a police officer"],["policewoman","a police officer"],["firefighter","a firefighter"],
+  ["scientist","a scientist"],["artist","an artist"],["singer","a singer"],["chef","a chef"],
+  ["pilot","a pilot"],["farmer","a farmer"],["vet","a vet"],["engineer","an engineer"],
+  ["football player","a football player"],["dancer","a dancer"],["writer","a writer"]]},
+ {topic:"colour",kind:"colour",items:[
+  ["red","red"],["blue","blue"],["green","green"],["yellow","yellow"],["pink","pink"],
+  ["purple","purple"],["orange","orange"],["black","black"],["white","white"],["grey","grey"],
+  ["gray","grey"],["brown","brown"],["gold","gold"],["silver","silver"]]}
 ];
+var SPEAK_TOPIC_LABEL={hobby:"your hobbies",school:"school",food:"food",family:"your family",
+ animal:"animals",dream:"your dream",place:"places you go",colour:"colours",day:"your day"};
+function speakMem(st){
+  if(!st.chatMem)st.chatMem={asked:{},facts:{},dims:{},topic:null,topicTurns:0,
+    usedTopics:{},pending:null,greeted:false,askedHow:false,lastEntity:null,hints:{},unknown:0};
+  return st.chatMem;
+}
+function speakQKey(q){return String(q||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+function speakCap(s){s=String(s||"");return s?s.charAt(0).toUpperCase()+s.slice(1):s;}
+function speakFindEntities(low){
+  var found=[],seen={};
+  SPEAK_ENTITIES.forEach(function(g){
+    g.items.forEach(function(it){
+      var re=new RegExp("\\b"+it[0].replace(/ /g,"\\s+")+"\\b");
+      var m=re.exec(low);
+      if(m&&!seen[g.topic+":"+it[1]]){
+        seen[g.topic+":"+it[1]]=1;
+        found.push({topic:g.topic,kind:g.kind,label:it[1],at:m.index,len:it[0].length});
+      }
+    });
+  });
+  /* 句子入面出現得前、又長啲嘅實體優先（例如 playing football 唔好俾 football 蓋過） */
+  found.sort(function(a,b){return a.at-b.at||b.len-a.len;});
+  var out=[],used={};
+  found.forEach(function(e){
+    if(used[e.topic+":"+e.label])return;
+    /* 同位置重疊嘅短詞唔重複入（football 同 playing football） */
+    for(var i=0;i<out.length;i++)
+      if(Math.abs(out[i].at-e.at)<=8&&out[i].topic===e.topic)return;
+    used[e.topic+":"+e.label]=1;out.push(e);
+  });
+  return out;
+}
+function speakMarkDims(mem,text,ent){
+  if(!ent)return;
+  var low=text.toLowerCase(),base=ent.topic+":"+ent.label+":";
+  if(/\b(every|always|usually|often|sometimes|once|twice|daily|weekly|weekends?|saturdays?|sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?)\b/.test(low))mem.dims[base+"freq"]=1;
+  if(/\bwith (my|a|the|some)\b/.test(low))mem.dims[base+"who"]=1;
+  if(/\b(at|in) (home|school|the park|the beach|the library|the zoo|the garden|the playground|a restaurant)\b/.test(low))mem.dims[base+"where"]=1;
+  if(/\bbecause\b/.test(low))mem.dims[base+"why"]=1;
+  if(/\b(yesterday|today|tomorrow|last night|last week|this morning)\b/.test(low))mem.dims[base+"when"]=1;
+  if(ent.kind==="animal"&&/\b(red|blue|green|yellow|pink|purple|orange|black|white|grey|gray|brown|golden)\b/.test(low))mem.dims[base+"colour"]=1;
+  if(/\b(makes?|cooks?|buys?)\b.*\bfor me\b/.test(low)||/\bmy (mum|mom|mother|dad|father|grandma)\b.*\b(makes?|cooks?)\b/.test(low))mem.dims[base+"maker"]=1;
+}
+function speakCandidates(mem,ent){
+  if(!ent)return [];
+  var x=ent.label,X=speakCap(x),base=ent.topic+":"+x+":";
+  function c(dim,q,kind){return mem.dims[base+dim]?null:{id:base+dim,q:q,pending:{kind:kind||dim,topic:ent.topic,entity:x}};}
+  var list=[];
+  if(ent.topic==="hobby")list=[
+    c("why","Why do you like "+x+"?","why"),
+    c("freq","How often do you do "+x+" — every day or every week?","freq"),
+    c("who","Who do you do "+x+" with?","who"),
+    c("where","Where do you do "+x+"?","where"),
+    c("best","What is the best part of "+x+" for you?","best"),
+    c("teach","Can you teach me a little about "+x+"?","teach"),
+    c("start","When did you start "+x+"?","when"),
+    c("next","What do you want to learn next in "+x+"?","next")];
+  else if(ent.topic==="food")list=[
+    c("why","Why do you like "+x+"?","why"),
+    c("taste","How does "+x+" taste — sweet, soft or crispy?","taste"),
+    c("where","Do you eat "+x+" at home or at school?","where"),
+    c("maker","Who makes "+x+" for you?","maker"),
+    c("freq","How often do you eat "+x+"?","freq"),
+    c("drink","What do you like to drink with "+x+"?","drink"),
+    c("cook","Can you help make "+x+" at home?","yesno"),
+    c("when","When do you like eating "+x+" — for lunch or for dinner?","when")];
+  else if(ent.topic==="animal")list=[
+    c("why","Why do you like "+x+"?","why"),
+    c("colour","What colour is it?","colour"),
+    c("name","What is its name?","name"),
+    c("sleep","Where does it sleep?","where"),
+    c("eat","What does it like to eat?","eat"),
+    c("play","What do you like doing with it?","play"),
+    c("sound","What sound does it make? Can you show me in English?","sound")];
+  else if(ent.topic==="family")list=[
+    c("together","What do you like doing with "+x+"?","together"),
+    c("where","Where do you like going with "+x+"?","where"),
+    c("kind","Tell me one thing about "+x+".","tell"),
+    c("when","When do you spend time with "+x+"?","when"),
+    c("help","How does "+x+" help you?","help")];
+  else if(ent.topic==="place")list=[
+    c("do","What did you do at "+x+"?","do"),
+    c("who","Who went to "+x+" with you?","who"),
+    c("best","What was the best part at "+x+"?","best"),
+    c("again","Do you want to go to "+x+" again?","again"),
+    c("how","How did you go to "+x+" — by bus, by train or on foot?","how")];
+  else if(ent.topic==="school")list=[
+    c("why","Why do you like "+x+"?","why"),
+    c("easy","Is "+x+" easy or a little hard for you?","easy"),
+    c("learn","What new thing did you learn in "+x+"?","learn"),
+    c("teacher","What is your "+x+" teacher like?","teacher"),
+    c("next","What do you want to learn next in "+x+"?","next")];
+  else if(ent.topic==="dream")list=[
+    c("why","Why do you want to be "+x+"?","why"),
+    c("help","Who do you want to help as "+x+"?","help"),
+    c("study","What should you study hard to be "+x+"?","study"),
+    c("where","Where does "+x+" work?","where"),
+    c("first","What is the first thing you will do as "+x+"?","first")];
+  else if(ent.topic==="colour")list=[
+    c("where","Where can you see "+x+" around you?","where"),
+    c("wear","Do you have "+x+" clothes or a "+x+" bag?","yesno"),
+    c("draw","What do you like drawing with "+x+"?","draw")];
+  return list.filter(Boolean);
+}
+function speakPick(mem,cands){
+  for(var i=0;i<cands.length;i++){
+    if(!cands[i])continue;
+    var k=speakQKey(cands[i].q);
+    if(!mem.asked[k]){mem.asked[k]=1;mem.pending=cands[i].pending||null;return cands[i].q;}
+  }
+  return null;
+}
+function speakTopicOpenQ(mem,topic){
+  var f=mem.facts;
+  var opens={
+   hobby:f.hobby?["You told me you like "+f.hobby+". What else do you like doing?",
+                  "What new hobby do you want to try?"]
+                 :["What do you like doing in your free time?",
+                  "Do you like drawing, reading or playing sports?",
+                  "What do you like doing after school?"],
+   school:f.subject?["You told me your favourite subject is "+f.subject+". What do you like doing at school?",
+                     "Who is your best friend at school?"]
+                   :["What is your favourite subject at school?",
+                     "What do you like doing at school?",
+                     "What is the happiest part of your school day?"],
+   food:f.food?["You told me your favourite food is "+f.food+". What food did you eat today?",
+                "What food do you want to try one day?"]
+              :["What food do you like best?",
+                "What did you eat for lunch today?",
+                "What food smells yummy to you?"],
+   family:f.family?["You told me about "+f.family+". What do you like doing together at home?",
+                    "What do you like doing with your family on Sundays?"]
+                  :["Who do you live with?",
+                    "What do you like doing with your family?",
+                    "Who cooks yummy food at home?"],
+   animal:f.pet?["You told me about your "+f.pet+". What does it like doing?",
+                 "What other animal do you like?"]
+               :["What is your favourite animal?",
+                 "Do you have a pet at home?",
+                 "Which animal can run very fast?"],
+   dream:f.dream?["You told me you want to be "+f.dream+". What are you learning for your dream?",
+                  "What is another job you think is interesting?"]
+                :["What do you want to be when you grow up?",
+                  "What job do you think is interesting?",
+                  "Do you want to help people, animals or nature?"],
+   place:["Where do you like going on Sundays?",
+          "What place in Hong Kong do you want to visit?"],
+   colour:f.colour?["You told me you like "+f.colour+". Where can you see "+f.colour+" at home?",
+                    "What colour is your school bag?"]
+                  :["What is your favourite colour?",
+                    "What colour is your school bag?"],
+   day:["What did you do yesterday?",
+        "What are you going to do this weekend?",
+        "What was the happiest thing today?"]
+  };
+  var list=(opens[topic]||opens.day).map(function(q){
+    return {id:"open:"+topic,q:q,pending:{kind:"open",topic:topic,entity:null}};});
+  return speakPick(mem,list);
+}
+function speakTransition(mem,ack){
+  var order=["hobby","food","animal","school","family","place","dream","colour","day"];
+  var fresh=order.filter(function(t){return !mem.usedTopics[t]&&t!==mem.topic;});
+  if(!fresh.length){mem.usedTopics={};fresh=order.filter(function(t){return t!==mem.topic;});}
+  for(var i=0;i<fresh.length;i++){
+    var q=speakTopicOpenQ(mem,fresh[i]);
+    if(q){
+      mem.topic=fresh[i];mem.topicTurns=0;mem.usedTopics[fresh[i]]=1;
+      return (ack?ack+" ":"")+"Now let's talk about "+SPEAK_TOPIC_LABEL[fresh[i]]+". "+q;
+    }
+  }
+  mem.pending=null;
+  return (ack?ack+" ":"")+"We talked about many things today. Which topic do you like best?";
+}
+function speakTopicOpen(st,t){
+  var mem=speakMem(st);
+  if(mem.topic===t.id&&st.chat.length){
+    var ent=mem.lastEntity&&mem.lastEntity.topic===t.id?mem.lastEntity:null;
+    var q=ent?speakPick(mem,speakCandidates(mem,ent)):null;
+    if(!q)q=speakTopicOpenQ(mem,t.id);
+    if(q)return "We are already talking about "+SPEAK_TOPIC_LABEL[t.id]+". "+q;
+    return speakTransition(mem,"We talked a lot about "+SPEAK_TOPIC_LABEL[t.id]+".");
+  }
+  var intro={hobby:"Great! Tell me about your hobbies. ",school:"Let's talk about school. ",
+    food:"Yummy topic! ",family:"Tell me about your family. ",animal:"I love animals! ",
+    dream:"Let's dream a little. "}[t.id]||"";
+  mem.topic=t.id;mem.topicTurns=0;mem.usedTopics[t.id]=1;
+  var q2=speakTopicOpenQ(mem,t.id);
+  if(!q2)return speakTransition(mem,"We talked about "+SPEAK_TOPIC_LABEL[t.id]+" already.");
+  return intro+q2;
+}
+function speakHintText(st){
+  var mem=speakMem(st),p=mem.pending;
+  var byKind={why:"I like it because it is fun.",freq:"I do it every Saturday.",
+    who:"I do it with my friends.",where:"I do it at the park.",colour:"It is grey and white.",
+    name:"Its name is Mimi.",taste:"It is sweet and soft.",maker:"My mum makes it for me.",
+    together:"We play games together.",do:"I played and ate yummy food.",easy:"It is a little hard, but I try my best.",
+    learn:"I learned some new words.",help:"I want to help children.",study:"I should study English and Science.",
+    yesno:"Yes, I do. / No, I do not.",open:"I like … because …",best:"The best part is …",
+    teach:"First, you … Then, you …",again:"Yes, I want to go again because it is fun.",
+    how:"I went there by bus.",eat:"It likes eating fish.",play:"We play together at home.",
+    drink:"I like drinking juice with it.",when:"I do it on Sundays.",next:"I want to learn more words.",
+    start:"I started last year.",sleep:"It sleeps on my bed.",sound:"It says meow!",
+    teacher:"My teacher is kind.",first:"First, I will help people.",draw:"I draw flowers with it."};
+  var topicHint={hobby:"I like playing football with my friends.",school:"My favourite subject is English.",
+    food:"My favourite food is pizza.",family:"I live with my mum, my dad and my sister.",
+    animal:"My favourite animal is a cat.",dream:"I want to be a teacher when I grow up.",
+    place:"Yesterday I went to the park with my family.",colour:"My favourite colour is blue.",
+    day:"Yesterday I went to the park."};
+  var hints=[];
+  if(p&&p.kind==="open"&&mem.topic&&topicHint[mem.topic])hints.push(topicHint[mem.topic]);
+  if(p&&byKind[p.kind])hints.push(byKind[p.kind]);
+  if(mem.topic&&topicHint[mem.topic])hints.push(topicHint[mem.topic]);
+  hints.push("I like it because it is fun.","Yesterday I went to the park with my family.",
+    "My favourite subject is English.","I want to be a teacher when I grow up.");
+  for(var i=0;i<hints.length;i++)
+    if(!mem.hints[hints[i]]){mem.hints[hints[i]]=1;return hints[i];}
+  mem.hints={};mem.hints[hints[0]]=1;return hints[0];
+}
 function speakBrain(raw,u,st){
   var text=String(raw||"").trim(),low=text.toLowerCase();
-  var fix=speakCorrect(text),reply="";
-  var name=u?u.name:"friend";
-  if(/[\u3400-\u9fff]/.test(text)){
-    reply="I can see some Chinese there. Let's try in English together! "+
-      "You can start with: \"I like …\", \"I want …\" or \"My favourite … is …\". "+
-      "What do you want to tell me?";
-  }else if(/\b(hello|hi|hey|good morning|good afternoon)\b/.test(low)){
-    reply="Hello, "+name+"! Nice to chat with you. How are you today?";
-  }else if(/how are you/.test(low)){
-    reply="I am great, thank you! I love chatting in English. And how are you?";
-  }else if(/your name|who are you/.test(low)){
-    reply="I am Sapling, your English chat friend. What is your name?";
-  }else if(/my name is/.test(low)){
-    reply="Nice to meet you! That is a lovely name. How old are you?";
-  }else if(/\bi am \d+/.test(low)||/years old/.test(low)){
-    reply="Great! And what grade are you in at school?";
-  }else if(/primary|grade|form one|p\.?\d/.test(low)){
-    reply="Wonderful. What is your favourite subject at school?";
-  }else if(/favourite (subject|food|colour|color|animal)|i like|i love/.test(low)){
-    reply=SPEAK_FOLLOW[st.chat.length%SPEAK_FOLLOW.length];
-  }else if(/\b(football|basketball|swim|drawing|reading|singing|dancing|piano|games?)\b/.test(low)){
-    reply="That is a great hobby! How often do you do it — every day or every week?";
-  }else if(/\b(cat|dog|rabbit|panda|bird|fish|hamster)\b/.test(low)){
-    reply="How cute! Can you tell me what it looks like? What colour is it?";
-  }else if(/\b(rice|noodles|pizza|burger|apple|banana|chicken|egg|milk|juice)\b/.test(low)){
-    reply="Yummy! Do you eat it at home or at school?";
-  }else if(/\b(mother|father|mum|mom|dad|sister|brother|family)\b/.test(low)){
-    reply="Family is important. What do you like doing with your family?";
-  }else if(/want to be|dream|teacher|doctor|police|firefighter|scientist|artist/.test(low)){
-    reply="That is a wonderful dream! Why do you want to do that job?";
-  }else if(/thank/.test(low)){
-    reply="You are welcome! You are speaking very well. Shall we keep chatting?";
-  }else if(/\b(bye|goodbye|see you)\b/.test(low)){
-    reply="Goodbye, "+name+"! Great chatting today. Come back and practise again soon!";
-  }else if(/\?$/.test(text)){
-    reply="Good question! I think the answer is yes — and I would love to hear your idea too. What do you think?";
-  }else if(speakWords(text).length<=2){
-    reply="Good try! Can you make a longer sentence? For example: \"I like it because it is fun.\"";
-  }else{
-    reply=SPEAK_FOLLOW[(st.chat.length+3)%SPEAK_FOLLOW.length];
+  var fix=speakCorrect(text),mem=speakMem(st),f=mem.facts;
+  var name=f.name||(u?u.name:"friend");
+  var ents=speakFindEntities(low);
+  var ent=ents[0]||null;
+  /* 形容詞顏色唔好搶名詞（grey cat 係貓，唔係顏色話題）；
+     工作詞要真係講夢想先算（my teacher is kind 唔係想做老師）；
+     home/school 呢啲地點唔好搶其他實體 */
+  if(ent&&ent.topic==="colour"&&ents.length>1&&!/favou?rite colou?r/.test(low))
+    ent=ents.filter(function(e){return e.topic!=="colour";})[0]||ent;
+  if(ent&&ent.topic==="dream"&&!/want to be|dream|when i grow up|job/.test(low)){
+    var altEnt=ents.filter(function(e){return e.topic!=="dream";})[0];
+    ent=altEnt||null;
   }
-  return {reply:reply,fix:fix};
+  if(ent&&ent.topic==="place"&&(ent.label==="home"||ent.label==="school")&&ents.length>1)
+    ent=ents.filter(function(e){return e!==ent;})[0]||ent;
+  if(mem.pending&&mem.pending.entity){
+    var sameTopic=ents.filter(function(e){return e.topic===mem.pending.topic;})[0];
+    if(sameTopic&&ent&&ent.topic!==mem.pending.topic&&
+       !/favou?rite|i have|i want to be|yesterday i went/.test(low))ent=sameTopic;
+  }
+  /* 食物入面嘅 fish 唔好當動物；有食物實體時動物 fish 讓路 */
+  if(ent&&ent.topic==="animal"&&ent.label==="goldfish"===false&&ents.some(function(e){return e.topic==="food";})&&/\b(eat|ate|like|love|favourite|favorite)\b/.test(low)){
+    var fe=ents.filter(function(e){return e.topic==="food";})[0];if(fe)ent=fe;
+  }
+  function done(reply){return {reply:reply,fix:fix};}
+  function follow(ack,e){
+    e=e||ent;
+    if(e){mem.lastEntity=e;speakMarkDims(mem,text,e);}
+    if(mem.topicTurns>=5)return done(speakTransition(mem,ack));
+    var q=e?speakPick(mem,speakCandidates(mem,e)):null;
+    if(q)return done(ack+" "+q);
+    if(e&&mem.topic===e.topic)return done(speakTransition(mem,ack));
+    var q2=mem.topic?speakTopicOpenQ(mem,mem.topic):null;
+    if(q2)return done(ack+" "+q2);
+    return done(speakTransition(mem,ack));
+  }
+  function setTopic(e){
+    if(!e)return;
+    if(mem.topic!==e.topic){mem.topic=e.topic;mem.topicTurns=1;mem.usedTopics[e.topic]=1;}
+    else mem.topicTurns++;
+  }
+  /* 中文：認得嘅詞俾英文講法，唔認得就請佢試英文，講法唔重複 */
+  if(/[\u3400-\u9fff]/.test(text)){
+    var zhMap=[["貓","cat"],["狗","dog"],["足球","football"],["籃球","basketball"],["游水","swimming"],
+      ["畫畫","drawing"],["睇書","reading"],["唱歌","singing"],["跳舞","dancing"],["學校","school"],
+      ["媽媽","my mum"],["爸爸","my dad"],["妹妹","my sister"],["姐姐","my sister"],["哥哥","my brother"],
+      ["弟弟","my brother"],["公園","the park"],["海灘","the beach"],["披薩","pizza"],["薄餅","pizza"],
+      ["麵","noodles"],["飯","rice"],["蘋果","apples"],["香蕉","bananas"],["老師","a teacher"],
+      ["醫生","a doctor"],["開心","happy"],["鍾意","like"],["喜歡","like"]];
+    for(var zi=0;zi<zhMap.length;zi++){
+      if(text.indexOf(zhMap[zi][0])>=0){
+        var w=zhMap[zi][1];
+        var qz=speakPick(mem,[{id:"zh:"+w,q:"Can you make an English sentence with \""+w+"\"?",
+          pending:{kind:"open",topic:mem.topic,entity:null}},
+          {id:"zh2:"+w,q:"Try saying: \"I like "+w+".\" Can you say it?",
+          pending:{kind:"open",topic:mem.topic,entity:null}}]);
+        return done("I can see some Chinese there. \""+zhMap[zi][0]+"\" is \""+w+"\" in English. "+
+          (qz||"Let's keep chatting in English together!"));
+      }
+    }
+    var qz2=speakPick(mem,[
+      {id:"zh-a",q:"What do you want to tell me? You can start with \"I like …\".",pending:{kind:"open",topic:mem.topic,entity:null}},
+      {id:"zh-b",q:"Can you try one short English sentence? For example: \"I am happy today.\"",pending:{kind:"open",topic:mem.topic,entity:null}},
+      {id:"zh-c",q:"Which word is hard? Tell me, and we can learn it together.",pending:{kind:"open",topic:mem.topic,entity:null}}]);
+    return done("Let's try in English together! "+(qz2||"Tell me one thing about your day in English."));
+  }
+  if(/\b(bye|goodbye|see you)\b/.test(low)){
+    mem.pending=null;
+    var sum=f.hobby?" I remember you like "+f.hobby+".":f.food?" I remember your favourite food is "+f.food+".":
+      f.pet?" Say hello to your "+f.pet+" for me!":"";
+    return done("Goodbye, "+name+"! Great chatting today."+sum+" Come back and practise again soon!");
+  }
+  if(/\b(hello|hi|hey|good morning|good afternoon|good evening)\b/.test(low)&&speakWords(text).length<=6){
+    if(mem.greeted){
+      var back=mem.lastEntity?" We were talking about "+mem.lastEntity.label+".":
+        mem.topic?" We were talking about "+SPEAK_TOPIC_LABEL[mem.topic]+".":"";
+      var qh=mem.lastEntity?speakPick(mem,speakCandidates(mem,mem.lastEntity)):null;
+      if(!qh&&mem.topic)qh=speakTopicOpenQ(mem,mem.topic);
+      return done("Hello again, "+name+"!"+back+(qh?" "+qh:" What do you want to tell me?"));
+    }
+    mem.greeted=true;mem.askedHow=true;
+    mem.asked[speakQKey("How are you today?")]=1;
+    mem.pending={kind:"feeling",topic:"day",entity:null};
+    return done("Hello, "+name+"! Nice to chat with you. How are you today?");
+  }
+  if(/how are you/.test(low)){
+    if(mem.askedHow){
+      var qh2=speakPick(mem,[{id:"doing",q:"What are you doing today?",pending:{kind:"open",topic:"day",entity:null}},
+        {id:"happy-thing",q:"What is one happy thing today?",pending:{kind:"open",topic:"day",entity:null}}]);
+      return done("I am still great, thank you!"+(f.feeling?" Last time you said you were "+f.feeling+".":"")+
+        (qh2?" "+qh2:""));
+    }
+    mem.askedHow=true;mem.asked[speakQKey("And how are you?")]=1;
+    mem.pending={kind:"feeling",topic:"day",entity:null};
+    return done("I am great, thank you! I love chatting in English. And how are you?");
+  }
+  if(/\b(i don'?t know|i do not know|no idea|not sure)\b/.test(low)){
+    var p=mem.pending,help={
+      why:"You can say: \"I like it because it is fun.\" Is it fun or yummy for you?",
+      freq:"You can say \"every day\" or \"every week\". Which one is true for you?",
+      where:"You can say \"at home\", \"at school\" or \"at the park\". Which place?",
+      who:"You can say \"with my friends\" or \"with my family\". Who is with you?",
+      colour:"You can say \"It is grey\" or \"It is white\". What colour do you see?",
+      easy:"You can say \"It is easy\" or \"It is a little hard\". Which one?",
+      taste:"You can say \"It is sweet\" or \"It is crispy\". How does it taste?",
+      name:"You can say: \"Its name is Mimi.\" What name do you like?",
+      open:"You can start with \"I like …\" or \"Yesterday I …\". What do you like?"};
+    var hq=help[p?p.kind:"open"]||help.open;
+    if(!mem.asked[speakQKey(hq)]){
+      mem.asked[speakQKey(hq)]=1;
+      return done("That is okay, take your time. "+hq);
+    }
+    return done(speakTransition(mem,"That is okay. Let's talk about something easier."));
+  }
+  /* 用戶問問題：真係答，唔知就講唔知，唔好亂答 yes */
+  if(/\?\s*$/.test(text)||/^(what|why|where|when|who|how|can|do|does|is|are)\b/.test(low)){
+    var favQ=low.match(/your favou?rite (food|colour|color|subject|animal|hobby|sport)/);
+    if(favQ){
+      var mine={food:"pizza",colour:"green, like my leaves",color:"green, like my leaves",
+        subject:"English, because I can chat with you",animal:"cats, because they are soft and cute",
+        hobby:"reading stories",sport:"swimming"}[favQ[1]];
+      var key=favQ[1]==="color"?"colour":favQ[1];
+      if(f[key])return done("My favourite "+favQ[1]+" is "+mine+". You told me yours is "+f[key]+
+        ". "+(speakPick(mem,speakCandidates(mem,ent||{topic:key==="colour"?"colour":key==="sport"?"hobby":key,
+          kind:key,label:f[key]}))||"Tell me more about it!"));
+      var qq=speakPick(mem,[{id:"fav:"+key,q:"What is your favourite "+favQ[1]+"?",
+        pending:{kind:"open",topic:key==="colour"?"colour":key,entity:null}}]);
+      return done("My favourite "+favQ[1]+" is "+mine+"."+(qq?" "+qq:""));
+    }
+    if(/your name|who are you/.test(low)){
+      if(f.name)return done("I am Sapling, your English chat friend. And I remember you are "+f.name+
+        ". What do you like doing after school?");
+      var qn=speakPick(mem,[{id:"your-name",q:"What is your name?",pending:{kind:"name",topic:"day",entity:null}}]);
+      return done("I am Sapling, your English chat friend."+(qn?" "+qn:""));
+    }
+    if(/how old are you/.test(low)){
+      if(f.age)return done("I am a little sapling, so I do not have an age like you. You told me you are "+
+        f.age+". What grade are you in?".replace("What grade are you in?",
+          f.grade?"What do you like doing at school?":"What grade are you in?"));
+      var qa=speakPick(mem,[{id:"your-age",q:"How old are you?",pending:{kind:"age",topic:"day",entity:null}}]);
+      return done("I am a little sapling, so I do not have an age like you."+(qa?" "+qa:""));
+    }
+    if(/where do you live/.test(low))
+      return done("I live in this app, in a green forest. Where do you live — near school or far from school?");
+    if(/\bdo you like\b/.test(low)&&ent){
+      setTopic(ent);
+      var likeAns={food:"Yes! "+speakCap(ent.label)+" sounds yummy to me.",
+        animal:"Yes! "+speakCap(ent.label)+" are so cute.",
+        hobby:"Yes! "+speakCap(ent.label)+" sounds fun.",
+        school:"Yes! "+ent.label+" helps us learn new things.",
+        colour:"Yes! "+speakCap(ent.label)+" is a pretty colour."}[ent.topic]||
+        "Yes, I like "+ent.label+".";
+      if(f.dislike===ent.label)return done(likeAns+" You told me you do not like "+ent.label+
+        ". What do you like instead?");
+      var qlike="Do you like "+ent.label+" too?";
+      mem.asked[speakQKey(qlike)]=1;
+      mem.pending={kind:"yesno",topic:ent.topic,entity:ent.label};
+      mem.lastEntity=ent;
+      return done(likeAns+" "+qlike);
+    }
+    if(/\bcan you\b/.test(low)&&ent){
+      setTopic(ent);
+      var qcan="Can you do "+ent.label+" well?";
+      mem.asked[speakQKey(qcan)]=1;
+      mem.pending={kind:"yesno",topic:ent.topic,entity:ent.label};
+      mem.lastEntity=ent;
+      return done("I am a little sapling, so I cannot do "+ent.label+" yet. But I love hearing about it! "+qcan);
+    }
+    if(/^why\b/.test(low)&&mem.lastEntity){
+      return follow("Good question! Many children like "+mem.lastEntity.label+
+        " because it is fun. That is my idea.",mem.lastEntity);
+    }
+    var kw=speakWords(text).filter(function(w){
+      return w.length>=4&&"what why where when who how can you your yours does this that with about there their would could should".indexOf(w)<0;})[0];
+    if(ent){setTopic(ent);return follow("Good question about "+ent.label+"! I am not sure, but I want to learn with you.",ent);}
+    return done("Good question! I am not sure about that yet."+
+      (kw?" Can you tell me more about \""+kw+"\"?":" Can you tell me a little more?"));
+  }
+  /* 事實句：記低，之後唔再問返 */
+  var mName=low.match(/my name is ([a-z]+)/);
+  if(mName){
+    f.name=speakCap(mName[1]);name=f.name;
+    if(f.age)return follow("Nice to meet you, "+name+"! I remember you are "+f.age+".",
+      mem.lastEntity);
+    var qage=speakPick(mem,[{id:"age",q:"How old are you, "+name+"?",pending:{kind:"age",topic:"day",entity:null}}]);
+    return done("Nice to meet you, "+name+"! That is a lovely name."+(qage?" "+qage:""));
+  }
+  var ageWords={three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16};
+  var mAge=low.match(/\bi am (\d{1,2})\b/)||low.match(/\bi'?m (\d{1,2})\b/);
+  if(!mAge){var mw=low.match(/\bi am (three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen)\b/);
+    if(mw)mAge=[mw[0],String(ageWords[mw[1]])];}
+  if(mAge&&(+mAge[1]>=3&&+mAge[1]<=18)){
+    f.age=mAge[1]+" years old";
+    if(f.grade)return done(speakTransition(mem,"Great, you are "+f.age+"."));
+    var qg=speakPick(mem,[{id:"grade",q:"What grade are you in at school?",pending:{kind:"grade",topic:"school",entity:null}}]);
+    return done("Great, you are "+f.age+"."+(qg?" "+qg:""));
+  }
+  var mGrade=low.match(/\b(primary|grade|form) ?(one|two|three|four|five|six|\d)\b/)||
+    low.match(/\bp\.? ?([1-6])\b/);
+  if(mGrade&&/\b(primary|grade|form|student|school|in p)\b/.test(low)){
+    f.grade=mGrade[0];
+    mem.topic="school";mem.topicTurns=1;mem.usedTopics.school=1;
+    if(f.subject)return follow("Wonderful. You are in "+f.grade+", and your favourite subject is "+f.subject+".",
+      {topic:"school",kind:"subject",label:f.subject});
+    var qs=speakPick(mem,[{id:"fav-subject",q:"What is your favourite subject at school?",
+      pending:{kind:"open",topic:"school",entity:null}}]);
+    return done("Wonderful, you are in "+f.grade+"."+(qs?" "+qs:""));
+  }
+  var mFav=low.match(/favou?rite (food|colour|color|subject|animal|hobby|sport) is ([a-z ]+?)(?:\.|!|,| because|$)/);
+  if(mFav){
+    var fkey=mFav[1]==="color"?"colour":mFav[1];
+    var fval=mFav[2].trim().replace(/^the /,"");
+    var fent=ents.filter(function(e){return e.topic===fkey||(fkey==="sport"&&e.topic==="hobby");})[0]||ent;
+    if(fent)fval=fent.label;
+    f[fkey]=fval;
+    if(fkey==="animal")f.pet=fval;
+    if(fkey==="hobby"||fkey==="sport")f.hobby=fval;
+    setTopic(fent||{topic:fkey});
+    var ackFav={food:speakCap(fval)+" is your favourite food. Yummy!",
+      colour:speakCap(fval)+" is a pretty colour!",
+      subject:speakCap(fval)+" is your favourite subject. Great choice!",
+      animal:speakCap(fval)+" are your favourite animals. How cute!",
+      hobby:speakCap(fval)+" sounds like a fun hobby!",
+      sport:speakCap(fval)+" sounds like a fun sport!"}[fkey]||("I see, "+fval+" is your favourite.");
+    return follow(ackFav,fent);
+  }
+  /* 感受 */
+  var feel=low.match(/\b(i am|i'?m|i feel|feeling) (very |so )?(happy|sad|tired|hungry|angry|excited|scared|sick|fine|good|great|okay|ok)\b/)||
+    (mem.pending&&mem.pending.kind==="feeling"?low.match(/\b(happy|sad|tired|hungry|angry|excited|scared|sick|fine|good|great|okay|ok)\b/):null);
+  if(feel&&!ent){
+    var fv=feel[feel.length-1];f.feeling=fv;mem.topic="day";mem.topicTurns++;
+    if(/sad|scared/.test(fv))return done("I am sorry you feel "+fv+". I am here with you. "+
+      (speakPick(mem,[{id:"feel-help",q:"What makes you feel better — a hug, music or a story?",
+        pending:{kind:"open",topic:"day",entity:null}}])||"Tell me more, I am listening."));
+    if(/tired|sick/.test(fv))return done("Oh no, you feel "+fv+". Please rest and drink some water. "+
+      (speakPick(mem,[{id:"feel-rest",q:"Did you sleep well last night?",
+        pending:{kind:"yesno",topic:"day",entity:null}}])||"Take care of yourself."));
+    if(fv==="hungry"){mem.topic="food";mem.usedTopics.food=1;
+      return done("You are hungry! "+(speakTopicOpenQ(mem,"food")||"What yummy food do you want?"));}
+    return done("I am glad you feel "+fv+"! "+
+      (speakPick(mem,[{id:"feel-why",q:"What made you feel "+fv+" today?",
+        pending:{kind:"open",topic:"day",entity:null}},
+        {id:"feel-do",q:"What fun thing will you do today?",
+        pending:{kind:"open",topic:"day",entity:null}}])||"Tell me one happy thing about today."));
+  }
+  /* 唔鍾意 */
+  if(/\b(don'?t|do not|doesn'?t|hate|dislike|not) (like|love|enjoy)\b/.test(low)||/\bhate\b/.test(low)){
+    if(!ent){
+      var dm=low.match(/(?:like|love|enjoy|hate) ([a-z]+)/);
+      if(dm)ent={topic:mem.topic||"hobby",kind:"thing",label:dm[1]};
+    }
+    if(ent){
+      f.dislike=ent.label;setTopic(ent);
+      var alt=speakPick(mem,[{id:"instead:"+ent.topic,
+        q:"What do you like instead of "+ent.label+"?",
+        pending:{kind:"open",topic:ent.topic,entity:null}}]);
+      return done("Okay, you do not like "+ent.label+". Thank you for telling me."+
+        (alt?" "+alt:" "+speakTransition(mem,"")));
+    }
+  }
+  /* 短答覆／接住上一條問題：用 pending 脈絡理解，唔好當新話題亂跳。
+     用戶主動講新事實（I like…／I have…／favourite…／I want to be…）就唔入呢度。 */
+  var words=speakWords(text),p2=mem.pending;
+  if(/\bthank/.test(low)&&words.length<=5){
+    var qt0=mem.lastEntity?speakPick(mem,speakCandidates(mem,mem.lastEntity)):null;
+    if(!qt0&&mem.topic)qt0=speakTopicOpenQ(mem,mem.topic);
+    return done("You are welcome, "+name+"! You are speaking very well."+
+      (qt0?" "+qt0:" Tell me one more thing about your day."));
+  }
+  if(p2&&words.length<=9&&
+     !/\b(i like|i love|i enjoy|my favourite|my favorite|i have|i want to be|yesterday i went|i went to)\b/.test(low)){
+    var pe=p2.entity?{topic:p2.topic,kind:p2.topic,label:p2.entity}:mem.lastEntity;
+    var ans=text.replace(/[.!]+$/,"");
+    if(/^(yes|yeah|yep)\b/.test(low)){
+      mem.topicTurns++;
+      return follow("Great! I am happy to hear that.",pe);
+    }
+    if(/^(no|nope)\b/.test(low)){
+      mem.topicTurns++;
+      var alt2=pe?speakPick(mem,speakCandidates(mem,pe)):null;
+      return done("That is okay."+(alt2?" "+alt2:" "+speakTransition(mem,"")));
+    }
+    if(p2.kind==="name"&&pe&&!/\b(sleep|eat|eating|play|likes?)\b/.test(low)){
+      var nm=low.match(/(?:name is|called|it is|it's|he is|she is) ([a-z]+)/);
+      if(!nm&&words.length<=2)nm=[null,words[words.length-1]];
+      if(nm){f.petName=speakCap(nm[1]);mem.topicTurns++;
+        return follow(speakCap(f.petName)+" is a cute name!",pe);}
+      /* 答非所問／聽唔明：唔好亂當係個名 */
+      var qnm=speakPick(mem,[{id:"name-clarify",q:"Sorry, I did not catch the name. Can you say: \"Its name is …\" ?",
+        pending:{kind:"name",topic:p2.topic,entity:p2.entity}}]);
+      return done(qnm||"Tell me its name slowly, please.");
+    }
+    if(ent&&pe&&ent.topic!==pe.topic&&words.length<=3&&p2.kind!=="name"&&
+       ent.topic!=="colour"&&ent.topic!=="family"&&ent.topic!=="place"&&
+       !(p2.kind==="study"&&ent.topic==="school")){
+      setTopic(ent);
+      if(ent.topic==="food"&&!f.food)f.food=ent.label;
+      if(ent.topic==="animal")f.pet=ent.label;
+      if(ent.topic==="hobby")f.hobby=ent.label;
+      var ackN=ent.topic==="food"?speakCap(ent.label)+" sounds yummy!":
+        ent.topic==="animal"?speakCap(ent.label)+" are so cute!":
+        ent.topic==="hobby"?speakCap(ent.label)+" sounds fun!":"I see, "+ent.label+".";
+      return follow(ackN,ent);
+    }
+    if(pe){
+      if(p2.topic&&p2.topic!==pe.topic){mem.topic=pe.topic;mem.topicTurns=2;mem.usedTopics[pe.topic]=1;}
+      var base2=pe.topic+":"+pe.label+":";
+      mem.topicTurns++;
+      /* 答句入面出現邊個維度就記低，之後唔再問嗰個維度 */
+      if(/\b(every|always|usually|often|sometimes|once|twice|daily|weekly|saturdays?|sundays?|weekends?)\b/.test(low))mem.dims[base2+"freq"]=1;
+      if(/\b(at|in) (home|school|the park|the beach|the library|the zoo|the garden|the playground)\b/.test(low))mem.dims[base2+"where"]=1;
+      if(/\bwith (my|a|the|some)\b/.test(low))mem.dims[base2+"who"]=1;
+      if(/\bbecause\b/.test(low))mem.dims[base2+"why"]=1;
+      if(/\b(sweet|soft|crispy|salty|sour|spicy|yummy|delicious)\b/.test(low))mem.dims[base2+"taste"]=1;
+      if(/\b(hard|difficult|easy)\b/.test(low))mem.dims[base2+"easy"]=1;
+      if(p2.kind)mem.dims[base2+p2.kind]=1;
+      if(/\bsleep/.test(low))mem.dims[base2+"sleep"]=1;
+      if(/\b(eat|eating|likes? fish|likes? meat)\b/.test(low))mem.dims[base2+"eat"]=1;
+      if(/\bhelp\b/.test(low))mem.dims[base2+"help"]=1;
+      if(/\b(english|maths|math|chinese|science|music|art)\b/.test(low))mem.dims[base2+"study"]=1;
+      if(/\bplay/.test(low))mem.dims[base2+"play"]=1;
+      var ack2;
+      if(/\b(juice|milk|tea|water)\b/.test(low)&&pe.topic==="food"&&words.length<=3){
+        mem.dims[base2+"drink"]=1;
+        ack2=speakCap(ans)+" with "+pe.label+" sounds yummy!";}
+      else if(/\b(sweet|soft|crispy|salty|sour|spicy)\b/.test(low)&&pe.topic==="food")
+        ack2="Mmm, "+pe.label+" sounds yummy!";
+      else if(/\b(hard|difficult)\b/.test(low))
+        ack2=speakCap(pe.label)+" is a little hard, but you try your best. I am proud of you!";
+      else if(/\beasy\b/.test(low))ack2=speakCap(pe.label)+" is easy for you. Well done!";
+      else if(/^because\b/.test(low))
+        ack2="I understand — "+ans.charAt(0).toLowerCase()+ans.slice(1)+".";
+      else if(/\bsleeps?\b/.test(low))
+        ack2="Aww, "+ans.charAt(0).toLowerCase()+ans.slice(1)+". That sounds cosy!";
+      else if(/\b(likes? eating|eats?)\b/.test(low)&&pe.topic==="animal")
+        ack2="I see, "+ans.charAt(0).toLowerCase()+ans.slice(1)+".";
+      else if(p2.kind==="maker"||/\bmakes? it for me\b/.test(low)){
+        var makerEnt=ents.filter(function(e){return e.topic==="family";})[0];
+        ack2=makerEnt?"How nice! "+speakCap(makerEnt.label)+" makes it for you.":
+          "How nice! "+speakCap(ans)+" makes it for you.";}
+      else if(/\b(every|always|usually|often|sometimes|once|twice|daily|weekly|saturdays?|sundays?|weekends?)\b/.test(low)&&words.length<=5)
+        ack2=speakCap(pe.label)+" "+ans.charAt(0).toLowerCase()+ans.slice(1)+". That is a good routine!";
+      else if(ent&&ent.topic==="colour"&&words.length<=3){mem.dims[base2+"colour"]=1;f.petColour=ent.label;
+        ack2=speakCap(ent.label)+"! That is a lovely colour for it.";}
+      else if(/\b(at|in) (home|school|the park|the beach|the library|the zoo|the garden|the playground)\b/.test(low)&&words.length<=6)
+        ack2="I see — "+ans.toLowerCase()+".";
+      else if(p2.kind==="colour"){f.petColour=ans.toLowerCase();
+        ack2=speakCap(ans.toLowerCase())+"! That is a lovely colour for it.";}
+      else if(p2.kind==="why")ack2="That is a good reason. "+speakCap(ans)+".";
+      else if(p2.kind==="learn")ack2="Great learning! "+speakCap(ans)+".";
+      else if(p2.kind==="teacher")ack2="Your teacher sounds kind and helpful.";
+      else if(p2.kind==="do"||p2.kind==="together"||p2.kind==="play")
+        ack2="That sounds fun! "+speakCap(ans)+".";
+      else if(p2.kind==="help")ack2="That is a kind dream. "+speakCap(ans)+".";
+      else if(p2.kind==="study")ack2=speakCap(ans)+" is a good subject to study for your dream.";
+      else if(p2.kind==="where")ack2="I see — "+ans.toLowerCase()+".";
+      else if(p2.kind==="who")ack2="That sounds fun "+ans.toLowerCase().replace(/\bmy\b/g,"your")+".";
+      else ack2="I see. "+speakCap(ans)+".";
+      return follow(ack2,pe);
+    }
+    if(ent){
+      setTopic(ent);
+      if(p2.kind==="open"){
+        if(ent.topic==="colour")f.colour=ent.label;
+        if(ent.topic==="food"&&!f.food)f.food=ent.label;
+        if(ent.topic==="animal")f.pet=ent.label;
+        if(ent.topic==="hobby")f.hobby=ent.label;
+        if(ent.topic==="school")f.subject=ent.label;
+        if(ent.topic==="dream")f.dream=ent.label;
+      }
+      if(/live with/.test(low)&&ent.topic==="family")
+        return follow("You live with "+ents.filter(function(e){return e.topic==="family";})
+          .map(function(e){return e.label;}).join(" and ")+". Family time is warm!",ent);
+      if(ent.topic==="colour")
+        return follow(speakCap(ent.label)+" is a pretty colour!",ent);
+      return follow("I see, "+ans.toLowerCase()+".",ent);
+    }
+  }
+  /* 有實體：先回應內容，再追問；記低事實 */
+  if(ent){
+    var switched=mem.topic&&mem.topic!==ent.topic&&mem.topicTurns>=2;
+    setTopic(ent);
+    if(ent.topic==="hobby"&&/\b(like|love|enjoy|play|do)\b/.test(low))f.hobby=ent.label;
+    if(ent.topic==="food"&&/\b(like|love|eat|ate|favourite|favorite)\b/.test(low)&&!f.food)f.food=ent.label;
+    if(ent.topic==="animal"&&/\b(have|has|my|pet|like|love)\b/.test(low))f.pet=ent.label;
+    if(ent.topic==="family")f.family=ent.label;
+    if(ent.topic==="dream"&&/\b(want|dream|be)\b/.test(low))f.dream=ent.label;
+    if(ent.topic==="school"&&/\b(like|love|favourite|favorite)\b/.test(low)&&!f.subject)f.subject=ent.label;
+    if(ent.topic==="colour"&&/\b(like|love|favourite|favorite)\b/.test(low))f.colour=ent.label;
+    var reason=low.match(/because ([a-z0-9' ]+?)(?:\.|!|$)/);
+    var ack;
+    if(switched)ack="Oh, now let's talk about "+SPEAK_TOPIC_LABEL[ent.topic]+". ";
+    else ack="";
+    if(/\b(yesterday|last night|last week)\b/.test(low))
+      ack+="That sounds like a fun day! You talked about "+ent.label+".";
+    else if(ent.topic==="food")ack+=speakCap(ent.label)+" sounds yummy!";
+    else if(ent.topic==="animal")ack+=speakCap(ent.label)+" are so cute!";
+    else if(ent.topic==="hobby")ack+=speakCap(ent.label)+" sounds fun!";
+    else if(ent.topic==="family")ack+="It is nice to hear about "+ent.label+".";
+    else if(ent.topic==="place")ack+=speakCap(ent.label)+" sounds like a nice place!";
+    else if(ent.topic==="school")ack+=ent.label+" is a useful subject!";
+    else if(ent.topic==="dream")ack+="Being "+ent.label+" is a wonderful dream!";
+    else if(ent.topic==="colour")ack+=speakCap(ent.label)+" is a pretty colour!";
+    else ack+="I see, "+ent.label+".";
+    if(reason&&reason[1].trim().length>2)
+      ack+=" I understand — because "+reason[1].trim()+".";
+    var other=ents.filter(function(e){return e!==ent&&e.topic!==ent.topic;})[0];
+    if(other&&other.topic==="family")
+      ack+=" It is sweet that "+other.label+" is with you.";
+    return follow(ack,ent);
+  }
+  if(/\bthank/.test(low)){
+    var qt=mem.lastEntity?speakPick(mem,speakCandidates(mem,mem.lastEntity)):null;
+    if(!qt&&mem.topic)qt=speakTopicOpenQ(mem,mem.topic);
+    return done("You are welcome, "+name+"! You are speaking very well."+
+      (qt?" "+qt:" Tell me one more thing about your day."));
+  }
+  /* 唔明／冇實體：承認唔明、引用用戶嘅字請佢講多啲，唔亂轉話題、唔重複問 */
+  mem.unknown++;
+  var content=speakWords(text).filter(function(w){
+    return w.length>=4&&"this that with have like love want went going really very much today yesterday because about there their would could should".indexOf(w)<0;});
+  if(words.length<=2){
+    var qshort=speakPick(mem,[
+      {id:"short-a",q:"Can you make a longer sentence? For example: \"I like it because it is fun.\"",
+       pending:{kind:"open",topic:mem.topic,entity:null}},
+      {id:"short-b",q:"Tell me a little more. What do you like about it?",
+       pending:{kind:"open",topic:mem.topic,entity:null}},
+      {id:"short-c",q:"Good try! Who was with you?",pending:{kind:"who",topic:mem.topic,entity:null}}]);
+    return done("Good try!"+(qshort?" "+qshort:" "+speakTransition(mem,"")));
+  }
+  if(content.length){
+    var cw=content[0];
+    var qu=speakPick(mem,[
+      {id:"unknown:"+cw,q:"Can you tell me more about \""+cw+"\"?",
+       pending:{kind:"open",topic:mem.topic,entity:null}},
+      {id:"unknown2:"+cw,q:"Is \""+cw+"\" a place, a food or an activity?",
+       pending:{kind:"open",topic:mem.topic,entity:null}}]);
+    if(qu)return done("I want to understand you. You said \""+cw+"\". "+qu);
+  }
+  var qg2=speakPick(mem,[
+    {id:"clarify-a",q:"Can you say it again slowly, with simple words?",
+     pending:{kind:"open",topic:mem.topic,entity:null}},
+    {id:"clarify-b",q:"Can you give me an example? For example: \"Yesterday I went to the park.\"",
+     pending:{kind:"open",topic:mem.topic,entity:null}}]);
+  return done("Sorry, I do not understand yet. I am still learning."+
+    (qg2?" "+qg2:" "+speakTransition(mem,"")));
 }
 function speakHomeBannerHtml(){
   return '<section class="card" style="padding:1rem 1.25rem;border:2px solid #0b7a55">'+
@@ -29318,8 +29994,9 @@ function bindSpeak(u){
       var t=SPEAK_TOPICS.filter(function(x){
         return x.id===b.getAttribute("data-speak-topic");})[0];
       if(!t)return;
-      st.chat.push({who:"app",text:t.open});
-      if(st.autoSpeak)speakSay(t.open,false);
+      var openText=speakTopicOpen(st,t);
+      st.chat.push({who:"app",text:openText});
+      if(st.autoSpeak)speakSay(openText,false);
       render();speakScrollChat();});});
   app.querySelectorAll("[data-speak-say]").forEach(function(b){
     b.addEventListener("click",function(){
@@ -29347,13 +30024,10 @@ function bindSpeak(u){
       speakStatus("🔴 聽緊…「"+t+"」");}});});
   var hint=document.getElementById("speak-hint");
   if(hint)hint.addEventListener("click",function(){
-    var hints=["Hello! How are you today?","My favourite subject is English.",
-      "I like playing football with my friends.","I want to be a teacher when I grow up.",
-      "Yesterday I went to the park with my family."];
-    st.hint=hints[st.chat.length%hints.length];render();});
+    st.hint=speakHintText(st);render();});
   var clear=document.getElementById("speak-clear");
   if(clear)clear.addEventListener("click",function(){
-    st.chat=[];st.hint="";render();});
+    st.chat=[];st.hint="";st.chatMem=null;render();});
   speakScrollChat();
 }
 function speakScrollChat(){
@@ -43574,6 +44248,66 @@ function grpCorrect(text){
   if(!/\bbecause\b/i.test(text))fixes.push("加 because 講原因會更好");
   return fixes;
 }
+/* AI 隊友台詞 v2（2026-12-22 修唔貼題）：以前照讀預寫句，真人講咩都唔接，
+   第二階段永遠「I agree with you」——真人明明反對都照講同意。
+   而家抽真人上一句嘅立場（同意／反對）同關鍵詞入台詞，先回應再講自己意見；
+   總結階段真人反對過就唔扮有共識。計分／流程唔改。 */
+function grpAiKeyword(text){
+  var lex=["homework","weekend","rest","tired","reading","books","sports","family",
+    "recycling","recycle","plastic","rubbish","bins","beach","clean","drawing","music",
+    "swimming","teacher","doctor","scientist","artist","firefighter","animals","school",
+    "friends","healthy","sleep","games","hobby","job","dream","help"];
+  var low=String(text||"").toLowerCase(),best=null,bestAt=1e9;
+  /* 題目本身嘅字（homework/clean/hobby）唔算貼題，優先抽真人講嘅具體詞 */
+  var specific=lex.filter(function(w){return ["homework","clean","hobby","job","dream","help"].indexOf(w)<0;});
+  specific.forEach(function(w){
+    var at=low.indexOf(w);
+    if(at>=0&&at<bestAt){bestAt=at;best=w;}
+  });
+  if(best)return {tired:"being tired",rest:"resting",clean:"keeping clean"}[best]||best;
+  lex.forEach(function(w){
+    var at=low.indexOf(w);
+    if(at>=0&&at<bestAt){bestAt=at;best=w;}
+  });
+  if(best)return best;
+  var words=low.replace(/[^a-z ]/g," ").split(/\s+/).filter(function(w){
+    return w.length>=5&&"think because should would really very about there their children students people".indexOf(w)<0;});
+  return words[0]||"this topic";
+}
+function grpAiText(room,turn){
+  var topic=GRP_TOPICS[room.topic]||GRP_TOPICS[0];
+  var aiIdx=room.members.slice(0,turn).filter(function(m){return m.ai;}).length;
+  var lines=topic.ai[aiIdx]||topic.ai[0];
+  var base=lines[room.phase-1]||lines[0];
+  var humans=(room.utterances||[]).filter(function(x){return !x.ai&&x.text;});
+  var last=humans[humans.length-1];
+  if(!last)return base;
+  var kw=grpAiKeyword(last.text);
+  var disagree=/\b(do not agree|don't agree|disagree|not good|too much|too tired|no homework|should not|bad idea)\b/i.test(last.text);
+  var agree=/\b(i agree|good idea|i think so|yes)\b/i.test(last.text);
+  if(room.phase===1){
+    return "I heard a good idea about "+kw+". "+base;
+  }
+  if(room.phase===2){
+    var rest=base.replace(/^I agree with you because /i,"I think so because ")
+      .replace(/^I agree with you,? (but |and )?/i,"")
+      .replace(/^That is a good point\. ?(However,? |Also,? )?/i,"")
+      .replace(/^I agree that /i,"");
+    rest=rest.charAt(0).toUpperCase()+rest.slice(1);
+    if(disagree)return "You made a fair point about "+kw+". I partly agree, but "+
+      rest.charAt(0).toLowerCase()+rest.slice(1);
+    if(agree)return "I agree with your point about "+kw+". "+rest;
+    return "Thank you for sharing your idea about "+kw+". "+rest;
+  }
+  var anyDisagree=humans.some(function(x){
+    return /\b(do not agree|don't agree|disagree|not good|too much|should not|bad idea)\b/i.test(x.text);});
+  if(anyDisagree){
+    var noConsensus=base.replace(/ ?I agree we have reached a consensus\.?$/i,
+      " We do not fully agree, but we listened to each other.");
+    return "We have different ideas about "+kw+". "+noConsensus;
+  }
+  return "I listened to your ideas about "+kw+". "+base;
+}
 function grpMaybeAdvance(u){
   if(!grpRoom||!grpRoom.started||grpRoom.finished)return;
   var turn=grpTurnWho(grpRoom);
@@ -43588,9 +44322,7 @@ function grpMaybeAdvance(u){
     var turnKey=grpRoom.code+":"+grpRoom.phase+":"+grpRoom.step+":"+turn;
     if(isHost&&!grpAiBusy&&grpAiSubmittedKey!==turnKey){
       grpAiBusy=true;
-      var aiIdx=grpRoom.members.slice(0,turn).filter(function(m){return m.ai}).length;
-      var lines=(GRP_TOPICS[grpRoom.topic].ai[aiIdx]||GRP_TOPICS[grpRoom.topic].ai[0]);
-      var text=lines[grpRoom.phase-1]||lines[0];
+      var text=grpAiText(grpRoom,turn);
       var expected={phase:grpRoom.phase,step:grpRoom.step,who:turn};
       grpRoom.speaking={name:member.name,ts:Date.now()};
       setTimeout(function(){grpRenderRoom(u)},50);
