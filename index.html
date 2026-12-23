@@ -4743,8 +4743,25 @@ function lrSpeak(text,lang,btn,en){
   /* 長段落分句逐句播：Android Chrome 單一長 utterance 會中途停／
      截斷後段，聽落就同題目唔配對；分句排隊每句短，播得完整。
      聲線未載入（getVoices 空）先等 voiceschanged，唔好用錯語言聲讀。 */
-  var chunks=String(text).match(/[^.!?。！？；;]+[.!?。！？；;]?\s*/g)||[text];
-  chunks=chunks.map(function(c){return c.trim();}).filter(Boolean);
+  /* 再切細：高年級一句可達200字，慢速播都過15秒會截斷。
+     先分句，再喺逗號/頓號/冒號切，合併到英文≤90字、中文≤45字。 */
+  var maxLen=lang==="en-US"?90:45;
+  var pieces=String(text).match(/[^.!?。！？；;，,、:：]+[.!?。！？；;，,、:：]?\s*/g)||[text];
+  var chunks=[],cur="";
+  pieces.forEach(function(p){
+    p=p.trim();if(!p)return;
+    while(p.length>maxLen){
+      var cut=p.lastIndexOf(" ",maxLen);
+      if(cut<maxLen*0.5)cut=maxLen;
+      if(cur){chunks.push(cur);cur="";}
+      chunks.push(p.slice(0,cut).trim());
+      p=p.slice(cut).trim();
+    }
+    if(cur&&(cur.length+1+p.length)>maxLen){chunks.push(cur);cur=p;}
+    else cur=cur?cur+" "+p:p;
+  });
+  if(cur)chunks.push(cur);
+  chunks=chunks.filter(Boolean);
   if(!chunks.length)chunks=[text];
   var started=false,idx=0;
   function speakChunk(){
@@ -4763,6 +4780,11 @@ function lrSpeak(text,lang,btn,en){
     if(token!==lrPlayState.token)return;
     /* cancel 之後隔一陣先 speak，避開 Chrome 食句 */
     setTimeout(speakChunk,60);
+    /* Chrome 長播會自己 pause：播緊期間定時 resume，播完/停咗自動清 */
+    var keepAlive=setInterval(function(){
+      if(token!==lrPlayState.token||idx>=chunks.length){clearInterval(keepAlive);return;}
+      try{if(speechSynthesis.paused)speechSynthesis.resume();}catch(e){}
+    },4000);
     setTimeout(function(){
       if(token!==lrPlayState.token||started)return;
       lrStopPlay();
