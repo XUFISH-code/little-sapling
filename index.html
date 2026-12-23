@@ -4374,9 +4374,9 @@ function qFigSpec(text){
   var m=String(text||"").match(/〔圖:([^〕]+)〕/);
   return m?m[1]:null;
 }
-function qFigHtml(text,lang){
+function qFigHtml(text,lang,mode){
   var spec=qFigSpec(text);
-  if(!spec)return (typeof lrExtraHtml==="function"?lrExtraHtml(text,lang):"");
+  if(!spec)return (typeof lrExtraHtml==="function"?lrExtraHtml(text,lang,mode):"");
   var parts=spec.split(":"),kind=parts[0],a=(parts[1]||"").split(",");
   var en=lang==="en";
   var F="#4dabf7",FO="fill-opacity:.35",S="#1971c2",A="#e8590c";
@@ -4758,6 +4758,13 @@ function lrSpeak(text,lang,btn,en){
   },3500);
 }
 document.addEventListener("click",function(e){
+  var rq=e.target&&e.target.closest?e.target.closest("[data-lr-readq]"):null;
+  if(rq){
+    if(lrPlayState.btn===rq){lrStopPlay();return;}
+    var qlang=rq.getAttribute("data-lr-qlang")||"zh-HK";
+    lrSpeak(decodeURIComponent(rq.getAttribute("data-lr-readq")||""),qlang,rq,qlang==="en-US");
+    return;
+  }
   var b=e.target&&e.target.closest?e.target.closest("[data-lr-play]"):null;
   if(!b)return;
   var id=b.getAttribute("data-lr-play"),en=b.getAttribute("data-lr-en")==="1";
@@ -4773,11 +4780,14 @@ document.addEventListener("click",function(e){
       var c=ui.session.lrPlays[id]||0;
       if(c>=3){if(typeof toast==="function")toast(en?"You have played this 3 times.":"呢段已經播咗 3 次啦。");return;}
       ui.session.lrPlays[id]=c+1;
+      var st=document.querySelector('[data-lr-status="'+id+'"]');
+      if(st)st.textContent=en?("Listen and answer. Plays left: "+(2-c)+". The text appears after you finish.")
+        :("聽錄音答問題，仲可以播 "+(2-c)+" 次。原文交卷先睇到。");
     }
   }
   lrSpeak(text,lang,b,en);
 });
-function lrExtraHtml(text,lang){
+function lrExtraHtml(text,lang,mode){
   var t=String(text||""),en=lang==="en",h="";
   if(/〔人〕/.test(t))h+='<p style="margin:.45rem 0 0"><span style="display:inline-block;border-radius:999px;background:#ffe3ec;color:#a61e4d;padding:.15rem .7rem;font-size:.8rem;font-weight:900">🏠 '+(en?"Humanities":"人文科")+'</span></p>';
   if(/〔科〕/.test(t))h+='<p style="margin:.45rem 0 0"><span style="display:inline-block;border-radius:999px;background:#e3f2fd;color:#1565c0;padding:.15rem .7rem;font-size:.8rem;font-weight:900">🔬 '+(en?"Science":"科學科")+'</span></p>';
@@ -4789,14 +4799,32 @@ function lrExtraHtml(text,lang){
   var p=LR_PASSAGES[m.id];if(!p)return h;
   if(m.kind==="聽"){
     var inExam=(typeof ui!=="undefined"&&ui.session&&!ui.finished);
-    return h+'<div data-no-i18n style="margin-top:.6rem;background:var(--surface2);border-radius:1rem;padding:.9rem">'
+    var showText=(mode==="review");
+    var qClean=t.replace(/〔[^〕]+〕/g,"").replace(/^🎧\s*(聆聽|Listening)[:：]\s*/,"").trim();
+    var plays=(inExam&&ui.session.lrPlays&&ui.session.lrPlays[m.id])||0;
+    var note;
+    if(showText)note=p.s==="en"?"Tap to listen again. The text is below.":"撳播放再聽一次，原文喺下面。";
+    else if(inExam)note=p.s==="en"
+      ?"Listen and answer. Plays left: "+Math.max(0,3-plays)+". The text appears after you finish."
+      :"聽錄音答問題，仲可以播 "+Math.max(0,3-plays)+" 次。原文交卷先睇到。";
+    else note=p.s==="en"?"Listen and answer. The text appears after you answer."
+      :"聽錄音答問題，答完先睇原文。";
+    var out=h+'<div data-no-i18n style="margin-top:.6rem;background:var(--surface2);border-radius:1rem;padding:.9rem">'
       +'<button type="button" class="btn btn-red btn-block" data-lr-play="'+m.id+'" data-lr-en="'+(p.s==="en"?"1":"0")+'" style="padding:1rem;font-size:1.1rem">'
       +(p.s==="en"?"🎧 Play the listening":"🎧 播放聆聽內容")+'</button>'
-      +'<p class="dim small" style="margin:.5rem 0 0;font-weight:700;text-align:center">'
-      +(p.s==="en"
-        ?(inExam?"Listen carefully. You can play it up to 3 times.":"Tap to listen again.")
-        :(inExam?"留心聽，可以播最多 3 次。":"撳播放再聽一次。"))
-      +'</p></div>';
+      +'<p class="dim small" data-lr-status="'+m.id+'" style="margin:.5rem 0 0;font-weight:700;text-align:center">'
+      +note+'</p>'
+      +'<button type="button" class="btn btn-ghost" data-lr-readq="'+encodeURIComponent(qClean)
+      +'" data-lr-qlang="'+(p.s==="en"?"en-US":"zh-HK")+'" style="margin-top:.6rem;padding:.55rem 1.1rem;font-size:.95rem">'
+      +(p.s==="en"?"🔊 Read the question":"🔊 讀出問題")+'</button>';
+    if(showText){
+      var paras=p.x.split(/\n+/).map(function(x){
+        return '<p style="margin:.45rem 0;line-height:1.95">'+esc(x)+'</p>';}).join("");
+      out+='<div style="margin-top:.8rem;background:var(--surface);border-radius:.9rem;padding:.9rem 1rem;text-align:left">'
+        +'<p style="margin:0 0 .3rem;font-weight:900">🎧 '+(p.s==="en"?"Listening text":"聆聽原文")
+        +(p.t?" · "+esc(p.t):"")+'</p>'+paras+'</div>';
+    }
+    return out+'</div>';
   }
   /* 閱讀篇章 */
   var paras=p.x.split(/\n+/).map(function(x){
@@ -31637,7 +31665,7 @@ function examHtml(){
         feScreenHtml(ses,feGroupIndices(ses,ses.index),ses.subject,"fe")+"</div>"
       :'<h2 data-no-i18n class="fx-qwrap'+(fxRainKind?" fx-q-"+fxRainKind:"")+
       '" style="margin-top:.5rem;line-height:1.6">'+esc(qText(ses.subject,q.text,ses.lang))+
-      (fxRainKind?fxRainHtml(fxRainKind,sesEffect.icon,sesAbility):"")+"</h2>"+qFigHtml(q.text,ses.lang))+
+      (fxRainKind?fxRainHtml(fxRainKind,sesEffect.icon,sesAbility):"")+"</h2>"+qFigHtml(q.text,ses.lang,"exam"))+
     (q.eliminated>=0
       ?'<p class="small fx-elim-note'+(fxElimFresh?" fx-fresh":"")+'" style="margin:.7rem 0 0;border-radius:.85rem;padding:.7rem .9rem;font-weight:900;font-size:1rem;background:color-mix(in srgb,var(--gold) 28%,transparent)"><span class="fx-elim-ico" aria-hidden>'+
         sesEffect.icon+'</span> '+(q.hintEliminated
@@ -32189,7 +32217,7 @@ function resultHtml(){
       var isCorrect=r.chosen===r.answer&&r.feLocOk!==false;
       return '<li class="card" style="padding:1rem">'+
         '<p style="margin:0;font-weight:900;line-height:1.7"><span class="num" style="color:'+meta.color+'">'+
-          (ui2+1)+'.</span> <span data-no-i18n>'+esc(qText(f.subject,r.text,f.lang))+"</span>"+qFigHtml(r.text,f.lang)+
+          (ui2+1)+'.</span> <span data-no-i18n>'+esc(qText(f.subject,r.text,f.lang))+"</span>"+qFigHtml(r.text,f.lang,"review")+
           '<span class="small" style="margin-left:.5rem;color:'+(isCorrect?"var(--green)":"var(--red)")+'">'+
             (isCorrect?"✓ 答對":r.chosen===-1?"✗ 未作答":"✗ 答錯")+"</span>"+
           (r.challenge?'<span class="tiny" style="margin-left:.5rem;border-radius:999px;background:var(--gold);color:#fff;padding:.1rem .5rem;font-weight:700">⭐ 挑戰題</span>':"")+"</p>"+
@@ -35693,7 +35721,7 @@ function bankCardHtml(item,position){
   var h='<li class="card" style="padding:1rem">'+
     '<p class="fx-qwrap'+(fxKind?" fx-q-"+fxKind:"")+
       '" style="margin:0;font-weight:900;line-height:1.7"><span class="num" style="color:'+meta.color+'">'+
-      position+'.</span> <span data-no-i18n>'+esc(qText(ui.bankSubject,item.text,ui.bankLang))+"</span>"+qFigHtml(item.text,ui.bankLang)+
+      position+'.</span> <span data-no-i18n>'+esc(qText(ui.bankSubject,item.text,ui.bankLang))+"</span>"+qFigHtml(item.text,ui.bankLang,revealed?"review":"practice")+
       (ui.bankGrade===7?'<span class="tiny" style="margin-left:.5rem;border-radius:999px;background:var(--gold);color:#fff;padding:.1rem .5rem;font-weight:700">⭐ 超越級加深題 · 只供自願溫習，唔會入任務卷</span>':"")+
       (revealed&&state>=0?'<span class="small" style="margin-left:.5rem;color:'+
         (state===0?"var(--green)":"var(--red)")+'">'+(state===0?"✓ 答對":"✗ 答錯")+"</span>":"")+
@@ -35924,7 +35952,7 @@ function wrongItemHtml(u,w){
         (w.subject==="zh"?"校對找錯（一篇 "+feMetaOfWrong(w).errTotal+" 處錯，呢題係第 "+feMetaOfWrong(w).errNo+" 處）":
         "Proofreading (one passage, "+feMetaOfWrong(w).errTotal+" mistakes; this is No. "+feMetaOfWrong(w).errNo+")")+
         "<br>"+esc(feMetaOfWrong(w).passage)+"</p>"
-      :'<p data-no-i18n style="margin:.5rem 0 0;font-weight:700;line-height:1.75">'+esc(qText(w.subject,raw[0],ui.learnLang))+"</p>"+qFigHtml(raw[0],ui.learnLang))+
+      :'<p data-no-i18n style="margin:.5rem 0 0;font-weight:700;line-height:1.75">'+esc(qText(w.subject,raw[0],ui.learnLang))+"</p>"+qFigHtml(raw[0],ui.learnLang,"practice"))+
     '<p class="dim small" style="margin:.35rem 0 0;line-height:1.7">你上次揀咗：'+
       '<span data-no-i18n>'+esc(chosenText==="（未作答）"?chosenText:qText(w.subject,chosenText,ui.learnLang))+"</span>（正確答案重溫嗰陣先揭曉）</p>"+
     '<div class="flex items-c gap-s" style="margin-top:.6rem;flex-wrap:wrap">'+
@@ -36216,7 +36244,7 @@ function reviewHtml(u){
         return '<h2 data-no-i18n class="fx-qwrap'+
           (ses.result?" fx-q-"+(ses.result.correct?"right":"wrong"):"")+
           '" style="margin-top:.5rem;line-height:1.6">'+esc(qText(item.subject,raw[0],ui.learnLang))+
-          (ses.result?fxRainHtml(ses.result.correct?"right":"wrong"):"")+"</h2>"+qFigHtml(raw[0],ui.learnLang)+
+          (ses.result?fxRainHtml(ses.result.correct?"right":"wrong"):"")+"</h2>"+qFigHtml(raw[0],ui.learnLang,ses.result?"review":"practice")+
         '<div class="stack" style="margin-top:1rem" role="group" aria-label="答案選項">'+
         ses.options.map(function(opt,i){
           var picked=ses.picked===i;
