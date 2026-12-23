@@ -3929,7 +3929,7 @@ function QB_mathS1Pool(r){
   grp(function(){a=QB_pick(r,[30,40,50,60,70]);b=QB_pick(r,[40,50,60,70,80]);
     return QB_numQ(r,"三角形三隻內角分別是 "+a+"°、"+b+"° 和幾多度？",180-a-b,
       "三角形內角和是 180°：180 − "+a+" − "+b+" = "+(180-a-b)+"°。","°",10);},8);
-  grp(function(){a=QB_pick(r,[30,45,60,75,90,120]);
+  grp(function(){a=QB_pick(r,[15,25,30,45,60,75]);
     return QB_numQ(r,"一個角的餘角是 "+a+"°，這個角是幾多度？",90-a,
       "互餘的兩角和是 90°：90 − "+a+" = "+(90-a)+"°。","°",15);},6);
   /* 面積與體積 */
@@ -4367,6 +4367,324 @@ ADV.sci=[
 function bankCount(subject){var n=ADV[subject].length;
   Object.keys(BANK[subject]).forEach(function(g){n+=BANK[subject][g].length;});return n;}
 function totalBankCount(){return ALL_SUBJECTS.reduce(function(n,s){return n+bankCount(s);},0);}
+/* ===== 📐 數學圖形題（2026-12-23）：題幹尾帶〔圖:種類:參數〕標記，
+   顯示時畫 SVG 圖；qText 會剝走標記，錯題本/輪換/存檔照用題幹。
+   新題 append 入各年級數學題庫尾，舊題序號不變。 ===== */
+function qFigSpec(text){
+  var m=String(text||"").match(/〔圖:([^〕]+)〕/);
+  return m?m[1]:null;
+}
+function qFigHtml(text,lang){
+  var spec=qFigSpec(text);
+  if(!spec)return "";
+  var parts=spec.split(":"),kind=parts[0],a=(parts[1]||"").split(",");
+  var en=lang==="en";
+  var F="#4dabf7",FO="fill-opacity:.35",S="#1971c2",A="#e8590c";
+  function n(i,d){var v=parseFloat(a[i]);return isNaN(v)?(d||0):v;}
+  function lab(x,y,t,anchor,size){
+    return '<text x="'+x+'" y="'+y+'" text-anchor="'+(anchor||"middle")+
+      '" font-size="'+(size||15)+'" font-weight="700" fill="currentColor">'+t+"</text>";}
+  function polyPts(cx,cy,r,sides,rot){
+    var pts=[],i,ang;
+    for(i=0;i<sides;i++){ang=(rot==null?-90:rot)+i*360/sides;
+      pts.push((cx+r*Math.cos(ang*Math.PI/180)).toFixed(1)+","+
+        (cy+r*Math.sin(ang*Math.PI/180)).toFixed(1));}
+    return pts.join(" ");}
+  function shapeSvg(code,cx,cy,r){
+    var st='fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3" stroke-linejoin="round"';
+    if(code==="c")return '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" '+st+"/>";
+    if(code==="s")return '<rect x="'+(cx-r*0.85)+'" y="'+(cy-r*0.85)+'" width="'+(r*1.7)+
+      '" height="'+(r*1.7)+'" '+st+"/>";
+    if(code==="r")return '<rect x="'+(cx-r*1.15)+'" y="'+(cy-r*0.7)+'" width="'+(r*2.3)+
+      '" height="'+(r*1.4)+'" '+st+"/>";
+    if(code==="t")return '<polygon points="'+polyPts(cx,cy,r,3)+'" '+st+"/>";
+    if(code==="eq")return '<polygon points="'+polyPts(cx,cy,r,3)+'" '+st+"/>";
+    if(code==="iso")return '<polygon points="'+cx+","+(cy-r)+" "+(cx-r*0.8)+","+(cy+r*0.8)+
+      " "+(cx+r*0.8)+","+(cy+r*0.8)+'" '+st+"/>";
+    if(code==="rt")return '<polygon points="'+(cx-r*0.8)+","+(cy-r*0.8)+" "+(cx-r*0.8)+","+
+      (cy+r*0.8)+" "+(cx+r*0.9)+","+(cy+r*0.8)+'" '+st+'/><path d="M'+(cx-r*0.8+16)+" "+
+      (cy+r*0.8)+' v-16 h-16" fill="none" stroke="'+A+'" stroke-width="2.5"/>';
+    if(code==="p5")return '<polygon points="'+polyPts(cx,cy,r,5)+'" '+st+"/>";
+    if(code==="p6")return '<polygon points="'+polyPts(cx,cy,r,6,0)+'" '+st+"/>";
+    if(code==="o")return '<polygon points="'+polyPts(cx,cy,r,8,22.5)+'" '+st+"/>";
+    if(code==="semi")return '<path d="M'+(cx-r)+" "+(cy+r*0.6)+" A"+r+" "+r+" 0 0 1 "+
+      (cx+r)+" "+(cy+r*0.6)+' Z" '+st+"/>";
+    if(code==="trap")return '<polygon points="'+(cx-r*0.6)+","+(cy-r*0.7)+" "+(cx+r*0.6)+","+
+      (cy-r*0.7)+" "+(cx+r*1.1)+","+(cy+r*0.7)+" "+(cx-r*1.1)+","+(cy+r*0.7)+'" '+st+"/>";
+    if(code==="q")return '<rect x="'+(cx-r*0.8)+'" y="'+(cy-r*0.8)+'" width="'+(r*1.6)+
+      '" height="'+(r*1.6)+'" fill="none" stroke="'+A+'" stroke-width="3" stroke-dasharray="6 5"/>'+
+      lab(cx,cy+r*0.45,"?",null,r*1.3);
+    return "";
+  }
+  function solidSvg(code,cx,cy,r){
+    var st='fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3" stroke-linejoin="round"';
+    var d=r*0.45;
+    if(code==="cube"||code==="cuboid"){
+      var w=code==="cube"?r*1.5:r*2,h=code==="cube"?r*1.5:r*1.2,x=cx-w/2,y=cy-h/2;
+      return '<polygon points="'+x+","+y+" "+(x+d)+","+(y-d)+" "+(x+w+d)+","+(y-d)+" "+
+        (x+w)+","+y+'" '+st+'/><polygon points="'+(x+w)+","+y+" "+(x+w+d)+","+(y-d)+" "+
+        (x+w+d)+","+(y+h-d)+" "+(x+w)+","+(y+h)+'" '+st+'/><rect x="'+x+'" y="'+y+
+        '" width="'+w+'" height="'+h+'" '+st+"/>";
+    }
+    if(code==="sphere")return '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" '+st+
+      '/><ellipse cx="'+cx+'" cy="'+cy+'" rx="'+r+'" ry="'+(r*0.35)+
+      '" fill="none" stroke="'+S+'" stroke-width="2" stroke-dasharray="5 4"/>';
+    if(code==="cone")return '<polygon points="'+cx+","+(cy-r)+" "+(cx-r)+","+(cy+r*0.7)+" "+
+      (cx+r)+","+(cy+r*0.7)+'" '+st+'/><ellipse cx="'+cx+'" cy="'+(cy+r*0.7)+'" rx="'+r+
+      '" ry="'+(r*0.3)+'" '+st+"/>";
+    if(code==="cylinder")return '<path d="M'+(cx-r)+" "+(cy-r*0.7)+" v"+(r*1.4)+
+      " a"+r+" "+(r*0.3)+" 0 0 0 "+(r*2)+" 0 v"+(-r*1.4)+'" '+st+'/><ellipse cx="'+cx+
+      '" cy="'+(cy-r*0.7)+'" rx="'+r+'" ry="'+(r*0.3)+'" '+st+"/>";
+    return shapeSvg(code,cx,cy,r);
+  }
+  var body="",W=320,H=190;
+  if(kind==="shapes"){
+    var codes=a,cw=W/codes.length;
+    codes.forEach(function(code,i){body+=shapeSvg(code,cw*i+cw/2,95,Math.min(38,cw*0.36));});
+  }else if(kind==="shape"){
+    body=shapeSvg(a[0],160,95,62);
+  }else if(kind==="sym"){
+    body=shapeSvg(a[0]==="square"?"s":a[0]==="rect"?"r":a[0],160,95,62)+
+      '<line x1="160" y1="12" x2="160" y2="178" stroke="'+A+'" stroke-width="2.5" stroke-dasharray="7 5"/>';
+  }else if(kind==="solids"){
+    a.forEach(function(code,i){body+=solidSvg(code,80+i*160,100,48);});
+  }else if(kind==="solid"){
+    body=solidSvg(a[0],160,98,58);
+  }else if(kind==="rect"||kind==="square"){
+    var rw=kind==="square"?130:210,rh=kind==="square"?130:105,x0=(W-rw)/2,y0=(H-rh)/2-8;
+    body='<rect x="'+x0+'" y="'+y0+'" width="'+rw+'" height="'+rh+'" fill="'+F+'" '+FO+
+      ' stroke="'+S+'" stroke-width="3"/>'+
+      (a[0]==="-"?"":lab(160,y0+rh+24,(a[0]==="?"?"?":a[0])+" cm"))+
+      (kind==="rect"&&a[1]!=="-"?lab(x0+rw+6,100,(a[1]==="?"?"?":a[1])+" cm","start",15):"");
+  }else if(kind==="tri"){
+    body='<polygon points="70,150 250,150 130,45" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/><line x1="130" y1="45" x2="130" y2="150" stroke="'+
+      A+'" stroke-width="2.5" stroke-dasharray="6 4"/><path d="M130 150 v-14 h14" fill="none" stroke="'+
+      A+'" stroke-width="2.5"/>'+lab(160,174,a[0]+" cm")+lab(142,100,(a[1]==="?"?"?":a[1])+" cm","start");
+  }else if(kind==="triangles"||kind==="isosceles"){
+    body='<polygon points="60,150 260,150 160,40" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/>';
+    if(kind==="triangles")body+=lab(96,138,a[0]+"°")+lab(226,138,a[1]+"°")+lab(160,78,"?");
+    else body+=lab(160,82,a[0]+"°")+lab(88,138,"?")+lab(232,138,"?");
+  }else if(kind==="para"){
+    body='<polygon points="95,45 255,45 225,145 65,145" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/>'+(a[0]==="-"?"":'<line x1="95" y1="45" x2="95" y2="145" stroke="'+
+      A+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+lab(145,172,a[0]+" cm")+lab(82,100,a[1]+" cm","end"));
+  }else if(kind==="trap"){
+    body='<polygon points="110,45 210,45 260,145 60,145" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/>'+(a[0]==="-"?"":'<line x1="110" y1="45" x2="110" y2="145" stroke="'+
+      A+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+lab(160,34,a[0]+" cm")+
+      lab(160,172,a[1]+" cm")+lab(96,100,a[2]+" cm","end"));
+  }else if(kind==="circle"){
+    var mode=a[1]||"r";
+    body='<circle cx="160" cy="92" r="66" fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3"/>';
+    if(mode==="d")body+='<line x1="94" y1="92" x2="226" y2="92" stroke="'+A+
+      '" stroke-width="3"/><circle cx="160" cy="92" r="4" fill="'+A+'"/>'+
+      lab(160,80,(n(0)*2)+" cm");
+    else body+='<line x1="160" y1="92" x2="226" y2="92" stroke="'+A+
+      '" stroke-width="3"/><circle cx="160" cy="92" r="4" fill="'+A+'"/>'+
+      lab(193,80,a[0]+" cm");
+  }else if(kind==="semicircle"||kind==="quarter"){
+    if(kind==="semicircle")body='<path d="M70 130 A90 90 0 0 1 250 130 Z" fill="'+F+'" '+FO+
+      ' stroke="'+S+'" stroke-width="3" stroke-linejoin="round"/><line x1="160" y1="130" x2="250" y2="130" stroke="'+
+      A+'" stroke-width="3"/>'+lab(205,118,a[0]+" cm");
+    else body='<path d="M110 160 L110 40 A120 120 0 0 1 230 160 Z" fill="'+F+'" '+FO+
+      ' stroke="'+S+'" stroke-width="3" stroke-linejoin="round"/><path d="M110 140 h20 v20" fill="none" stroke="'+
+      A+'" stroke-width="2.5"/>'+lab(88,105,a[0]+" cm","end")+lab(170,182,a[0]+" cm");
+  }else if(kind==="ring"){
+    body='<circle cx="160" cy="92" r="70" fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3"/>'+
+      '<circle cx="160" cy="92" r="42" fill="var(--surface2)" stroke="'+S+'" stroke-width="3"/>'+
+      '<line x1="160" y1="92" x2="230" y2="92" stroke="'+A+'" stroke-width="3"/>'+
+      '<line x1="160" y1="92" x2="118" y2="92" stroke="'+A+'" stroke-width="3"/>'+
+      lab(200,80,a[0]+" cm")+lab(139,80,a[1]+" cm");
+  }else if(kind==="sector"||kind==="pie"){
+    var parts=kind==="pie"?100:n(0,8),shaded=kind==="pie"?n(0):n(1);
+    var frac=shaded/parts,ang=frac*360,rad=(ang-90)*Math.PI/180;
+    var ex=160+68*Math.cos(rad),ey=92+68*Math.sin(rad);
+    body='<circle cx="160" cy="92" r="68" fill="none" stroke="'+S+'" stroke-width="3"/>';
+    if(kind==="sector"){
+      for(var i2=0;i2<parts;i2++){var r2=(i2*360/parts-90)*Math.PI/180;
+        body+='<line x1="160" y1="92" x2="'+(160+68*Math.cos(r2)).toFixed(1)+'" y2="'+
+          (92+68*Math.sin(r2)).toFixed(1)+'" stroke="'+S+'" stroke-width="2"/>';}
+    }
+    body+='<path d="M160 92 L160 24 A68 68 0 '+(ang>180?1:0)+" 1 "+ex.toFixed(1)+" "+
+      ey.toFixed(1)+' Z" fill="'+A+'" fill-opacity=".55" stroke="'+A+'" stroke-width="2"/>';
+    if(kind==="pie")body+=lab(160,182,a[0]+"%");
+  }else if(kind==="angle"){
+    var deg=a[0]==="?"?150:n(0,90),rr=(deg)*Math.PI/180;
+    var x2=110+150*Math.cos(-rr),y2=150+150*Math.sin(-rr);
+    body='<line x1="110" y1="150" x2="275" y2="150" stroke="'+S+'" stroke-width="4" stroke-linecap="round"/>'+
+      '<line x1="110" y1="150" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+S+
+      '" stroke-width="4" stroke-linecap="round"/>';
+    if(deg===90)body+='<path d="M140 150 v-30 h-30" fill="none" stroke="'+A+'" stroke-width="3"/>';
+    else{var ar=52,ax=110+ar*Math.cos(-rr),ay=150+ar*Math.sin(-rr);
+      body+='<path d="M'+(110+ar)+' 150 A'+ar+" "+ar+" 0 0 "+(deg>180?1:0)+" "+
+        ax.toFixed(1)+" "+ay.toFixed(1)+'" fill="none" stroke="'+A+'" stroke-width="3"/>';}
+    body+=lab(168,132,a[0]==="?"?"?":deg+"°");
+  }else if(kind==="lineangle"){
+    var known=n(0,65),kr=known*Math.PI/180;
+    var kx=160+105*Math.cos(-kr),ky=140+105*Math.sin(-kr);
+    body='<line x1="35" y1="140" x2="285" y2="140" stroke="'+S+'" stroke-width="4" stroke-linecap="round"/>'+
+      '<line x1="160" y1="140" x2="'+kx.toFixed(1)+'" y2="'+ky.toFixed(1)+'" stroke="'+S+
+      '" stroke-width="4" stroke-linecap="round"/>'+(known>90?lab(105,122,known+"°")+lab(215,122,"?"):lab(215,122,known+"°")+lab(105,122,"?"));
+  }else if(kind==="parallel"){
+    body='<line x1="40" y1="60" x2="280" y2="60" stroke="'+S+'" stroke-width="4" stroke-linecap="round"/>'+
+      '<line x1="40" y1="140" x2="280" y2="140" stroke="'+S+'" stroke-width="4" stroke-linecap="round"/>'+
+      '<line x1="105" y1="175" x2="215" y2="25" stroke="'+A+'" stroke-width="4" stroke-linecap="round"/>'+
+      lab(212,84,a[0]+"°")+lab(a[1]==="co"?152:108,124,"?");
+  }else if(kind==="lines"){
+    if(a[0]==="parallel")body='<line x1="45" y1="65" x2="275" y2="65" stroke="'+S+
+      '" stroke-width="4" stroke-linecap="round"/><line x1="45" y1="130" x2="275" y2="130" stroke="'+
+      S+'" stroke-width="4" stroke-linecap="round"/>';
+    else if(a[0]==="perp")body='<line x1="45" y1="140" x2="275" y2="140" stroke="'+S+
+      '" stroke-width="4" stroke-linecap="round"/><line x1="160" y1="25" x2="160" y2="165" stroke="'+
+      S+'" stroke-width="4" stroke-linecap="round"/><path d="M160 140 h22 v-22" fill="none" stroke="'+
+      A+'" stroke-width="3"/>';
+    else body='<line x1="45" y1="150" x2="275" y2="45" stroke="'+S+
+      '" stroke-width="4" stroke-linecap="round"/><line x1="45" y1="45" x2="275" y2="150" stroke="'+
+      S+'" stroke-width="4" stroke-linecap="round"/>'+lab(160,82,(a[0]==="cross75"?"75°":"?"));
+  }else if(kind==="cuboid"||kind==="cube"){
+    body=solidSvg(kind==="cube"?"cube":"cuboid",145,100,62)+
+      (a[0]==="-"?"":lab(145,178,a[0]+" cm"))+(kind==="cuboid"&&a[1]!=="-"?lab(246,128,(a[1]==="?"?"?":a[1])+" cm","start",15)+
+      lab(236,62,(a[2]==="?"?"?":a[2])+" cm","start",15):"");
+  }else if(kind==="cylinder"){
+    body=solidSvg("cylinder",145,98,52)+(a[0]==="-"?"":lab(145,182,"r = "+a[0]+" cm")+
+      lab(213,100,a[1]+" cm","start",15));
+  }else if(kind==="prism"){
+    body='<polygon points="70,140 170,140 120,55" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/><polygon points="170,140 255,105 205,25 120,55" fill="'+
+      F+'" fill-opacity=".2" stroke="'+S+'" stroke-width="3" stroke-linejoin="round"/>'+
+      '<line x1="70" y1="140" x2="155" y2="105" stroke="'+S+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+
+      '<line x1="120" y1="55" x2="120" y2="140" stroke="'+A+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+
+      lab(120,166,a[0]+" cm")+lab(104,102,a[1]+" cm","end")+lab(228,140,a[2]+" cm","start");
+  }else if(kind==="netcube"){
+    var cells=[[1,0],[0,1],[1,1],[2,1],[3,1],[1,2]];
+    cells.forEach(function(c){body+='<rect x="'+(85+c[0]*38)+'" y="'+(22+c[1]*38)+
+      '" width="38" height="38" fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3"/>';});
+  }else if(kind==="coord"||kind==="coordpair"){
+    var maxAbs=Math.max.apply(null,a.map(function(v){return Math.abs(parseFloat(v)||0);}).concat([4]));
+    var unit=maxAbs>5?15:(maxAbs>4?19:24);
+    var gx=function(v){return 160+v*unit;},gy=function(v){return 95-v*17;};
+    for(var gi=-8;gi<=8;gi++){
+      body+='<line x1="'+gx(gi)+'" y1="10" x2="'+gx(gi)+'" y2="180" stroke="currentColor" stroke-opacity=".18" stroke-width="1"/>';
+      body+='<line x1="35" y1="'+gy(gi)+'" x2="285" y2="'+gy(gi)+'" stroke="currentColor" stroke-opacity=".18" stroke-width="1"/>';
+    }
+    body+='<line x1="35" y1="95" x2="285" y2="95" stroke="'+S+'" stroke-width="2.5"/>'+
+      '<line x1="160" y1="10" x2="160" y2="180" stroke="'+S+'" stroke-width="2.5"/>'+
+      lab(292,100,"x","start",14)+lab(168,18,"y","start",14);
+    if(kind==="coord"){
+      body+='<circle cx="'+gx(n(0))+'" cy="'+gy(n(1))+'" r="7" fill="'+A+'"/>'+
+        lab(gx(n(0))+12,gy(n(1))-10,"P","start",16);
+    }else{
+      body+='<line x1="'+gx(n(0))+'" y1="'+gy(n(1))+'" x2="'+gx(n(2))+'" y2="'+gy(n(3))+
+        '" stroke="'+A+'" stroke-width="3"/><circle cx="'+gx(n(0))+'" cy="'+gy(n(1))+
+        '" r="7" fill="'+A+'"/><circle cx="'+gx(n(2))+'" cy="'+gy(n(3))+'" r="7" fill="'+A+'"/>'+
+        lab(gx(n(0))-12,gy(n(1))-10,"A","end",16)+lab(gx(n(2))+12,gy(n(3))-10,"B","start",16);
+    }
+  }else if(kind==="pos"){
+    for(var px=0;px<5;px++)for(var py=0;py<4;py++)
+      body+='<rect x="'+(60+px*40)+'" y="'+(20+py*40)+'" width="40" height="40" fill="none" stroke="'+
+        S+'" stroke-width="2"/>';
+    body+=lab(60+(n(0)-1)*40+20,20+(4-n(1))*40+30,"⭐",null,26);
+  }else if(kind==="compass"){
+    var dirs={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0],ne:[0.7,-0.7]};
+    var dv=dirs[a[0]]||dirs.east;
+    body='<circle cx="160" cy="95" r="72" fill="none" stroke="'+S+'" stroke-width="3"/>'+
+      '<line x1="160" y1="95" x2="'+(160+dv[0]*58)+'" y2="'+(95+dv[1]*58)+'" stroke="'+A+
+      '" stroke-width="5" stroke-linecap="round"/><circle cx="160" cy="95" r="6" fill="'+A+'"/>'+
+      lab(160,18,en?"N":"北")+lab(160,182,en?"S":"南")+lab(248,101,en?"E":"東")+
+      lab(72,101,en?"W":"西");
+  }else if(kind==="map"){
+    body='<text x="80" y="112" font-size="42" text-anchor="middle">🏠</text>'+
+      '<text x="'+(80+n(0)*55)+'" y="'+(112-n(1)*38)+'" font-size="42" text-anchor="middle">🏫</text>'+
+      lab(160,18,en?"N ↑":"北 ↑",null,16);
+  }else if(kind==="pair"){
+    if(a[1]==="vertical")body='<text x="160" y="78" font-size="52" text-anchor="middle">🐶</text>'+
+      '<text x="160" y="158" font-size="52" text-anchor="middle">🐱</text>';
+    else body='<text x="105" y="118" font-size="52" text-anchor="middle">🍎</text>'+
+      '<text x="215" y="118" font-size="52" text-anchor="middle">🍌</text>';
+  }else if(kind==="twocircle"){
+    body='<circle cx="105" cy="95" r="58" fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3"/>'+
+      '<circle cx="225" cy="95" r="34" fill="'+F+'" '+FO+' stroke="'+S+'" stroke-width="3"/>';
+  }else if(kind==="grid"){
+    var cols=n(0,4),rows=n(1,3),shaded=n(2,0),cs=Math.min(42,240/cols,140/rows);
+    var ox=(W-cols*cs)/2,oy=(H-rows*cs)/2,idx=0;
+    for(var ry=0;ry<rows;ry++)for(var rx=0;rx<cols;rx++,idx++)
+      body+='<rect x="'+(ox+rx*cs)+'" y="'+(oy+ry*cs)+'" width="'+cs+'" height="'+cs+
+        '" fill="'+(idx<shaded?A:"none")+'" fill-opacity="'+(idx<shaded?".55":"0")+
+        '" stroke="'+S+'" stroke-width="2"/>';
+  }else if(kind==="lshape"){
+    var lw=n(0,8),lh=n(1,4),cw2=n(2,6),ch2=n(3,2),sc=Math.min(210/lw,125/lh);
+    var lx=(W-lw*sc)/2,ly=(H-lh*sc)/2-10;
+    body='<polygon points="'+lx+","+(ly+lh*sc)+" "+lx+","+ly+" "+(lx+(lw-cw2)*sc)+","+ly+" "+
+      (lx+(lw-cw2)*sc)+","+(ly+ch2*sc)+" "+(lx+lw*sc)+","+(ly+ch2*sc)+" "+
+      (lx+lw*sc)+","+(ly+lh*sc)+'" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/>'+lab(160,ly+lh*sc+24,lw+" cm")+
+      lab(lx-8,ly+lh*sc/2,lh+" cm","end");
+  }else if(kind==="combo"){
+    body='<rect x="55" y="85" width="150" height="75" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3"/><polygon points="75,85 195,85 135,25" fill="'+A+
+      '" fill-opacity=".4" stroke="'+A+'" stroke-width="3" stroke-linejoin="round"/>'+
+      '<line x1="135" y1="25" x2="135" y2="85" stroke="'+A+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+
+      lab(130,182,a[0]+" cm")+lab(218,128,a[1]+" cm","start")+
+      lab(135,78,a[2]+" cm")+lab(238,60,(en?"height ":"高 ")+a[3]+" cm","start",15);
+  }else if(kind==="poly"){
+    body='<polygon points="'+polyPts(160,92,66,5)+'" fill="'+F+'" '+FO+' stroke="'+S+
+      '" stroke-width="3" stroke-linejoin="round"/>';
+    var lp=[[208,38],[232,116],[160,166],[88,116],[112,38]];
+    a.forEach(function(v,i){if(lp[i])body+=lab(lp[i][0],lp[i][1],v);});
+  }else if(kind==="bar"||kind==="line"){
+    var vals=a.map(function(v){return parseFloat(v)||0;});
+    var max=Math.max.apply(null,vals.concat([10]));
+    body='<line x1="45" y1="160" x2="290" y2="160" stroke="'+S+'" stroke-width="3"/>'+
+      '<line x1="45" y1="160" x2="45" y2="20" stroke="'+S+'" stroke-width="3"/>';
+    var days=en?["Mon","Tue","Wed","Thu","Fri"]:["一","二","三","四","五"];
+    if(kind==="bar"){
+      vals.forEach(function(v,i){
+        var bh=v/max*125;
+        body+='<rect x="'+(65+i*55)+'" y="'+(160-bh)+'" width="36" height="'+bh+'" fill="'+F+
+          '" fill-opacity=".6" stroke="'+S+'" stroke-width="2.5"/>'+
+          lab(83+i*55,178,days[i],null,14)+lab(83+i*55,150-bh,v,null,14);});
+    }else{
+      var pts=vals.map(function(v,i){return (70+i*52)+","+(160-v/max*125);}).join(" ");
+      body+='<polyline points="'+pts+'" fill="none" stroke="'+A+'" stroke-width="3.5"/>';
+      vals.forEach(function(v,i){
+        body+='<circle cx="'+(70+i*52)+'" cy="'+(160-v/max*125)+'" r="5" fill="'+A+'"/>'+
+          lab(70+i*52,178,days[i],null,14);});
+    }
+  }else if(kind==="clock"){
+    var hr=n(0,3)%12,mn=n(1,0);
+    var ha=((hr+mn/60)*30-90)*Math.PI/180,ma=(mn*6-90)*Math.PI/180;
+    body='<circle cx="160" cy="95" r="74" fill="none" stroke="'+S+'" stroke-width="4"/>';
+    for(var ci=1;ci<=12;ci++){var ca=(ci*30-90)*Math.PI/180;
+      body+=lab(160+58*Math.cos(ca),100+58*Math.sin(ca),ci,null,15);}
+    body+='<line x1="160" y1="95" x2="'+(160+40*Math.cos(ha))+'" y2="'+(95+40*Math.sin(ha))+
+      '" stroke="'+S+'" stroke-width="6" stroke-linecap="round"/>'+
+      '<line x1="160" y1="95" x2="'+(160+60*Math.cos(ma))+'" y2="'+(95+60*Math.sin(ma))+
+      '" stroke="'+A+'" stroke-width="4" stroke-linecap="round"/><circle cx="160" cy="95" r="5" fill="'+A+'"/>';
+  }else if(kind==="ruler"){
+    var from=n(0),to=n(1),maxR=Math.max(10,to+1);
+    body='<rect x="40" y="75" width="240" height="42" fill="#ffe8a3" stroke="'+S+'" stroke-width="2.5"/>';
+    for(var ri=0;ri<=maxR;ri++){
+      var rx2=40+ri/maxR*240;
+      body+='<line x1="'+rx2+'" y1="75" x2="'+rx2+'" y2="'+(ri%5===0?98:88)+'" stroke="'+S+
+        '" stroke-width="2"/>'+(ri%2===0?lab(rx2,112,ri,null,12):"");
+    }
+    body+='<line x1="'+(40+from/maxR*240)+'" y1="55" x2="'+(40+to/maxR*240)+
+      '" y2="55" stroke="'+A+'" stroke-width="5" stroke-linecap="round"/>';
+  }else{
+    return "";
+  }
+  return '<div data-no-i18n style="margin:.7rem auto 0;max-width:320px;background:var(--surface2);'+
+    'border-radius:1rem;padding:.4rem"><svg viewBox="0 0 '+W+" "+H+
+    '" style="display:block;width:100%;height:auto" role="img" aria-label="'+
+    (en?"Maths figure":"數學圖形")+'">'+body+"</svg></div>";
+}
+
+/* 📐 圖形題 append（2026-12-23）：小一22、小二22、小三14、小四18、小五14、小六14、中一12，共116題 */
+(function(){var GEO={"1":[["圖中哪個圖形的邊是曲線？〔圖:shapes:c,s,t,r〕",["圓形","三角形","正方形","長方形"],"圓形的邊是曲線，其他圖形的邊是直線。"],["圖中哪個圖形有 3 條邊？〔圖:shapes:c,s,t,r〕",["三角形","圓形","正方形","長方形"],"三角形有 3 條邊。"],["圖中的五邊形有幾多條邊？〔圖:shape:p5〕",["5 條","4 條","6 條","3 條"],"五邊形有 5 條邊。"],["圖中的六邊形有幾多個角？〔圖:shape:p6〕",["6 個","5 個","7 個","4 個"],"六邊形有 6 個角。"],["圓形有直邊嗎？〔圖:shape:c〕",["沒有","有 1 條","有 2 條","有 4 條"],"圓形只有曲線，沒有直邊。"],["長方形相對的兩條邊，長度怎樣？〔圖:rect:-,-〕",["相同","一長一短","不能比較","上面較長"],"長方形對邊長度相同。"],["小貓在小狗的哪一方？〔圖:pair:dogcat,vertical〕",["下方","上方","左方","右方"],"圖中小貓在小狗的下方。"],["蘋果在香蕉的哪一方？〔圖:pair:applebanana,horizontal〕",["左方","右方","上方","下方"],"圖中蘋果在香蕉的左方。"],["圖中鉛筆長幾多厘米？〔圖:ruler:0,6〕",["6 厘米","5 厘米","7 厘米","16 厘米"],"鉛筆由 0 厘米到 6 厘米，長 6 厘米。"],["圖中的時鐘是幾時正？〔圖:clock:3,0〕",["3 時","12 時","6 時","9 時"],"長針指向 12，短針指向 3，即是 3 時正。"],["圖中共有幾多個三角形？〔圖:shapes:t,c,t,s,t〕",["3 個","2 個","4 個","5 個"],"數一數，圖中有 3 個三角形。"],["圖中共有幾多個圓形？〔圖:shapes:c,s,c,t,r〕",["2 個","1 個","3 個","4 個"],"數一數，圖中有 2 個圓形。"],["圖中的長方形有幾多個頂點？〔圖:rect:-,-〕",["4 個","3 個","5 個","6 個"],"長方形有 4 個頂點。"],["圖中的三角形有幾多個頂點？〔圖:shape:t〕",["3 個","2 個","4 個","5 個"],"三角形有 3 個頂點。"],["正方形的四條邊長度怎樣？〔圖:square:-〕",["全部相同","兩條長、兩條短","全部不同","只有一條最長"],"正方形四條邊長度全部相同。"],["哪種圖形最容易滾動？〔圖:shapes:c,s,t,r〕",["圓形","正方形","三角形","長方形"],"圓形的邊是曲線，最容易滾動。"],["哪種立體圖形疊起來較穩固？〔圖:solids:cube,sphere〕",["正方體","球體","圓錐體","圓形"],"正方體有平的面，疊起來較穩固。"],["圓柱體有曲面嗎？〔圖:cylinder:-,-〕",["有","沒有","只有直邊","只有頂點"],"圓柱體側面是曲面。"],["圖形按規律排列：三角形、正方形、三角形、正方形、？。下一個是甚麼？〔圖:shapes:t,s,t,s,q〕",["三角形","正方形","圓形","長方形"],"圖形輪流出現，下一個是三角形。"],["圖中哪個圓形較大？〔圖:twocircle:left〕",["左邊的圓形","右邊的圓形","一樣大","不能比較"],"左邊的圓形較大。"],["圖中長方形哪兩條邊較長？〔圖:rect:-,-〕",["上、下兩邊","左、右兩邊","四邊一樣長","只有上邊"],"圖中長方形的上、下兩邊較長。"],["圖中共有幾多個小正方形？〔圖:grid:2,2,4〕",["4 個","2 個","3 個","6 個"],"圖中有 2 行，每行 2 個，共有 4 個小正方形。"]],"2":[["圖中的角是甚麼角？〔圖:angle:90〕",["直角","銳角","鈍角","平角"],"圖中的角是 90 度，是直角。"],["圖中的角比直角小，它是甚麼角？〔圖:angle:40〕",["銳角","鈍角","平角","周角"],"小於 90 度的角是銳角。"],["圖中的角比直角大、比平角小，它是甚麼角？〔圖:angle:120〕",["鈍角","銳角","直角","周角"],"大於 90 度而小於 180 度的角是鈍角。"],["圖中的角是甚麼角？〔圖:angle:180〕",["平角","直角","銳角","鈍角"],"圖中的角是 180 度，是平角。"],["圖中陰影部分佔幾多個小方格？〔圖:grid:4,3,12〕",["12 格","9 格","10 格","14 格"],"陰影有 3 行，每行 4 格，共有 12 個小方格。"],["圖中星星在第幾欄、第幾行？（由左邊和下面數起）〔圖:pos:3,2〕",["第 3 欄、第 2 行","第 2 欄、第 3 行","第 3 欄、第 3 行","第 4 欄、第 2 行"],"星星在第 3 欄、第 2 行。"],["圖中箭頭指向哪個方向？〔圖:compass:east〕",["東方","北方","南方","西方"],"箭頭指向東方。"],["面向北方，向右轉後面向哪個方向？〔圖:compass:north〕",["東方","南方","西方","北方"],"面向北方，向右轉後面向東方。"],["學校在家的哪個方向？〔圖:map:3,0〕",["東方","西方","北方","南方"],"學校在家東面，所以學校在家的東方。"],["圖中的八邊形有幾多條邊？〔圖:shape:o〕",["8 條","6 條","7 條","9 條"],"八邊形有 8 條邊。"],["四邊形有幾多條邊？〔圖:shape:trap〕",["4 條","3 條","5 條","6 條"],"四邊形有 4 條邊。"],["圖中的三角形有一個直角，它叫甚麼三角形？〔圖:shape:rt〕",["直角三角形","銳角三角形","鈍角三角形","等邊三角形"],"有一個直角的三角形是直角三角形。"],["圖中兩條直線的關係是甚麼？〔圖:lines:parallel〕",["互相平行","互相垂直","相交成銳角","重疊"],"兩條直線永不相交，是互相平行。"],["圖中兩條直線相交成直角，它們的關係是甚麼？〔圖:lines:perp〕",["互相垂直","互相平行","不相交","重疊"],"相交成直角的兩條直線互相垂直。"],["正方體有幾多個面？〔圖:cube:-〕",["6 個","4 個","5 個","8 個"],"正方體有 6 個面。"],["圓柱體有幾多個平面？〔圖:cylinder:-,-〕",["2 個","1 個","3 個","0 個"],"圓柱體上、下各有 1 個平面，共有 2 個平面。"],["圖中正方體的展開圖由幾多個正方形組成？〔圖:netcube:0〕",["6 個","4 個","5 個","7 個"],"正方體展開圖由 6 個正方形組成。"],["圖中線段由 2 厘米到 9 厘米，長幾多厘米？〔圖:ruler:2,9〕",["7 厘米","9 厘米","11 厘米","6 厘米"],"9 − 2 = 7，線段長 7 厘米。"],["時鐘顯示 6 時半，長針指向幾多？〔圖:clock:6,30〕",["6","12","3","9"],"時半時長針指向 6。"],["圖中的圖形有一條直邊和一條曲邊，它是甚麼形狀？〔圖:shape:semi〕",["半圓形","圓形","三角形","正方形"],"半圓形有一條直邊和一條曲邊。"],["圖中的梯形有幾多個角？〔圖:trap:-,-,-〕",["4 個","3 個","5 個","6 個"],"梯形是四邊形，有 4 個角。"],["平行四邊形相對的兩條邊長度怎樣？〔圖:para:-,-〕",["相同","一長一短","全部不同","不能比較"],"平行四邊形對邊長度相同。"]],"3":[["圖中長方形長 9 厘米、闊 4 厘米，周界是幾多厘米？〔圖:rect:9,4〕",["26 厘米","13 厘米","36 厘米","22 厘米"],"周界 = (9 + 4) × 2 = 26 厘米。"],["圖中正方形邊長 7 厘米，周界是幾多厘米？〔圖:square:7〕",["28 厘米","14 厘米","21 厘米","49 厘米"],"周界 = 7 × 4 = 28 厘米。"],["一個長方形周界是 20 厘米，闊 4 厘米，長是幾多厘米？〔圖:rect:?,4〕",["6 厘米","16 厘米","5 厘米","8 厘米"],"長 + 闊 = 20 ÷ 2 = 10 厘米，長 = 10 − 4 = 6 厘米。"],["圖中陰影部分佔幾多個小方格？〔圖:grid:5,3,15〕",["15 格","12 格","18 格","8 格"],"陰影有 3 行，每行 5 格，共有 15 個小方格。"],["正方形有幾多條對稱軸？〔圖:sym:square〕",["4 條","1 條","2 條","8 條"],"正方形有 4 條對稱軸。"],["長方形（不是正方形）有幾多條對稱軸？〔圖:sym:rect〕",["2 條","1 條","4 條","0 條"],"長方形有 2 條對稱軸。"],["圖中直線上的角，一個是 65°，另一個是幾多度？〔圖:lineangle:65〕",["115°","25°","125°","295°"],"平角是 180°，180 − 65 = 115°。"],["一點周圍的角合共 360°，其中兩個是 90° 和 120°，第三個是幾多度？〔圖:angle:?〕",["150°","140°","160°","210°"],"360 − 90 − 120 = 150°。"],["學校在家東北面，學校在家哪個方向？〔圖:map:3,2〕",["東北方","東南方","西北方","西南方"],"東和北之間是東北方。"],["面向南方，向左轉後面向哪個方向？〔圖:compass:south〕",["東方","西方","北方","南方"],"面向南方，向左轉後面向東方。"],["圖中三角形三條邊長度相同，它是甚麼三角形？〔圖:shape:eq〕",["等邊三角形","等腰三角形","不等邊三角形","直角三角形"],"三條邊相同的是等邊三角形。"],["圖中三角形只有兩條邊長度相同，它是甚麼三角形？〔圖:shape:iso〕",["等腰三角形","等邊三角形","不等邊三角形","鈍角三角形"],"只有兩條邊相同的是等腰三角形。"],["棒形圖中，星期三借出幾多本書？〔圖:bar:4,6,8,5〕",["8 本","6 本","10 本","4 本"],"星期三的棒高是 8，即借出 8 本書。"],["棒形圖中，星期三比星期一多借出幾多本書？〔圖:bar:4,6,8,5〕",["4 本","2 本","12 本","6 本"],"8 − 4 = 4，星期三比星期一多借出 4 本書。"]],"4":[["圖中長方形長 12 厘米、闊 5 厘米，面積是幾多平方厘米？〔圖:rect:12,5〕",["60 平方厘米","17 平方厘米","34 平方厘米","50 平方厘米"],"面積 = 12 × 5 = 60 平方厘米。"],["圖中正方形邊長 9 厘米，面積是幾多平方厘米？〔圖:square:9〕",["81 平方厘米","18 平方厘米","36 平方厘米","72 平方厘米"],"面積 = 9 × 9 = 81 平方厘米。"],["一個長方形面積是 48 平方厘米，長 8 厘米，闊是幾多厘米？〔圖:rect:8,?〕",["6 厘米","40 厘米","7 厘米","56 厘米"],"闊 = 48 ÷ 8 = 6 厘米。"],["圖中長方形長 10 厘米、闊 6 厘米，周界是幾多厘米？〔圖:rect:10,6〕",["32 厘米","16 厘米","60 厘米","26 厘米"],"周界 = (10 + 6) × 2 = 32 厘米。"],["圖中 L 形圖形面積是幾多平方厘米？（每小格 1 平方厘米）〔圖:lshape:8,4,6,2〕",["20 平方厘米","16 平方厘米","24 平方厘米","28 平方厘米"],"L 形可分成 8 × 2 和 2 × 2 兩部分，面積 = 16 + 4 = 20 平方厘米。"],["圖中陰影部分面積是幾多平方厘米？（每小格 1 平方厘米）〔圖:grid:6,3,18〕",["18 平方厘米","15 平方厘米","21 平方厘米","24 平方厘米"],"陰影有 18 個小方格，面積是 18 平方厘米。"],["三角形三隻內角分別是 55°、65° 和幾多度？〔圖:triangles:55,65〕",["60°","50°","70°","120°"],"三角形內角和是 180°，180 − 55 − 65 = 60°。"],["四邊形四隻內角合共是幾多度？〔圖:trap:-,-,-〕",["360°","180°","270°","540°"],"四邊形內角和是 360°。"],["圖中點 P 的座標是甚麼？（先寫橫座標，後寫縱座標）〔圖:coord:3,2〕",["(3, 2)","(2, 3)","(3, 3)","(2, 2)"],"點 P 橫座標是 3、縱座標是 2，座標是 (3, 2)。"],["圖中點 P 的座標是甚麼？（先寫橫座標，後寫縱座標）〔圖:coord:5,1〕",["(5, 1)","(1, 5)","(5, 5)","(4, 1)"],"點 P 橫座標是 5、縱座標是 1，座標是 (5, 1)。"],["面向東北方，背後是哪個方向？〔圖:compass:ne〕",["西南方","西北方","東南方","北方"],"東北的相反方向是西南方。"],["正方體有幾多條稜？〔圖:cube:-〕",["12 條","6 條","8 條","10 條"],"正方體有 12 條稜。"],["長方體有幾多個頂點？〔圖:cuboid:-,-,-〕",["8 個","6 個","12 個","4 個"],"長方體有 8 個頂點。"],["下列哪種立體圖形有一個頂點和一個圓形底面？〔圖:solid:cone〕",["圓錐體","圓柱體","球體","正方體"],"圓錐體有一個頂點和一個圓形底面。"],["等邊三角形有幾多條對稱軸？〔圖:sym:eq〕",["3 條","1 條","2 條","6 條"],"等邊三角形有 3 條對稱軸。"],["正五邊形有幾多條對稱軸？〔圖:sym:p5〕",["5 條","4 條","6 條","10 條"],"正五邊形有 5 條對稱軸。"],["圖中不規則五邊形五條邊分別長 3、4、5、6、7 厘米，周界是幾多厘米？〔圖:poly:3,4,5,6,7〕",["25 厘米","20 厘米","30 厘米","35 厘米"],"周界 = 3 + 4 + 5 + 6 + 7 = 25 厘米。"],["一個正方形周界是 36 厘米，面積是幾多平方厘米？〔圖:square:?〕",["81 平方厘米","9 平方厘米","18 平方厘米","72 平方厘米"],"邊長 = 36 ÷ 4 = 9 厘米，面積 = 9 × 9 = 81 平方厘米。"]],"5":[["圖中三角形底 14 厘米、高 6 厘米，面積是幾多平方厘米？〔圖:tri:14,6〕",["42 平方厘米","84 平方厘米","20 平方厘米","40 平方厘米"],"面積 = 14 × 6 ÷ 2 = 42 平方厘米。"],["圖中平行四邊形底 11 厘米、高 7 厘米，面積是幾多平方厘米？〔圖:para:11,7〕",["77 平方厘米","38 平方厘米","66 平方厘米","88 平方厘米"],"面積 = 11 × 7 = 77 平方厘米。"],["圖中梯形上底 5 厘米、下底 9 厘米、高 6 厘米，面積是幾多平方厘米？〔圖:trap:5,9,6〕",["42 平方厘米","84 平方厘米","30 平方厘米","54 平方厘米"],"面積 = (5 + 9) × 6 ÷ 2 = 42 平方厘米。"],["一個三角形面積是 30 平方厘米，底 10 厘米，高是幾多厘米？〔圖:tri:10,?〕",["6 厘米","3 厘米","12 厘米","20 厘米"],"高 = 30 × 2 ÷ 10 = 6 厘米。"],["圖中組合圖形由長方形和三角形組成，面積是幾多平方厘米？〔圖:combo:10,5,8,4〕",["66 平方厘米","54 平方厘米","72 平方厘米","84 平方厘米"],"長方形面積 = 10 × 5 = 50；三角形面積 = 8 × 4 ÷ 2 = 16；合共 66 平方厘米。"],["圖中長方體長 9 厘米、闊 5 厘米、高 4 厘米，體積是幾多立方厘米？〔圖:cuboid:9,5,4〕",["180 立方厘米","90 立方厘米","140 立方厘米","200 立方厘米"],"體積 = 9 × 5 × 4 = 180 立方厘米。"],["圖中正方體邊長 6 厘米，體積是幾多立方厘米？〔圖:cube:6〕",["216 立方厘米","36 立方厘米","144 立方厘米","108 立方厘米"],"體積 = 6 × 6 × 6 = 216 立方厘米。"],["一個長方體體積是 120 立方厘米，長 10 厘米、闊 4 厘米，高是幾多厘米？〔圖:cuboid:10,4,?〕",["3 厘米","5 厘米","6 厘米","30 厘米"],"高 = 120 ÷ 10 ÷ 4 = 3 厘米。"],["兩條平行線被一條直線所截，一對同旁內角其中一個是 110°，另一個是幾多度？〔圖:parallel:110,co〕",["70°","110°","80°","250°"],"同旁內角互補，180 − 110 = 70°。"],["圖中陰影部分佔整個圓的幾分之幾？〔圖:sector:8,3〕",["3/8","3/5","5/8","1/3"],"圓分成 8 等份，陰影佔 3 份，即 3/8。"],["地圖比例尺 1 : 2000，地圖上 3 厘米代表實際幾多米？〔圖:ruler:0,3〕",["60 米","6 米","600 米","2000 米"],"3 × 2000 = 6000 厘米 = 60 米。"],["折線圖中，星期四的氣溫是幾多度？〔圖:line:22,24,23,26,25〕",["26 度","24 度","28 度","22 度"],"星期四的點在 26 度。"],["一個長方形長 6 厘米、闊 4 厘米，放大 2 倍後面積是原來的幾多倍？〔圖:rect:-,-〕",["4 倍","2 倍","6 倍","8 倍"],"長和闊各放大 2 倍，面積放大 2 × 2 = 4 倍。"],["圖中 L 形圖形周界是幾多厘米？〔圖:lshape:10,8,6,5〕",["36 厘米","28 厘米","32 厘米","40 厘米"],"L 形周界等於長 10 厘米、闊 8 厘米長方形的周界，(10 + 8) × 2 = 36 厘米。"]],"6":[["圖中圓的直徑是 10 厘米，圓周約是幾多厘米？（π 取 3.14）〔圖:circle:5,d〕",["31.4 厘米","15.7 厘米","62.8 厘米","78.5 厘米"],"圓周 = 3.14 × 10 = 31.4 厘米。"],["圖中圓的半徑是 6 厘米，面積約是幾多平方厘米？（π 取 3.14）〔圖:circle:6,r〕",["113.04 平方厘米","37.68 平方厘米","18.84 平方厘米","226.08 平方厘米"],"面積 = 3.14 × 6 × 6 = 113.04 平方厘米。"],["圖中半圓半徑是 4 厘米，面積約是幾多平方厘米？（π 取 3.14）〔圖:semicircle:4〕",["25.12 平方厘米","50.24 平方厘米","12.56 平方厘米","37.68 平方厘米"],"半圓面積 = 3.14 × 4 × 4 ÷ 2 = 25.12 平方厘米。"],["圖中圓環外圓半徑 5 厘米、內圓半徑 3 厘米，面積約是幾多平方厘米？（π 取 3.14）〔圖:ring:5,3〕",["50.24 平方厘米","25.12 平方厘米","78.5 平方厘米","28.26 平方厘米"],"圓環面積 = 3.14 × (5 × 5 − 3 × 3) = 50.24 平方厘米。"],["圖中正方體邊長 5 厘米，表面面積是幾多平方厘米？〔圖:cube:5〕",["150 平方厘米","125 平方厘米","100 平方厘米","75 平方厘米"],"表面面積 = 5 × 5 × 6 = 150 平方厘米。"],["圖中長方體長 8 厘米、闊 5 厘米、高 3 厘米，表面面積是幾多平方厘米？〔圖:cuboid:8,5,3〕",["158 平方厘米","120 平方厘米","79 平方厘米","240 平方厘米"],"表面面積 = 2 × (8 × 5 + 8 × 3 + 5 × 3) = 158 平方厘米。"],["等腰三角形頂角是 40°，每個底角是幾多度？〔圖:isosceles:40〕",["70°","140°","80°","60°"],"每個底角 = (180 − 40) ÷ 2 = 70°。"],["四邊形三隻內角分別是 80°、95°、110°，第四隻角是幾多度？〔圖:trap:-,-,-〕",["75°","65°","85°","285°"],"四邊形內角和是 360°，360 − 80 − 95 − 110 = 75°。"],["圖中點 P 的座標是甚麼？〔圖:coord:-2,3〕",["(−2, 3)","(3, −2)","(2, 3)","(−3, 2)"],"點 P 橫座標是 −2、縱座標是 3，座標是 (−2, 3)。"],["點 A (1, 2) 和點 B (7, 2) 相距幾多單位？〔圖:coordpair:1,2,7,2〕",["6 單位","8 單位","5 單位","12 單位"],"兩點縱座標相同，距離 = 7 − 1 = 6 單位。"],["圖中三稜柱底面三角形底 6 厘米、高 4 厘米，柱長 10 厘米，體積是幾多立方厘米？〔圖:prism:6,4,10〕",["120 立方厘米","240 立方厘米","60 立方厘米","100 立方厘米"],"體積 = 6 × 4 ÷ 2 × 10 = 120 立方厘米。"],["圓形圖中，喜歡足球的人佔 40%，扇形圓心角是幾多度？〔圖:pie:40〕",["144°","40°","90°","180°"],"360 × 40% = 144°。"],["一個長方形長 8 厘米、闊 6 厘米，按比例 1 : 2 縮小後周界是幾多厘米？〔圖:rect:4,3〕",["14 厘米","28 厘米","7 厘米","12 厘米"],"縮小後長 4 厘米、闊 3 厘米，周界 = (4 + 3) × 2 = 14 厘米。"],["圖中扇形半徑 8 厘米，圓心角 90°，面積約是幾多平方厘米？（π 取 3.14）〔圖:quarter:8〕",["50.24 平方厘米","25.12 平方厘米","100.48 平方厘米","200.96 平方厘米"],"扇形是圓的四分之一，面積 = 3.14 × 8 × 8 ÷ 4 = 50.24 平方厘米。"]],"8":[["圖中兩條平行線被一條直線所截，內錯角其中一個是 65°，另一個是幾多度？〔圖:parallel:65,alt〕",["65°","115°","25°","130°"],"平行線的內錯角相等，所以是 65°。"],["三角形一隻外角是 120°，與它相鄰的內角是幾多度？〔圖:lineangle:120〕",["60°","120°","30°","240°"],"外角與相鄰內角互補，180 − 120 = 60°。"],["正五邊形內角和是幾多度？〔圖:shape:p5〕",["540°","360°","450°","720°"],"五邊形內角和 = (5 − 2) × 180 = 540°。"],["正六邊形每隻外角是幾多度？〔圖:shape:p6〕",["60°","30°","90°","120°"],"每隻外角 = 360 ÷ 6 = 60°。"],["圖中點 P 位於哪個象限？〔圖:coord:-3,2〕",["第二象限","第一象限","第三象限","第四象限"],"點 P 橫座標是負數、縱座標是正數，位於第二象限。"],["點 A (2, 3) 和點 B (6, 7) 的中點座標是甚麼？〔圖:coordpair:2,3,6,7〕",["(4, 5)","(8, 10)","(2, 2)","(5, 4)"],"中點橫座標 = (2 + 6) ÷ 2 = 4，縱座標 = (3 + 7) ÷ 2 = 5，即 (4, 5)。"],["點 P (3, −4) 沿 x 軸反射後的座標是甚麼？〔圖:coord:3,-4〕",["(3, 4)","(−3, −4)","(−3, 4)","(4, −3)"],"沿 x 軸反射，橫座標不變，縱座標變號，得 (3, 4)。"],["點 P (1, 2) 向右移 4 單位、向上移 3 單位後的座標是甚麼？〔圖:coord:1,2〕",["(5, 5)","(4, 3)","(5, 2)","(1, 5)"],"橫座標 1 + 4 = 5，縱座標 2 + 3 = 5，得 (5, 5)。"],["圖中圓柱體底半徑 5 厘米、高 10 厘米，體積約是幾多立方厘米？（π 取 3.14）〔圖:cylinder:5,10〕",["785 立方厘米","157 立方厘米","314 立方厘米","7850 立方厘米"],"體積 = 3.14 × 5 × 5 × 10 = 785 立方厘米。"],["圖中圓的直徑是 14 厘米，面積約是幾多平方厘米？（π 取 3.14）〔圖:circle:7,d〕",["153.86 平方厘米","43.96 平方厘米","615.44 平方厘米","87.92 平方厘米"],"半徑是 7 厘米，面積 = 3.14 × 7 × 7 = 153.86 平方厘米。"],["一個角的補角是 130°，這個角是幾多度？〔圖:lineangle:130〕",["50°","40°","90°","230°"],"互補的兩角和是 180°，180 − 130 = 50°。"],["兩條直線相交，其中一隻角是 75°，它的對頂角是幾多度？〔圖:lines:cross75〕",["75°","105°","15°","150°"],"對頂角相等，所以是 75°。"]]};
+Object.keys(GEO).forEach(function(g){var key=g==="8"?"s1":g;var seen={};BANK.math[key].forEach(function(q){seen[q[0]]=1;});GEO[g].forEach(function(q){if(!seen[q[0]]){seen[q[0]]=1;BANK.math[key].push(q);}});});})();
+
 
 var SUBJECTS = ["zh","en","math","gs"];
 var SUBJECT_META = {
@@ -4432,6 +4750,7 @@ function paperLang(subject,lang){
   return (lang==="en"&&EN_PAPER_SUBJECTS[subject])?"en":"zh";
 }
 function qText(subject,text,lang){
+  text=String(text==null?"":text).replace(/〔圖:[^〕]+〕/g,"");
   if(paperLang(subject,lang)!=="en")return text;
   if(subject==="math")return enMathText(text);
   return EN_QTEXT[text]||text;
@@ -4440,6 +4759,266 @@ function langLabel(lang){return lang==="en"?"English 英文版":"中文版";}
 
 /* ===== 英文版試卷：數學翻譯（句式規則，覆蓋小一至中一及超越級全部題目）===== */
 var EN_MATH_RULES=[
+[/^全部相同$/g,"All the same"],[/^只有直邊$/g,"Only straight sides"],[/^只有頂點$/g,"Only vertices"],
+[/^左邊的圓形$/g,"The circle on the left"],[/^右邊的圓形$/g,"The circle on the right"],
+[/^等邊三角形$/g,"Equilateral triangle"],[/^等腰三角形$/g,"Isosceles triangle"],
+[/^不等邊三角形$/g,"Scalene triangle"],[/^相交成銳角$/g,"Meet at an acute angle"],
+[/^半圓形$/g,"Semicircle"],
+[/邊長 = 36 ÷ 4 = 9 厘米，面積 = 9 × 9 = 81 平方厘米。/g,"Side length = 36 ÷ 4 = 9 cm, so area = 9 × 9 = 81 cm²."],
+/* --- 圖形題（2026-12-23 新增）--- */
+[/圖中哪個圖形的邊是曲線？/g,"Which shape in the figure has a curved side?"],
+[/圖中哪個圖形有 3 條邊？/g,"Which shape in the figure has 3 sides?"],
+[/圖中的五邊形有幾多條邊？/g,"How many sides does the pentagon in the figure have?"],
+[/圖中的六邊形有幾多個角？/g,"How many angles does the hexagon in the figure have?"],
+[/圓形有直邊嗎？/g,"Does a circle have straight sides?"],
+[/長方形相對的兩條邊，長度怎樣？/g,"How do the opposite sides of a rectangle compare in length?"],
+[/小貓在小狗的哪一方？/g,"Where is the cat in relation to the dog?"],
+[/蘋果在香蕉的哪一方？/g,"Where is the apple in relation to the banana?"],
+[/圖中鉛筆長幾多厘米？/g,"How long is the pencil in the figure, in cm?"],
+[/圖中的時鐘是幾時正？/g,"What time does the clock show?"],
+[/圖中共有幾多個三角形？/g,"How many triangles are there in the figure?"],
+[/圖中共有幾多個圓形？/g,"How many circles are there in the figure?"],
+[/圖中的長方形有幾多個頂點？/g,"How many vertices does the rectangle in the figure have?"],
+[/圖中的三角形有幾多個頂點？/g,"How many vertices does the triangle in the figure have?"],
+[/正方形的四條邊長度怎樣？/g,"How do the four sides of a square compare in length?"],
+[/哪種圖形最容易滾動？/g,"Which shape rolls most easily?"],
+[/哪種立體圖形疊起來較穩固？/g,"Which solid stacks more steadily?"],
+[/圓柱體有曲面嗎？/g,"Does a cylinder have a curved surface?"],
+[/圖形按規律排列：三角形、正方形、三角形、正方形、？。下一個是甚麼？/g,"The shapes follow a pattern: triangle, square, triangle, square, ?. What comes next?"],
+[/圖中哪個圓形較大？/g,"Which circle in the figure is bigger?"],
+[/圖中長方形哪兩條邊較長？/g,"Which two sides of the rectangle in the figure are longer?"],
+[/圖中共有幾多個小正方形？/g,"How many small squares are there in the figure?"],
+[/圖中的角是甚麼角？/g,"What type of angle is shown in the figure?"],
+[/圖中的角比直角小，它是甚麼角？/g,"The angle in the figure is smaller than a right angle. What type of angle is it?"],
+[/圖中的角比直角大、比平角小，它是甚麼角？/g,"The angle in the figure is larger than a right angle but smaller than a straight angle. What type of angle is it?"],
+[/圖中陰影部分佔幾多個小方格？/g,"How many small squares does the shaded part cover?"],
+[/圖中星星在第幾欄、第幾行？（由左邊和下面數起）/g,"In which column and row is the star? (Count from the left and from the bottom.)"],
+[/圖中箭頭指向哪個方向？/g,"Which direction does the arrow point to?"],
+[/面向北方，向右轉後面向哪個方向？/g,"You face north. After turning right, which direction do you face?"],
+[/學校在家的哪個方向？/g,"In which direction is the school from home?"],
+[/圖中的八邊形有幾多條邊？/g,"How many sides does the octagon in the figure have?"],
+[/四邊形有幾多條邊？/g,"How many sides does a quadrilateral have?"],
+[/圖中的三角形有一個直角，它叫甚麼三角形？/g,"The triangle in the figure has a right angle. What is it called?"],
+[/圖中兩條直線的關係是甚麼？/g,"What is the relationship between the two lines in the figure?"],
+[/圖中兩條直線相交成直角，它們的關係是甚麼？/g,"The two lines meet at a right angle. What is their relationship?"],
+[/正方體有幾多個面？/g,"How many faces does a cube have?"],
+[/圓柱體有幾多個平面？/g,"How many flat faces does a cylinder have?"],
+[/圖中正方體的展開圖由幾多個正方形組成？/g,"How many squares make up the net of the cube in the figure?"],
+[/圖中線段由 2 厘米到 9 厘米，長幾多厘米？/g,"The line segment goes from 2 cm to 9 cm. How long is it, in cm?"],
+[/時鐘顯示 6 時半，長針指向幾多？/g,"The clock shows half past 6. Which number does the minute hand point to?"],
+[/圖中的圖形有一條直邊和一條曲邊，它是甚麼形狀？/g,"The shape in the figure has one straight side and one curved side. What shape is it?"],
+[/圖中的梯形有幾多個角？/g,"How many angles does the trapezium in the figure have?"],
+[/平行四邊形相對的兩條邊長度怎樣？/g,"How do the opposite sides of a parallelogram compare in length?"],
+[/圖中長方形長 ([\d.]+) 厘米、闊 ([\d.]+) 厘米，周界是幾多厘米？/g,"The rectangle in the figure is $1 cm long and $2 cm wide. What is its perimeter in cm?"],
+[/圖中正方形邊長 ([\d.]+) 厘米，周界是幾多厘米？/g,"The square in the figure has a side length of $1 cm. What is its perimeter in cm?"],
+[/一個長方形周界是 ([\d.]+) 厘米，闊 ([\d.]+) 厘米，長是幾多厘米？/g,"A rectangle has a perimeter of $1 cm and a width of $2 cm. What is its length in cm?"],
+[/正方形有幾多條對稱軸？/g,"How many lines of symmetry does a square have?"],
+[/長方形（不是正方形）有幾多條對稱軸？/g,"How many lines of symmetry does a rectangle (not a square) have?"],
+[/圖中直線上的角，一個是 ([\d.]+)°，另一個是幾多度？/g,"One angle on the straight line is $1°. What is the other angle?"],
+[/一點周圍的角合共 360°，其中兩個是 90° 和 120°，第三個是幾多度？/g,"Angles around a point add up to 360°. Two of them are 90° and 120°. What is the third angle?"],
+[/學校在家東北面，學校在家哪個方向？/g,"The school is to the north-east of home. In which direction is the school from home?"],
+[/面向南方，向左轉後面向哪個方向？/g,"You face south. After turning left, which direction do you face?"],
+[/圖中三角形三條邊長度相同，它是甚麼三角形？/g,"All three sides of the triangle in the figure are equal. What type of triangle is it?"],
+[/圖中三角形只有兩條邊長度相同，它是甚麼三角形？/g,"Only two sides of the triangle in the figure are equal. What type of triangle is it?"],
+[/棒形圖中，星期三借出幾多本書？/g,"In the bar chart, how many books were borrowed on Wednesday?"],
+[/棒形圖中，星期三比星期一多借出幾多本書？/g,"In the bar chart, how many more books were borrowed on Wednesday than on Monday?"],
+[/圖中長方形長 ([\d.]+) 厘米、闊 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"The rectangle in the figure is $1 cm long and $2 cm wide. What is its area in cm²?"],
+[/圖中正方形邊長 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"The square in the figure has a side length of $1 cm. What is its area in cm²?"],
+[/一個長方形面積是 ([\d.]+) 平方厘米，長 ([\d.]+) 厘米，闊是幾多厘米？/g,"A rectangle has an area of $1 cm² and a length of $2 cm. What is its width in cm?"],
+[/圖中 L 形圖形面積是幾多平方厘米？（每小格 1 平方厘米）/g,"What is the area of the L-shaped figure in cm²? (Each small square is 1 cm².)"],
+[/圖中陰影部分面積是幾多平方厘米？（每小格 1 平方厘米）/g,"What is the area of the shaded part in cm²? (Each small square is 1 cm².)"],
+[/三角形三隻內角分別是 ([\d.]+)°、([\d.]+)° 和幾多度？/g,"Two interior angles of a triangle are $1° and $2°. What is the third angle?"],
+[/四邊形四隻內角合共是幾多度？/g,"What do the four interior angles of a quadrilateral add up to?"],
+[/圖中點 P 的座標是甚麼？（先寫橫座標，後寫縱座標）/g,"What are the coordinates of point P? (Write the x-coordinate first, then the y-coordinate.)"],
+[/面向東北方，背後是哪個方向？/g,"You face north-east. Which direction is behind you?"],
+[/正方體有幾多條稜？/g,"How many edges does a cube have?"],
+[/長方體有幾多個頂點？/g,"How many vertices does a cuboid have?"],
+[/下列哪種立體圖形有一個頂點和一個圓形底面？/g,"Which solid has one vertex and a circular base?"],
+[/等邊三角形有幾多條對稱軸？/g,"How many lines of symmetry does an equilateral triangle have?"],
+[/正五邊形有幾多條對稱軸？/g,"How many lines of symmetry does a regular pentagon have?"],
+[/圖中不規則五邊形五條邊分別長 3、4、5、6、7 厘米，周界是幾多厘米？/g,"The five sides of the irregular pentagon are 3, 4, 5, 6 and 7 cm. What is its perimeter in cm?"],
+[/一個正方形周界是 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"A square has a perimeter of $1 cm. What is its area in cm²?"],
+[/圖中三角形底 ([\d.]+) 厘米、高 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"The triangle in the figure has a base of $1 cm and a height of $2 cm. What is its area in cm²?"],
+[/圖中平行四邊形底 ([\d.]+) 厘米、高 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"The parallelogram in the figure has a base of $1 cm and a height of $2 cm. What is its area in cm²?"],
+[/圖中梯形上底 ([\d.]+) 厘米、下底 ([\d.]+) 厘米、高 ([\d.]+) 厘米，面積是幾多平方厘米？/g,"The trapezium in the figure has parallel sides of $1 cm and $2 cm and a height of $3 cm. What is its area in cm²?"],
+[/一個三角形面積是 ([\d.]+) 平方厘米，底 ([\d.]+) 厘米，高是幾多厘米？/g,"A triangle has an area of $1 cm² and a base of $2 cm. What is its height in cm?"],
+[/圖中組合圖形由長方形和三角形組成，面積是幾多平方厘米？/g,"The figure is made of a rectangle and a triangle. What is its total area in cm²?"],
+[/圖中長方體長 ([\d.]+) 厘米、闊 ([\d.]+) 厘米、高 ([\d.]+) 厘米，體積是幾多立方厘米？/g,"The cuboid in the figure is $1 cm long, $2 cm wide and $3 cm high. What is its volume in cm³?"],
+[/圖中正方體邊長 ([\d.]+) 厘米，體積是幾多立方厘米？/g,"The cube in the figure has a side length of $1 cm. What is its volume in cm³?"],
+[/一個長方體體積是 ([\d.]+) 立方厘米，長 ([\d.]+) 厘米、闊 ([\d.]+) 厘米，高是幾多厘米？/g,"A cuboid has a volume of $1 cm³, a length of $2 cm and a width of $3 cm. What is its height in cm?"],
+[/兩條平行線被一條直線所截，一對同旁內角其中一個是 ([\d.]+)°，另一個是幾多度？/g,"Two parallel lines are cut by a transversal. One interior angle on the same side is $1°. What is the other angle?"],
+[/圖中陰影部分佔整個圓的幾分之幾？/g,"What fraction of the circle is shaded?"],
+[/地圖比例尺 1 : 2000，地圖上 3 厘米代表實際幾多米？/g,"On a map with a scale of 1 : 2000, 3 cm on the map represents how many metres in real life?"],
+[/折線圖中，星期四的氣溫是幾多度？/g,"In the line graph, what is the temperature on Thursday?"],
+[/一個長方形長 6 厘米、闊 4 厘米，放大 2 倍後面積是原來的幾多倍？/g,"A rectangle is 6 cm long and 4 cm wide. It is enlarged by a scale factor of 2. How many times bigger is the new area?"],
+[/圖中 L 形圖形周界是幾多厘米？/g,"What is the perimeter of the L-shaped figure in cm?"],
+[/圖中圓的直徑是 ([\d.]+) 厘米，圓周約是幾多厘米？（π 取 3.14）/g,"The circle in the figure has a diameter of $1 cm. What is its circumference in cm, approximately? (Take π = 3.14)"],
+[/圖中圓的半徑是 ([\d.]+) 厘米，面積約是幾多平方厘米？（π 取 3.14）/g,"The circle in the figure has a radius of $1 cm. What is its area in cm², approximately? (Take π = 3.14)"],
+[/圖中半圓半徑是 ([\d.]+) 厘米，面積約是幾多平方厘米？（π 取 3.14）/g,"The semicircle in the figure has a radius of $1 cm. What is its area in cm², approximately? (Take π = 3.14)"],
+[/圖中圓環外圓半徑 5 厘米、內圓半徑 3 厘米，面積約是幾多平方厘米？（π 取 3.14）/g,"The ring in the figure has an outer radius of 5 cm and an inner radius of 3 cm. What is its area in cm², approximately? (Take π = 3.14)"],
+[/圖中正方體邊長 ([\d.]+) 厘米，表面面積是幾多平方厘米？/g,"The cube in the figure has a side length of $1 cm. What is its surface area in cm²?"],
+[/圖中長方體長 ([\d.]+) 厘米、闊 ([\d.]+) 厘米、高 ([\d.]+) 厘米，表面面積是幾多平方厘米？/g,"The cuboid in the figure is $1 cm long, $2 cm wide and $3 cm high. What is its surface area in cm²?"],
+[/等腰三角形頂角是 ([\d.]+)°，每個底角是幾多度？/g,"An isosceles triangle has a vertex angle of $1°. What is each base angle?"],
+[/四邊形三隻內角分別是 80°、95°、110°，第四隻角是幾多度？/g,"Three interior angles of a quadrilateral are 80°, 95° and 110°. What is the fourth angle?"],
+[/圖中點 P 的座標是甚麼？/g,"What are the coordinates of point P?"],
+[/點 A \(1, 2\) 和點 B \(7, 2\) 相距幾多單位？/g,"How many units apart are point A (1, 2) and point B (7, 2)?"],
+[/圖中三稜柱底面三角形底 6 厘米、高 4 厘米，柱長 10 厘米，體積是幾多立方厘米？/g,"The triangular prism has a triangular base with base 6 cm and height 4 cm, and a length of 10 cm. What is its volume in cm³?"],
+[/圓形圖中，喜歡足球的人佔 40%，扇形圓心角是幾多度？/g,"In a pie chart, 40% of people like football. What is the angle of that sector?"],
+[/一個長方形長 8 厘米、闊 6 厘米，按比例 1 : 2 縮小後周界是幾多厘米？/g,"A rectangle is 8 cm long and 6 cm wide. It is reduced in the ratio 1 : 2. What is the new perimeter in cm?"],
+[/圖中扇形半徑 8 厘米，圓心角 90°，面積約是幾多平方厘米？（π 取 3.14）/g,"The sector in the figure has a radius of 8 cm and an angle of 90°. What is its area in cm², approximately? (Take π = 3.14)"],
+[/圖中兩條平行線被一條直線所截，內錯角其中一個是 65°，另一個是幾多度？/g,"Two parallel lines are cut by a transversal. One alternate angle is 65°. What is the other alternate angle?"],
+[/三角形一隻外角是 120°，與它相鄰的內角是幾多度？/g,"One exterior angle of a triangle is 120°. What is the adjacent interior angle?"],
+[/正五邊形內角和是幾多度？/g,"What is the sum of the interior angles of a regular pentagon?"],
+[/正六邊形每隻外角是幾多度？/g,"What is each exterior angle of a regular hexagon?"],
+[/圖中點 P 位於哪個象限？/g,"In which quadrant is point P?"],
+[/點 A \(2, 3\) 和點 B \(6, 7\) 的中點座標是甚麼？/g,"What are the coordinates of the midpoint of A (2, 3) and B (6, 7)?"],
+[/點 P \(3, −4\) 沿 x 軸反射後的座標是甚麼？/g,"Point P (3, −4) is reflected in the x-axis. What are its new coordinates?"],
+[/點 P \(1, 2\) 向右移 4 單位、向上移 3 單位後的座標是甚麼？/g,"Point P (1, 2) moves 4 units right and 3 units up. What are its new coordinates?"],
+[/圖中圓柱體底半徑 5 厘米、高 10 厘米，體積約是幾多立方厘米？（π 取 3.14）/g,"The cylinder in the figure has a base radius of 5 cm and a height of 10 cm. What is its volume in cm³, approximately? (Take π = 3.14)"],
+[/圖中圓的直徑是 14 厘米，面積約是幾多平方厘米？（π 取 3.14）/g,"The circle in the figure has a diameter of 14 cm. What is its area in cm², approximately? (Take π = 3.14)"],
+[/一個角的補角是 130°，這個角是幾多度？/g,"The supplementary angle of an angle is 130°. What is the angle?"],
+[/兩條直線相交，其中一隻角是 75°，它的對頂角是幾多度？/g,"Two straight lines intersect. One angle is 75°. What is the vertically opposite angle?"],
+/* 圖形題選項與解釋詞彙 */
+[/圓形的邊是曲線，其他圖形的邊是直線。/g,"A circle has a curved side; the other shapes have straight sides."],
+[/三角形有 3 條邊。/g,"A triangle has 3 sides."],
+[/五邊形有 5 條邊。/g,"A pentagon has 5 sides."],
+[/六邊形有 6 個角。/g,"A hexagon has 6 angles."],
+[/圓形只有曲線，沒有直邊。/g,"A circle has only a curved side and no straight sides."],
+[/長方形對邊長度相同。/g,"Opposite sides of a rectangle are equal in length."],
+[/圖中小貓在小狗的下方。/g,"The cat is below the dog."],
+[/圖中蘋果在香蕉的左方。/g,"The apple is to the left of the banana."],
+[/鉛筆由 0 厘米到 6 厘米，長 6 厘米。/g,"The pencil goes from 0 cm to 6 cm, so it is 6 cm long."],
+[/長針指向 12，短針指向 3，即是 3 時正。/g,"The minute hand points to 12 and the hour hand points to 3, so it is 3 o'clock."],
+[/數一數，圖中有 3 個三角形。/g,"Count them: there are 3 triangles."],
+[/數一數，圖中有 2 個圓形。/g,"Count them: there are 2 circles."],
+[/長方形有 4 個頂點。/g,"A rectangle has 4 vertices."],
+[/三角形有 3 個頂點。/g,"A triangle has 3 vertices."],
+[/正方形四條邊長度全部相同。/g,"All four sides of a square are equal in length."],
+[/圓形的邊是曲線，最容易滾動。/g,"A circle has a curved side, so it rolls most easily."],
+[/正方體有平的面，疊起來較穩固。/g,"A cube has flat faces, so it stacks steadily."],
+[/圓柱體側面是曲面。/g,"The side of a cylinder is a curved surface."],
+[/圖形輪流出現，下一個是三角形。/g,"The shapes take turns, so the next one is a triangle."],
+[/左邊的圓形較大。/g,"The circle on the left is bigger."],
+[/圖中長方形的上、下兩邊較長。/g,"The top and bottom sides of the rectangle are longer."],
+[/圖中有 2 行，每行 2 個，共有 4 個小正方形。/g,"There are 2 rows of 2, so 4 small squares in total."],
+[/圖中的角是 90 度，是直角。/g,"The angle is 90 degrees, so it is a right angle."],
+[/小於 90 度的角是銳角。/g,"An angle smaller than 90 degrees is an acute angle."],
+[/大於 90 度而小於 180 度的角是鈍角。/g,"An angle larger than 90 degrees but smaller than 180 degrees is an obtuse angle."],
+[/圖中的角是 180 度，是平角。/g,"The angle is 180 degrees, so it is a straight angle."],
+[/陰影有 3 行，每行 4 格，共有 12 個小方格。/g,"The shaded part has 3 rows of 4, so 12 small squares."],
+[/星星在第 3 欄、第 2 行。/g,"The star is in column 3, row 2."],
+[/箭頭指向東方。/g,"The arrow points east."],
+[/面向北方，向右轉後面向東方。/g,"Facing north and turning right, you face east."],
+[/學校在家東面，所以學校在家的東方。/g,"The school is east of home."],
+[/八邊形有 8 條邊。/g,"An octagon has 8 sides."],
+[/四邊形有 4 條邊。/g,"A quadrilateral has 4 sides."],
+[/有一個直角的三角形是直角三角形。/g,"A triangle with a right angle is a right-angled triangle."],
+[/兩條直線永不相交，是互相平行。/g,"Lines that never meet are parallel."],
+[/相交成直角的兩條直線互相垂直。/g,"Lines that meet at a right angle are perpendicular."],
+[/正方體有 6 個面。/g,"A cube has 6 faces."],
+[/圓柱體上、下各有 1 個平面，共有 2 個平面。/g,"A cylinder has one flat face at the top and one at the bottom, 2 in total."],
+[/正方體展開圖由 6 個正方形組成。/g,"The net of a cube is made of 6 squares."],
+[/9 − 2 = 7，線段長 7 厘米。/g,"9 − 2 = 7, so the segment is 7 cm long."],
+[/時半時長針指向 6。/g,"At half past the hour, the minute hand points to 6."],
+[/半圓形有一條直邊和一條曲邊。/g,"A semicircle has one straight side and one curved side."],
+[/梯形是四邊形，有 4 個角。/g,"A trapezium is a quadrilateral, so it has 4 angles."],
+[/平行四邊形對邊長度相同。/g,"Opposite sides of a parallelogram are equal in length."],
+[/周界 = \(9 \+ 4\) × 2 = 26 厘米。/g,"Perimeter = (9 + 4) × 2 = 26 cm."],
+[/周界 = 7 × 4 = 28 厘米。/g,"Perimeter = 7 × 4 = 28 cm."],
+[/長 \+ 闊 = 20 ÷ 2 = 10 厘米，長 = 10 − 4 = 6 厘米。/g,"Length + width = 20 ÷ 2 = 10 cm, so length = 10 − 4 = 6 cm."],
+[/陰影有 3 行，每行 5 格，共有 15 個小方格。/g,"The shaded part has 3 rows of 5, so 15 small squares."],
+[/正方形有 4 條對稱軸。/g,"A square has 4 lines of symmetry."],
+[/長方形有 2 條對稱軸。/g,"A rectangle has 2 lines of symmetry."],
+[/平角是 180°，180 − 65 = 115°。/g,"A straight angle is 180°, so 180 − 65 = 115°."],
+[/360 − 90 − 120 = 150°。/g,"360 − 90 − 120 = 150°."],
+[/東和北之間是東北方。/g,"Between east and north is north-east."],
+[/面向南方，向左轉後面向東方。/g,"Facing south and turning left, you face east."],
+[/三條邊相同的是等邊三角形。/g,"A triangle with all sides equal is an equilateral triangle."],
+[/只有兩條邊相同的是等腰三角形。/g,"A triangle with only two equal sides is an isosceles triangle."],
+[/星期三的棒高是 8，即借出 8 本書。/g,"The Wednesday bar reaches 8, so 8 books were borrowed."],
+[/8 − 4 = 4，星期三比星期一多借出 4 本書。/g,"8 − 4 = 4, so 4 more books were borrowed on Wednesday."],
+[/面積 = 12 × 5 = 60 平方厘米。/g,"Area = 12 × 5 = 60 cm²."],
+[/面積 = 9 × 9 = 81 平方厘米。/g,"Area = 9 × 9 = 81 cm²."],
+[/闊 = 48 ÷ 8 = 6 厘米。/g,"Width = 48 ÷ 8 = 6 cm."],
+[/周界 = \(10 \+ 6\) × 2 = 32 厘米。/g,"Perimeter = (10 + 6) × 2 = 32 cm."],
+[/L 形可分成 8 × 2 和 2 × 2 兩部分，面積 = 16 \+ 4 = 20 平方厘米。/g,"Split the L shape into 8 × 2 and 2 × 2 parts. Area = 16 + 4 = 20 cm²."],
+[/陰影有 18 個小方格，面積是 18 平方厘米。/g,"The shaded part has 18 small squares, so its area is 18 cm²."],
+[/三角形內角和是 180°，180 − 55 − 65 = 60°。/g,"The interior angles of a triangle add up to 180°, so 180 − 55 − 65 = 60°."],
+[/四邊形內角和是 360°。/g,"The interior angles of a quadrilateral add up to 360°."],
+[/點 P 橫座標是 3、縱座標是 2，座標是 \(3, 2\)。/g,"Point P has x-coordinate 3 and y-coordinate 2, so its coordinates are (3, 2)."],
+[/點 P 橫座標是 5、縱座標是 1，座標是 \(5, 1\)。/g,"Point P has x-coordinate 5 and y-coordinate 1, so its coordinates are (5, 1)."],
+[/東北的相反方向是西南方。/g,"The opposite direction of north-east is south-west."],
+[/正方體有 12 條稜。/g,"A cube has 12 edges."],
+[/長方體有 8 個頂點。/g,"A cuboid has 8 vertices."],
+[/圓錐體有一個頂點和一個圓形底面。/g,"A cone has one vertex and a circular base."],
+[/等邊三角形有 3 條對稱軸。/g,"An equilateral triangle has 3 lines of symmetry."],
+[/正五邊形有 5 條對稱軸。/g,"A regular pentagon has 5 lines of symmetry."],
+[/周界 = 3 \+ 4 \+ 5 \+ 6 \+ 7 = 25 厘米。/g,"Perimeter = 3 + 4 + 5 + 6 + 7 = 25 cm."],
+[/邊長 = 36 ÷ 4 = 9 厘米，面積 = 9 × 9 = 81 平方厘米。/g,"Side length = 36 ÷ 4 = 9 cm, so area = 9 × 9 = 81 cm²."],
+[/面積 = 14 × 6 ÷ 2 = 42 平方厘米。/g,"Area = 14 × 6 ÷ 2 = 42 cm²."],
+[/面積 = 11 × 7 = 77 平方厘米。/g,"Area = 11 × 7 = 77 cm²."],
+[/面積 = \(5 \+ 9\) × 6 ÷ 2 = 42 平方厘米。/g,"Area = (5 + 9) × 6 ÷ 2 = 42 cm²."],
+[/高 = 30 × 2 ÷ 10 = 6 厘米。/g,"Height = 30 × 2 ÷ 10 = 6 cm."],
+[/長方形面積 = 10 × 5 = 50；三角形面積 = 8 × 4 ÷ 2 = 16；合共 66 平方厘米。/g,"Rectangle area = 10 × 5 = 50; triangle area = 8 × 4 ÷ 2 = 16; total 66 cm²."],
+[/體積 = 9 × 5 × 4 = 180 立方厘米。/g,"Volume = 9 × 5 × 4 = 180 cm³."],
+[/體積 = 6 × 6 × 6 = 216 立方厘米。/g,"Volume = 6 × 6 × 6 = 216 cm³."],
+[/高 = 120 ÷ 10 ÷ 4 = 3 厘米。/g,"Height = 120 ÷ 10 ÷ 4 = 3 cm."],
+[/同旁內角互補，180 − 110 = 70°。/g,"Interior angles on the same side are supplementary: 180 − 110 = 70°."],
+[/圓分成 8 等份，陰影佔 3 份，即 3\/8。/g,"The circle is split into 8 equal parts and 3 are shaded, so 3/8."],
+[/3 × 2000 = 6000 厘米 = 60 米。/g,"3 × 2000 = 6000 cm = 60 m."],
+[/星期四的點在 26 度。/g,"The Thursday point is at 26 degrees."],
+[/長和闊各放大 2 倍，面積放大 2 × 2 = 4 倍。/g,"Length and width both double, so the area grows by 2 × 2 = 4 times."],
+[/L 形周界等於長 10 厘米、闊 8 厘米長方形的周界，\(10 \+ 8\) × 2 = 36 厘米。/g,"The L shape has the same perimeter as a 10 cm by 8 cm rectangle: (10 + 8) × 2 = 36 cm."],
+[/圓周 = 3.14 × 10 = 31.4 厘米。/g,"Circumference = 3.14 × 10 = 31.4 cm."],
+[/面積 = 3.14 × 6 × 6 = 113.04 平方厘米。/g,"Area = 3.14 × 6 × 6 = 113.04 cm²."],
+[/半圓面積 = 3.14 × 4 × 4 ÷ 2 = 25.12 平方厘米。/g,"Semicircle area = 3.14 × 4 × 4 ÷ 2 = 25.12 cm²."],
+[/圓環面積 = 3.14 × \(5 × 5 − 3 × 3\) = 50.24 平方厘米。/g,"Ring area = 3.14 × (5 × 5 − 3 × 3) = 50.24 cm²."],
+[/表面面積 = 5 × 5 × 6 = 150 平方厘米。/g,"Surface area = 5 × 5 × 6 = 150 cm²."],
+[/表面面積 = 2 × \(8 × 5 \+ 8 × 3 \+ 5 × 3\) = 158 平方厘米。/g,"Surface area = 2 × (8 × 5 + 8 × 3 + 5 × 3) = 158 cm²."],
+[/每個底角 = \(180 − 40\) ÷ 2 = 70°。/g,"Each base angle = (180 − 40) ÷ 2 = 70°."],
+[/四邊形內角和是 360°，360 − 80 − 95 − 110 = 75°。/g,"The interior angles add up to 360°, so 360 − 80 − 95 − 110 = 75°."],
+[/點 P 橫座標是 −2、縱座標是 3，座標是 \(−2, 3\)。/g,"Point P has x-coordinate −2 and y-coordinate 3, so its coordinates are (−2, 3)."],
+[/兩點縱座標相同，距離 = 7 − 1 = 6 單位。/g,"The y-coordinates are the same, so the distance is 7 − 1 = 6 units."],
+[/體積 = 6 × 4 ÷ 2 × 10 = 120 立方厘米。/g,"Volume = 6 × 4 ÷ 2 × 10 = 120 cm³."],
+[/360 × 40% = 144°。/g,"360 × 40% = 144°."],
+[/縮小後長 4 厘米、闊 3 厘米，周界 = \(4 \+ 3\) × 2 = 14 厘米。/g,"After reduction the length is 4 cm and width 3 cm, so perimeter = (4 + 3) × 2 = 14 cm."],
+[/扇形是圓的四分之一，面積 = 3.14 × 8 × 8 ÷ 4 = 50.24 平方厘米。/g,"The sector is a quarter of the circle, so area = 3.14 × 8 × 8 ÷ 4 = 50.24 cm²."],
+[/平行線的內錯角相等，所以是 65°。/g,"Alternate angles on parallel lines are equal, so it is 65°."],
+[/外角與相鄰內角互補，180 − 120 = 60°。/g,"The exterior angle and adjacent interior angle are supplementary: 180 − 120 = 60°."],
+[/五邊形內角和 = \(5 − 2\) × 180 = 540°。/g,"Interior angle sum = (5 − 2) × 180 = 540°."],
+[/每隻外角 = 360 ÷ 6 = 60°。/g,"Each exterior angle = 360 ÷ 6 = 60°."],
+[/點 P 橫座標是負數、縱座標是正數，位於第二象限。/g,"Point P has a negative x-coordinate and positive y-coordinate, so it is in the second quadrant."],
+[/中點橫座標 = \(2 \+ 6\) ÷ 2 = 4，縱座標 = \(3 \+ 7\) ÷ 2 = 5，即 \(4, 5\)。/g,"Midpoint x = (2 + 6) ÷ 2 = 4, y = (3 + 7) ÷ 2 = 5, so (4, 5)."],
+[/沿 x 軸反射，橫座標不變，縱座標變號，得 \(3, 4\)。/g,"Reflecting in the x-axis keeps x the same and changes the sign of y, giving (3, 4)."],
+[/橫座標 1 \+ 4 = 5，縱座標 2 \+ 3 = 5，得 \(5, 5\)。/g,"x becomes 1 + 4 = 5 and y becomes 2 + 3 = 5, giving (5, 5)."],
+[/體積 = 3.14 × 5 × 5 × 10 = 785 立方厘米。/g,"Volume = 3.14 × 5 × 5 × 10 = 785 cm³."],
+[/半徑是 7 厘米，面積 = 3.14 × 7 × 7 = 153.86 平方厘米。/g,"The radius is 7 cm, so area = 3.14 × 7 × 7 = 153.86 cm²."],
+[/互補的兩角和是 180°，180 − 130 = 50°。/g,"Supplementary angles add up to 180°, so 180 − 130 = 50°."],
+[/對頂角相等，所以是 75°。/g,"Vertically opposite angles are equal, so it is 75°."],
+[/圓形/g,"Circle"],[/三角形/g,"Triangle"],[/正方形/g,"Square"],[/長方形/g,"Rectangle"],
+[/直角三角形/g,"Right-angled triangle"],[/銳角三角形/g,"Acute-angled triangle"],
+[/鈍角三角形/g,"Obtuse-angled triangle"],[/等邊三角形/g,"Equilateral triangle"],
+[/等腰三角形/g,"Isosceles triangle"],[/不等邊三角形/g,"Scalene triangle"],
+[/直角/g,"Right angle"],[/銳角/g,"Acute angle"],[/鈍角/g,"Obtuse angle"],
+[/平角/g,"Straight angle"],[/周角/g,"Angle at a point"],
+[/相同/g,"The same"],[/一長一短/g,"One longer, one shorter"],
+[/不能比較/g,"Cannot be compared"],[/上面較長/g,"The top side is longer"],
+[/下方/g,"Below"],[/上方/g,"Above"],[/左方/g,"On the left"],[/右方/g,"On the right"],
+[/全部相同/g,"All the same"],[/兩條長、兩條短/g,"Two long and two short"],
+[/全部不同/g,"All different"],[/只有一條最長/g,"Only one is longest"],
+[/正方體/g,"Cube"],[/球體/g,"Sphere"],[/圓錐體/g,"Cone"],[/圓柱體/g,"Cylinder"],
+[/有 1 條/g,"1"],[/有 2 條/g,"2"],[/有 4 條/g,"4"],[/沒有/g,"None"],[/^有$/g,"Yes"],
+[/左邊的圓形/g,"The circle on the left"],[/右邊的圓形/g,"The circle on the right"],
+[/一樣大/g,"The same size"],[/上、下兩邊/g,"Top and bottom sides"],
+[/左、右兩邊/g,"Left and right sides"],[/四邊一樣長/g,"All four sides are equal"],
+[/只有上邊/g,"Only the top side"],
+[/第 3 欄、第 2 行/g,"Column 3, row 2"],[/第 2 欄、第 3 行/g,"Column 2, row 3"],
+[/第 3 欄、第 3 行/g,"Column 3, row 3"],[/第 4 欄、第 2 行/g,"Column 4, row 2"],
+[/東北方/g,"North-east"],[/東南方/g,"South-east"],[/西北方/g,"North-west"],[/西南方/g,"South-west"],
+[/互相平行/g,"Parallel"],[/互相垂直/g,"Perpendicular"],
+[/相交成銳角/g,"Meet at an acute angle"],[/不相交/g,"Do not meet"],[/重疊/g,"Overlap"],
+[/半圓形/g,"Semicircle"],[/梯形/g,"Trapezium"],
+[/ 條/g,""],[/ 格/g," squares"],[/ 本/g," books"],[/ 單位/g," units"],[/ 倍/g," times"],
 /* --- 整句句式（先處理，避免被詞彙規則拆散）--- */
 [/甲乙丙按 ([\d.]+) : ([\d.]+) : ([\d.]+) 分 ([\d.]+) 元，丙得幾多元？/g,
  "A, B and C share $4 dollars in the ratio $1 : $2 : $3. How much does C get?"],
@@ -6053,10 +6632,11 @@ function paperTypePickerHtml(u,sum){
    綜合評分，取該年級該科最高分約四成做挑戰題池，其餘做基礎題池。
    評分只喺同一科同一年級入面比較，唔會令挑戰題變成高年級程度。 */
 function questionChallengeScore(subject,raw){
-  var text=String(raw&&raw[0]||"");
+  var text=String(raw&&raw[0]||"").replace(/〔圖:[^〕]+〕/g,"");
+  var figBonus=/〔圖:/.test(String(raw&&raw[0]||""))?7:0;
   var opts=(raw&&raw[1]||[]).join(" ");
   var explain=String(raw&&raw[2]||"");
-  var score=Math.min(text.length,140)*0.35+
+  var score=figBonus+Math.min(text.length,140)*0.35+
     Math.min(opts.length,90)*0.12+Math.min(explain.length,90)*0.08;
   var hardWords=["短文","閱讀","Read:","推斷","主要","目的","為甚麼","原因",
     "下列哪","哪一項","不正確","有語病","最適合","最接近","比較","排列",
@@ -6590,7 +7170,7 @@ var LEARN_TOPICS={
     ["Grammar 文法",/choose the correct|which sentence|grammar|___\./i],
     ["Vocabulary 詞彙",/which word|what does|means|vocabulary/i]],
   math:[["百分比",/百分|%/],["分數",/分數|\d+\s*\/\s*\d+/],["小數",/小數|\d+\.\d+/],
-    ["方程",/方程|未知數|[0-9]x|x\s*[+\-−=]/],["幾何圖形",/邊|角|面積|周界|圖形|三角形|四邊形|圓形|半徑|直徑|體積/],
+    ["方程",/方程|未知數|[0-9]x|x\s*[+\-−=]/],["幾何圖形",/〔圖:|邊|角|面積|周界|圖形|三角形|四邊形|圓形|半徑|直徑|體積|對稱|方向|座標/],
     ["統計圖表",/圖表|平均數|統計|棒形圖|折線圖/],["數列規律",/數列|下一個數|規律/],
     ["時間",/時鐘|幾多時|分鐘|秒|時間|上午|下午/],["金錢",/元|找回|買|售價|折扣/],
     ["度量衡",/厘米|毫米|公里|公斤|克|毫升|公升|米|重量|容量|長度/],
@@ -13765,6 +14345,10 @@ render();
    未睇過嘅通告會自動彈出提醒，底部「通告」亦會有未讀數字，
    之後隨時可以去「通告」頁翻睇全部通告） ===== */
 var ANNOUNCEMENTS=[
+{id:"2026-12-23-math-geometry",date:"2026年12月23日",title:"📐 數學加圖形題",
+titleEn:"📐 More geometry in maths",
+items:["📐 小一至中一數學加咗 116 題圖形題：形狀、角、周界、面積、體積、對稱、方向、座標，題目有圖睇。","成長任務、知識探險隊、仿呈分試同題庫溫習都會抽到。"],
+itemsEn:["📐 116 new geometry questions for Primary 1 to Form 1: shapes, angles, perimeter, area, volume, symmetry, direction and coordinates, with figures.","They appear in Growth Quests, Knowledge Explorers, mock papers and question-bank practice."]},
 {id:"2026-12-22-math-handwrite",date:"2026年12月22日",title:"✍️ 數學直式加全手寫",
 titleEn:"✍️ Handwriting added to maths working pad",
 items:["🧮 做數學題撳「列式草稿」，揀「✍️ 全手寫」，用手指寫直式。","有筆粗幼、橡皮擦、復原、格線同放大。手寫只係草稿，唔會計算、唔會俾答案。"],
@@ -13779,8 +14363,8 @@ items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：�
 itemsEn:["🌳 Knowledge Forest adds Spelling Garden, made especially for kindergarten to Primary 3: build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","🐰 Kindergarten Zone launching 4 January: spelling, colours and shapes, and counting, made especially for kindergarten children.","📅 Launching 4 January."]},
 {id:"2027-01-04-spelling-dictation-launch",date:"2027年1月4日",showFrom:new Date(2027,0,4,0,0,0,0).getTime(),title:"⭐⭐🔤 串字花園＋📋 我的默書推出",
 titleEn:"⭐⭐ [Highlighted] 🔤 Spelling Garden + 📋 My Dictation is here",
-items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","🐰 幼兒園專區推出：串字、顏色形狀、數數，專為幼兒園小朋友而設，入口喺小作文下面。"],
-itemsEn:["🌳 Knowledge Forest adds Spelling Garden, made especially for kindergarten to Primary 3: build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","🐰 Kindergarten Zone is here: spelling, colours and shapes, and counting, made especially for kindergarten children. Find it below the essay button."]},
+items:["🌳 知識森林新增串字花園，專為幼兒園至小三而設：字母磚砌字學英文。","📘 小四以上有英文詞彙挑戰：聽音串字、例句填空。","📋 底部正中新增「我的默書」：上傳學校默書紙，中英文都得，跟日期溫習。","🌿 溫習有養分，直接俾小樹苗成長。","📸 默書紙原相過咗默書日自動刪除。","🐰 幼兒園專區推出：串字、顏色形狀、數數、數學思維，專為幼兒園小朋友而設，入口喺小作文下面。"],
+itemsEn:["🌳 Knowledge Forest adds Spelling Garden, made especially for kindergarten to Primary 3: build English words with letter tiles.","📘 Primary 4 and above get English Vocab Challenge: listen and spell, fill in sentences.","📋 A new My Dictation button sits in the centre of the bottom bar: upload your school dictation sheet, Chinese or English, and revise by date.","🌿 Revising earns nutrients that grow your sapling directly.","📸 The dictation sheet photo is deleted automatically after the dictation day.","🐰 Kindergarten Zone is here: spelling, colours and shapes, counting and maths thinking, made especially for kindergarten children. Find it below the essay button."]},
 {id:"2026-12-20-knowledge-forest-rename",date:"2026年12月20日",title:"🌳 「學習」改名「知識森林」",
 titleEn:"🌳 Learn is now Knowledge Forest",
 items:["🌳 底部「學習」改名「🌳 知識森林」。錯題本、弱項分析、每日任務、找錯練習照舊喺入面，你嘅排序唔變。"],
@@ -14488,6 +15072,20 @@ var I18N_EXACT={
 "數一數":"Count them",
 "聽音撳圖":"Listen & Tap",
 "聽吓邊幅圖":"Which picture?",
+"數學思維":"Maths Thinking",
+"邊邊多啲？":"Which side has more?",
+"邊邊少啲？":"Which side has fewer?",
+"邊邊同上面一樣多？":"Which side has the same number?",
+"跟住落去，應該係邊個？":"What comes next?",
+"邊個係生果？":"Which one is a fruit?",
+"邊個係動物？":"Which one is an animal?",
+"邊個係交通工具？":"Which one is a vehicle?",
+"邊個最大？":"Which one is the biggest?",
+"邊條最長？":"Which one is the longest?",
+"數一數，一共有幾多個？":"Count them. How many altogether?",
+"三角形有幾多條直邊？":"How many straight sides does a triangle have?",
+"正方形有幾多條直邊？":"How many straight sides does a square have?",
+"圓形有幾多條直邊？":"How many straight sides does a circle have?",
 "🔊 再聽一次":"🔊 Hear again",
 "播放題目讀音":"Play question audio",
 "下一題 →":"Next →",
@@ -28140,6 +28738,8 @@ function startExam(grade,subject,lang){
   var rotationStore=loadQuestionRotation();
   var myRotation=seedQuestionRotation(u,rotationStore);
   var usedTexts={},usedSignatures={};
+  /* 📐 圖形題每卷封頂約三成：新題未出過會優先，唔好頭幾份卷洗版 */
+  var figPicked=0,figCap=subject==="math"?Math.max(2,Math.round(plan.total*0.3)):Infinity;
   function draw(sourceGrade,count,tier){
     var pool=poolOf(subject,sourceGrade)||[];
     var pk=rotationPoolKey(subject,sourceGrade);
@@ -28182,10 +28782,13 @@ function startExam(grade,subject,lang){
     fallbackCandidates.sort(function(a,b){
       return (a.rank-b.rank)||(a.tie-b.tie);});
     var picked=[],pickedIdx={};
-    function fill(list,match,limit){
+    function fill(list,match,limit,allowFig){
       list.forEach(function(c){
         if(picked.length>=count||pickedIdx[c.idx]||!match(c))return;
         if(limit!=null&&picked.length>=limit)return;
+        var isFig=c.raw[0].indexOf("〔圖:")>=0;
+        if(isFig&&!allowFig&&figPicked>=figCap)return;
+        if(isFig)figPicked++;
         picked.push(c);pickedIdx[c.idx]=1;
         usedTexts[c.raw[0]]=1;usedSignatures[c.sig]=1;
       });
@@ -28217,11 +28820,11 @@ function startExam(grade,subject,lang){
       !usedSignatures[c.sig];});
     fill(candidates,function(c){return !!c.wrong&&
       !usedSignatures[c.sig];});
-    fill(candidates,function(){return true;});
+    fill(candidates,function(){return true;},null,true);
     if(picked.length<count){
       fill(fallbackCandidates,function(c){
-        return !usedSignatures[c.sig];});
-      fill(fallbackCandidates,function(){return true;});
+        return !usedSignatures[c.sig];},null,true);
+      fill(fallbackCandidates,function(){return true;},null,true);
     }
     myRotation[pk]=history.filter(function(idx){
       return !pickedIdx[idx];
@@ -28373,7 +28976,7 @@ function pastSectionOf(subject,text){
   }
   if(subject==="math"){
     if(/^文字題/.test(t))return 2;
-    if(/面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向/.test(t))return 1;
+    if(/〔圖:|面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向/.test(t))return 1;
     if(/元|售|買|人|公里|小時|速率|平均|機會|折扣|減價|共有|剩下|圖表|數據/.test(t))return 2;
     return 0;
   }
@@ -28602,7 +29205,7 @@ return 0;
 }
 if(subject==="math"){
 if(/^文字題/.test(t))return 2;
-if(/面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向|圖表|數據|平均|機會|形狀|圖形|度量|長度|重量|容量/.test(t))return 1;
+if(/〔圖:|面積|周界|體積|圓|角|厘米|平行|三角形|長方形|正方形|平行四邊形|比例尺|方向|圖表|數據|平均|機會|形狀|圖形|度量|長度|重量|容量/.test(t))return 1;
 if(/元|售|買|公里|小時|速率|折扣|減價|共有|剩下|每人|每盒|一共|還剩|需要|相遇|工程/.test(t))return 2;
 return 0;
 }
@@ -28642,14 +29245,19 @@ topSlice(all).forEach(function(c){overallTop[c.idx]=1;});
 var picked=[],used={},usedSig={};
 eliteSections(meta.subject,meta.grade).slice(0,3).forEach(function(sec,si){
 var quota=sec[1],take=[];
-function tryTake(list,allowDupSig){
+function tryTake(list,allowDupSig,skipFig){
 list.slice().sort(function(a,b){
 if(meta.subject==="math"&&si===2){
 var aw=/^文字題/.test(a.raw[0])?0:1,bw=/^文字題/.test(b.raw[0])?0:1;
 if(aw!==bw)return aw-bw;
 }
+if(meta.subject==="math"&&si!==1){
+var af=a.raw[0].indexOf("〔圖:")>=0?1:0,bf=b.raw[0].indexOf("〔圖:")>=0?1:0;
+if(af!==bf)return af-bf;
+}
 return a.tie-b.tie;}).forEach(function(c){
 if(take.length>=quota||used[c.idx])return;
+if(skipFig&&meta.subject==="math"&&si!==1&&c.raw[0].indexOf("〔圖:")>=0)return;
 var sig=questionSignature(c.raw[0]);
 if(usedSig[sig]&&!allowDupSig)return;
 used[c.idx]=1;usedSig[sig]=1;take.push(c);
@@ -28666,15 +29274,17 @@ restAll.push(c);
 if(overallTop[c.idx])restTop.push(c);
 });
 });
-tryTake(restTop);
-if(take.length<quota)tryTake(restAll);
+/* 📐 圖形題集中乙部：其他部補題先用非圖形，唔好圖形洗版 */
+tryTake(restTop,false,true);
+if(take.length<quota)tryTake(restAll,false,true);
 }
 if(take.length<quota){
 /* 最後手段：個別題庫同類題模板太少（例如小三數學全庫只有
 21 種題幹簽名，唔夠 25 題），先容許同模板唔同數字嘅題
 補足題數；題目本身唔重覆，數字同答案都唔同。 */
-tryTake(topSlice(bySection[si]),true);
-if(take.length<quota)tryTake(bySection[si],true);
+tryTake(topSlice(bySection[si]),true,true);
+if(take.length<quota)tryTake(bySection[si],true,true);
+if(take.length<quota)tryTake(all,true,true);
 if(take.length<quota)tryTake(all,true);
 }
 take.sort(function(a,b){return a.score-b.score;});
@@ -30809,7 +31419,7 @@ function examHtml(){
         feScreenHtml(ses,feGroupIndices(ses,ses.index),ses.subject,"fe")+"</div>"
       :'<h2 data-no-i18n class="fx-qwrap'+(fxRainKind?" fx-q-"+fxRainKind:"")+
       '" style="margin-top:.5rem;line-height:1.6">'+esc(qText(ses.subject,q.text,ses.lang))+
-      (fxRainKind?fxRainHtml(fxRainKind,sesEffect.icon,sesAbility):"")+"</h2>")+
+      (fxRainKind?fxRainHtml(fxRainKind,sesEffect.icon,sesAbility):"")+"</h2>"+qFigHtml(q.text,ses.lang))+
     (q.eliminated>=0
       ?'<p class="small fx-elim-note'+(fxElimFresh?" fx-fresh":"")+'" style="margin:.7rem 0 0;border-radius:.85rem;padding:.7rem .9rem;font-weight:900;font-size:1rem;background:color-mix(in srgb,var(--gold) 28%,transparent)"><span class="fx-elim-ico" aria-hidden>'+
         sesEffect.icon+'</span> '+(q.hintEliminated
@@ -31360,7 +31970,7 @@ function resultHtml(){
       var isCorrect=r.chosen===r.answer&&r.feLocOk!==false;
       return '<li class="card" style="padding:1rem">'+
         '<p style="margin:0;font-weight:900;line-height:1.7"><span class="num" style="color:'+meta.color+'">'+
-          (ui2+1)+'.</span> <span data-no-i18n>'+esc(qText(f.subject,r.text,f.lang))+"</span>"+
+          (ui2+1)+'.</span> <span data-no-i18n>'+esc(qText(f.subject,r.text,f.lang))+"</span>"+qFigHtml(r.text,f.lang)+
           '<span class="small" style="margin-left:.5rem;color:'+(isCorrect?"var(--green)":"var(--red)")+'">'+
             (isCorrect?"✓ 答對":r.chosen===-1?"✗ 未作答":"✗ 答錯")+"</span>"+
           (r.challenge?'<span class="tiny" style="margin-left:.5rem;border-radius:999px;background:var(--gold);color:#fff;padding:.1rem .5rem;font-weight:700">⭐ 挑戰題</span>':"")+"</p>"+
@@ -34880,7 +35490,7 @@ function bankCardHtml(item,position){
   var h='<li class="card" style="padding:1rem">'+
     '<p class="fx-qwrap'+(fxKind?" fx-q-"+fxKind:"")+
       '" style="margin:0;font-weight:900;line-height:1.7"><span class="num" style="color:'+meta.color+'">'+
-      position+'.</span> <span data-no-i18n>'+esc(qText(ui.bankSubject,item.text,ui.bankLang))+"</span>"+
+      position+'.</span> <span data-no-i18n>'+esc(qText(ui.bankSubject,item.text,ui.bankLang))+"</span>"+qFigHtml(item.text,ui.bankLang)+
       (ui.bankGrade===7?'<span class="tiny" style="margin-left:.5rem;border-radius:999px;background:var(--gold);color:#fff;padding:.1rem .5rem;font-weight:700">⭐ 超越級加深題 · 只供自願溫習，唔會入任務卷</span>':"")+
       (revealed&&state>=0?'<span class="small" style="margin-left:.5rem;color:'+
         (state===0?"var(--green)":"var(--red)")+'">'+(state===0?"✓ 答對":"✗ 答錯")+"</span>":"")+
@@ -35110,7 +35720,7 @@ function wrongItemHtml(u,w){
         (w.subject==="zh"?"校對找錯（一篇 "+feMetaOfWrong(w).errTotal+" 處錯，呢題係第 "+feMetaOfWrong(w).errNo+" 處）":
         "Proofreading (one passage, "+feMetaOfWrong(w).errTotal+" mistakes; this is No. "+feMetaOfWrong(w).errNo+")")+
         "<br>"+esc(feMetaOfWrong(w).passage)+"</p>"
-      :'<p data-no-i18n style="margin:.5rem 0 0;font-weight:700;line-height:1.75">'+esc(qText(w.subject,raw[0],ui.learnLang))+"</p>")+
+      :'<p data-no-i18n style="margin:.5rem 0 0;font-weight:700;line-height:1.75">'+esc(qText(w.subject,raw[0],ui.learnLang))+"</p>"+qFigHtml(raw[0],ui.learnLang))+
     '<p class="dim small" style="margin:.35rem 0 0;line-height:1.7">你上次揀咗：'+
       '<span data-no-i18n>'+esc(chosenText==="（未作答）"?chosenText:qText(w.subject,chosenText,ui.learnLang))+"</span>（正確答案重溫嗰陣先揭曉）</p>"+
     '<div class="flex items-c gap-s" style="margin-top:.6rem;flex-wrap:wrap">'+
@@ -35405,7 +36015,7 @@ function reviewHtml(u){
         return '<h2 data-no-i18n class="fx-qwrap'+
           (ses.result?" fx-q-"+(ses.result.correct?"right":"wrong"):"")+
           '" style="margin-top:.5rem;line-height:1.6">'+esc(qText(item.subject,raw[0],ui.learnLang))+
-          (ses.result?fxRainHtml(ses.result.correct?"right":"wrong"):"")+"</h2>"+
+          (ses.result?fxRainHtml(ses.result.correct?"right":"wrong"):"")+"</h2>"+qFigHtml(raw[0],ui.learnLang)+
         '<div class="stack" style="margin-top:1rem" role="group" aria-label="答案選項">'+
         ses.options.map(function(opt,i){
           var picked=ses.picked===i;
@@ -48486,7 +49096,81 @@ function kinderDistractors(w,count,firstLetterDiff){
     if(firstLetterDiff&&x[0][0]===w[0][0])return false;
     return !KINDER_CONFUSE.some(function(g){return g.indexOf(w[0])>=0&&g.indexOf(x[0])>=0;});
   })).slice(0,count);}
+var KINDER_LAST_MATHS="";
+function kinderMathsQ(){
+  var emojis=["🍎","⭐","🐱","🎈","🌸","🍓","🐶"];
+  function rep(em,n){return Array(n+1).join(em);}
+  function pick(a){return a[Math.floor(Math.random()*a.length)];}
+  for(var attempt=0;attempt<12;attempt++){
+    var kind=pick(["more","less","same","pattern","classify","size","add","sides"]);
+    var q=null,key=kind;
+    if(kind==="more"||kind==="less"){
+      var em=pick(emojis),a=2+Math.floor(Math.random()*5),b=a+1+Math.floor(Math.random()*3);
+      if(Math.random()<.5){var t=a;a=b;b=t;}
+      key+=em+Math.min(a,b)+"-"+Math.max(a,b);
+      var wantMore=kind==="more";
+      q={prompt:wantMore?"邊邊多啲？":"邊邊少啲？",
+        options:sdShuffle([{n:a},{n:b}]).map(function(x){
+          return{label:x.n+" 個",html:'<span style="font-size:1.7rem;line-height:1.5;letter-spacing:.1rem">'+rep(em,x.n)+"</span>",
+            ok:wantMore?x.n===Math.max(a,b):x.n===Math.min(a,b)};})};
+    }else if(kind==="same"){
+      var em2=pick(emojis),n=2+Math.floor(Math.random()*4);
+      key+=em2+n;
+      q={prompt:"邊邊同上面一樣多？",show:rep(em2,n),
+        options:sdShuffle([n,n+1,n-1]).map(function(v){
+          return{label:v+" 個",html:'<span style="font-size:1.7rem;line-height:1.5">'+rep(em2,v)+"</span>",ok:v===n};})};
+    }else if(kind==="pattern"){
+      var sets=[["🔴","🔵","🟢"],["⭐","🌙","☀️"],["🍎","🍌","🍇"],["🐱","🐶","🐰"]];
+      var s=pick(sets),type=pick(["AB","AAB","ABC"]);
+      var seq,next;
+      if(type==="AB"){seq=[s[0],s[1],s[0],s[1]];next=s[0];}
+      else if(type==="AAB"){seq=[s[0],s[0],s[1],s[0],s[0]];next=s[1];}
+      else{seq=[s[0],s[1],s[2],s[0],s[1]];next=s[2];}
+      key+=s.join("")+type;
+      q={prompt:"跟住落去，應該係邊個？",show:seq.join(" ")+" ❓",
+        options:sdShuffle(s.slice()).map(function(v){return{label:v,big:1,ok:v===next};})};
+    }else if(kind==="classify"){
+      var cats=[["生果",["🍎","🍌","🍇","🍓","🍊"]],["動物",["🐱","🐶","🐰","🐷","🦁"]],
+        ["交通工具",["🚌","🚗","✈️","🚲","🚢"]]];
+      var ci=Math.floor(Math.random()*3),cat=cats[ci],good=pick(cat[1]);
+      var others=sdShuffle(cats.filter(function(c,i){return i!==ci;})
+        .map(function(c){return pick(c[1]);}));
+      key+=cat[0]+good;
+      q={prompt:"邊個係"+cat[0]+"？",
+        options:sdShuffle([good].concat(others)).map(function(v){return{label:v,big:1,ok:v===good};})};
+    }else if(kind==="size"){
+      if(Math.random()<.5){
+        var em3=pick(["🐘","🎈","⭐","🍎"]);
+        key+="big"+em3;
+        q={prompt:"邊個最大？",
+          options:sdShuffle([1.4,2.2,3.2]).map(function(sz){
+            return{label:"大細",html:'<span style="font-size:'+sz+'rem;line-height:1.2">'+em3+"</span>",ok:sz===3.2};})};
+      }else{
+        var cols=pick([["#ff8fb8","#ab7be8"],["#42a5f5","#66bb6a"],["#ffa726","#ef5350"]]);
+        key+="long"+cols[0];
+        q={prompt:"邊條最長？",
+          options:sdShuffle([3.2,5,7]).map(function(w){
+            return{label:"長短",html:'<span style="display:block;width:'+w+'rem;height:1.1rem;border-radius:999px;background:linear-gradient(90deg,'+cols[0]+","+cols[1]+')"></span>',ok:w===7};})};
+      }
+    }else if(kind==="add"){
+      var em4=pick(["🍎","⭐","🍓","🎈"]),x=1+Math.floor(Math.random()*4),y=1+Math.floor(Math.random()*4);
+      key+=em4+x+"+"+y;
+      var sum=x+y;
+      q={prompt:"數一數，一共有幾多個？",show:rep(em4,x)+" ＋ "+rep(em4,y)+" ＝ ❓",
+        options:sdShuffle([sum,sum+1,sum-1]).map(function(v){return{label:String(v),big:1,ok:v===sum};})};
+    }else{
+      var shapes=[["triangle","三角形",3,"#42a5f5"],["square","正方形",4,"#66bb6a"],["circle","圓形",0,"#ff8fb8"]];
+      var sh=pick(shapes);
+      key+=sh[0];
+      q={prompt:sh[1]+"有幾多條直邊？",showHtml:kinderShapeSvg(sh[0],sh[3]),
+        options:sdShuffle([sh[2],sh[2]+1,sh[2]===0?1:sh[2]-1]).map(function(v){
+          return{label:String(v),big:1,ok:v===sh[2]};})};
+    }
+    if(key!==KINDER_LAST_MATHS||attempt===11){KINDER_LAST_MATHS=key;return q;}
+  }
+}
 function kinderNewQ(mode){
+  if(mode==="maths")return kinderMathsQ();
   var pool=KINDER_WORDS;
   var w=pool[Math.floor(Math.random()*pool.length)];
   if(mode==="letters"){
@@ -48534,7 +49218,8 @@ function kinderHtml(u){
   if(!ks||!ks.mode){
     var acts=[["spell","🌸","串字花園","#d9f7e3","砌字母磚"],["letters","🐰","字母聲音","#d6ecff","邊個字母開頭"],
       ["colours","🌈","顏色形狀","#ffe0ef","撳出啱嘅"],["count","🍎","數 1–10","#fff0d6","數一數"],
-      ["listen","🎧","聽音撳圖","#eadcff","聽吓邊幅圖"]];
+      ["listen","🎧","聽音撳圖","#eadcff","聽吓邊幅圖"],
+      ["maths","🧠","數學思維","#d2f2e4","邊邊多啲？"]];
     return head+'<div class="kinder-grid">'+acts.map(function(a){
       return '<button type="button" class="kinder-act" data-kinder-act="'+a[0]+'" style="background:'+a[3]+'"><span>'+a[1]+'</span>'+a[2]+'<small>'+a[4]+'</small></button>';
     }).join("")+"</div>";
@@ -48544,6 +49229,7 @@ function kinderHtml(u){
     '<h3 style="font-size:1.55rem;margin:.2rem 0">'+esc(q.prompt)+"</h3>"+
     (q.say?'<button type="button" class="btn btn-ghost" id="kinder-say" aria-label="播放題目讀音" style="font-size:1.5rem;padding:.8rem 1.3rem;border-radius:999px">🔊 再聽一次</button>':"")+'</div>'+
     (q.show?'<div style="font-size:2.1rem;line-height:1.6">'+esc(q.show)+"</div>":"")+
+    (q.showHtml?'<div style="margin:.4rem 0">'+q.showHtml+"</div>":"")+
     ((ks.repeats||0)>=2&&ks.mode==="listen"&&q.say?'<p style="font-weight:900;color:#7e57c2;font-size:1.25rem;margin:.5rem 0">💡 提示：呢個字係「'+esc(q.say[0].toUpperCase())+'」開頭</p>':"")+
     '<div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin-top:1.1rem">'+
     q.options.map(function(o,i){
