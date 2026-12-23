@@ -4453,7 +4453,7 @@ ${saplingLinkHTML()}
    ${a.daily.claimed[task.id]?`<span class="tag green">已領獎 ✓</span>`:a.daily.done[task.id]?`<button class="btn sm sun" onclick="claimDaily('${task.id}')">領獎勵</button>`:`<button class="btn sm" data-go="${task.go}">去做</button>`}</div>`).join("")}
  </section>
  <section class="card"><div class="row"><h2>🌌 我的魔幻星空</h2><div class="spacer"></div><button class="btn sm grape" data-go="sky">進入星空頁 →</button></div>
- <p class="muted bold" style="margin:4px 0">圓形星圖正中間係正在點亮嘅目前星座，已完成星座按天文位置全亮保留喺周圍，未去到嘅星座完全隱藏。撳星圖入專屬星空頁，仲可以睇全圖同放大拖動！</p>
+ <p class="muted bold" style="margin:4px 0">${L("撳星圖入星空頁，點亮星座。","Tap the star chart to light constellations.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('十二星座')">📖 ${L("睇教學","Guide")}</button></p>
  <button class="sky-entry" data-go="sky" aria-label="進入我的魔幻星空頁面">${skyBoxHTML(a,false)}</button>
  <div class="row" style="margin-top:12px"><span class="chip">✨ 星塵 ${a.nutrients}</span>
  <span class="chip">今日已儲 ✨${stardustToday(a)} / ${DAILY_STARDUST_CAP}</span>
@@ -4982,7 +4982,7 @@ function pageDraw(){if(!requireMe())return;const a=me();
    <button class="btn coral topic-start" id="btnCustomTopic">🎨 用呢個題目開始畫</button>
   </div>
   <div id="recentTopics">${recentTopicsHTML(a)}</div>
-  <p class="small muted bold" style="margin:8px 0 0">打自己嘅題目開始畫，題目會顯示喺畫布上方，儲存時自動做作品標題（可以再改），小老師建議都會參考題目。或者揀下面年級挑戰題目都得。</p>
+  <p class="small muted bold" style="margin:8px 0 0">${L("打自己題目，或者揀年級挑戰。","Type your own topic, or pick a grade challenge.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('繪畫工坊')">📖 ${L("睇教學","Guide")}</button></p>
  </div>
  <h3 style="margin-top:14px">🌟 繪畫挑戰題目</h3>
  <div class="row" style="margin-top:8px">${myCh.map(c=>challengeBtn(c,a)).join("")}</div>
@@ -5017,7 +5017,7 @@ function pageDraw(){if(!requireMe())return;const a=me();
   <button class="btn sun" id="btnFinishCh">🏁 完成挑戰攞星星</button>
   <button class="btn ghost" id="btnDownloadDraw">⬇️ 下載圖片</button>
   <button class="btn record" onclick="sendToAdminFromDraw()">💚 一按傳俾管理員記錄</button></div>
- <p class="small muted">用手指或者滑鼠喺畫布上畫，畫布唔會同頁面捲動打架。儲存後作品會入作品簿（畫布作品唔使審核），可以重開再畫，仲可以按「小老師建議」睇進步貼士；撳綠色「💚 一按傳俾管理員記錄」會生成作品記錄圖同作品碼 QR，經 WhatsApp 傳俾管理員登記。</p>
+ <p class="small muted">${L("畫完儲存入作品簿，畫布作品唔使審核。","Save into your portfolio; canvas works need no review.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('繪畫工坊')">📖 ${L("睇教學","Guide")}</button></p>
  ${uploadSectionHTML(a)}</section>`;
  initCanvas();updateChBanner();initTopicUI();initUploadUI()}
 function challengeBtn(c,a){const done=a.drawDone[c.t];
@@ -5221,7 +5221,7 @@ function pageGallery(){if(!requireMe())return;const a=me();
  <button class="btn sm" data-go="draw">🎨 ${L("去畫畫／上傳","Draw / Upload")}</button>
  <button class="btn sm grape" data-go="lessons">🎓 ${L("技巧教室","Lessons")}</button></div>
  <p class="bold" style="background:#fff1d6;border:2px solid #f2c14e;border-radius:14px;padding:10px 13px;margin:10px 0">${L("📮 發佈咗先入排名：相簿只係自己收藏，發佈先計分上榜。","📮 Publish to join the rankings: the album is your own collection — publishing scores and ranks your work.")}</p>
- <p class="small muted bold" style="margin:8px 0 0">${L("畫布作品同上傳審核作品都保存喺呢度，每幅都有狀態徽記同小老師評分（新標準，舊作品會自動重新評分；亂畫無主體係 0 分「未完成，未有分數」）。撳綠色「💚 一按傳俾管理員記錄」可以重新生成作品記錄圖同作品碼 QR，經 WhatsApp 傳俾管理員登記。","Canvas and uploaded artworks are all saved here with a status badge and teacher score (new standard; older works are rescored — scribbles with no subject score 0, unfinished). Tap the green button on any work to regenerate its record image and artwork-code QR and send it to the admin on WhatsApp.")}</p>
+ <p class="small muted bold" style="margin:8px 0 0">${L("每幅作品有狀態同小老師評分。","Each work shows its status and teacher score.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('作品簿')">📖 ${L("睇教學","Guide")}</button></p>
  ${a.gallery.length?`<div class="gallery" style="margin-top:14px">${a.gallery.map(g=>{const st=reviewStatus(g);
   const isUp=g.source==="upload";
   const sc=typeof g.score==="number"?g.score:(g.review&&typeof g.review.score==="number"?g.review.score:null);
@@ -6426,7 +6426,7 @@ function pageLessons(){if(!requireMe())return;const a=me();
  $("#app").innerHTML=`<section class="card"><div class="row"><h2>🎓 ${L("繪畫技巧教室","Drawing Lessons")}</h2>
  <span class="tag grape">${L("已完成","Done")} ${doneCount}/${LESSONS.length}</span><div class="spacer"></div>
  <button class="btn sm ghost" data-go="draw">🎨 ${L("繪畫工坊","Studio")}</button></div>
- <p class="muted bold">${L("按年級揀課：睇示範、跟住畫、完成練習攞星塵。示範圖全部是 App 自己畫的簡單圖，唔用別人的作品。","Pick a lesson by grade: watch the demo, draw along, earn stardust. All demos are drawn by the app itself.")}</p>
+ <p class="muted bold">${L("按年級揀課，睇示範跟住畫。","Pick a lesson by grade and draw along.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('技巧教室')">📖 ${L("睇教學","Guide")}</button></p>
  <div class="seg">${GRADES.map((g,i)=>`<button class="${gf===i+1?"on":""}" onclick="lessonState.gradeFilter=${i+1};go('lessons')">${g}</button>`).join("")}</div>
  <div class="expgrid" style="margin-top:14px">${list.map(x=>{const done=(a.lessonsDone||{})[x.id];
   return `<button class="expcard" onclick="openLesson('${x.id}')">
@@ -6827,7 +6827,7 @@ function pageSci(){if(curPage!=="sci")return;if(!requireMe())return;const a=me()
  <button class="${sciState.tab==="real"?"on":""}" onclick="sciState.tab='real';go('sci')">🧪 真實驗（${EXPERIMENTS.length}）</button>
  <button class="${sciState.tab==="virtual"?"on":""}" onclick="sciState.tab='virtual';go('sci')">📱 虛擬實驗（${VIRTUAL_EXPS.length}）</button></div></div>
  ${sciState.tab==="real"?`
- <p class="muted bold">共 ${EXPERIMENTS.length} 個真實驗，小一至小六每級 5 個，全部用安全家居材料。揀一個跟住步驟做，需要成人陪同嘅會清楚標示，記得請大人一齊！</p>
+ <p class="muted bold">${L("揀一個跟步驟做；要大人陪嘅會標示。","Pick one and follow the steps; adult-needed ones are marked.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('科學實驗')">📖 ${L("睇教學","Guide")}</button></p>
  <div class="filterrow"><div class="seg">${[0,1,2,3,4,5,6].map(g=>`<button class="${(sciState.gradeFilter??a.grade)===g?"on":""}" onclick="sciState.gradeFilter=${g};go('sci')">${g===0?"全部":GRADES[g-1]}</button>`).join("")}</div>
  <input type="text" class="searchbox" placeholder="🔍 搜尋實驗／主題／材料" value="${esc(sciState.search)}" oninput="sciSearch(this.value)" aria-label="搜尋實驗"></div>
  <div class="filterrow"><div class="seg">${[["all","全部"],["todo","未完成"],["done","已完成 ✅"]].map(([k,t])=>`<button class="${sciState.status===k?"on":""}" onclick="sciState.status='${k}';go('sci')">${t}</button>`).join("")}</div>
@@ -6901,7 +6901,7 @@ function virtualHTML(){if(curPage!=="sci")return"";const a=me();a.virtualDone=a.
  const gradeDone=gradeList.filter(v=>a.virtualDone[v.id]===todayStr()).length;
  const topics=[...new Set(gradeList.map(v=>v.topic))];
  return `
- <p class="muted bold">未有材料都唔怕！共 ${VIRTUAL_EXPS.length} 個虛擬小實驗（小一至小六每級 30 個），全部可以即玩即觀察：先預測、再操作、睇即時結果同原理小結，完成有 ✨4 星塵（每日星塵上限 ${DAILY_STARDUST_CAP}，唔怕刷）。<span style="color:#c62828">紅框＋⚠️ 危險標籤嘅實驗，現實切勿私自模仿，只可喺 App 入面玩。</span></p>
+ <p class="muted bold">${L("虛擬實驗即玩即觀察，完成有 ✨4 星塵。","Virtual experiments: play, observe, earn ✨4 stardust.")} <span style="color:#c62828">${L("紅框危險實驗，現實切勿私自模仿，只可喺 App 入面玩。","Red dangerous experiments: never copy them in real life — app only.")}</span> <button type="button" class="btn sm ghost" onclick="tutOpenCard('科學實驗')">📖 ${L("睇教學","Guide")}</button></p>
  <div class="row"><span class="chip">📊 ${sciState.vgrade?GRADES[sciState.vgrade-1]+"今日進度":"全部今日進度"} <b id="virtGradeCount">${gradeDone}</b>/${gradeList.length}</span>
  <span class="chip">✅ 全部今日已完成 <b id="virtCount">${doneToday}</b>/${VIRTUAL_EXPS.length}</span></div>
  <div class="filterrow"><div class="seg">${[0,1,2,3,4,5,6].map(g=>`<button class="${sciState.vgrade===g?"on":""}" onclick="sciState.vgrade=${g};sciState.vtopic='';go('sci')">${g===0?"全部":GRADES[g-1]}</button>`).join("")}</div>
@@ -7633,8 +7633,7 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
  <section class="sky-scene">
   <div class="row"><h1>🌌 ${L("我的魔幻星空","My Magical Starry Sky")}</h1><div class="spacer"></div>
   <span class="chip">${SKY_STAGES[st].e} ${SKY_STAGES[st].n}</span></div>
-  <p class="bold" style="color:#e6e2ff;margin:6px 0 0">${cur?L("正中間就係正在點亮嘅目前星座，周圍係已完成星座嘅天文位置。完成目前星座，佢會移動去自己嘅位置，下一個先喺正中間出現；未去到嘅星座完全隱藏。","The constellation you are lighting sits in the centre, with completed ones around at their astronomical places. Finish it and it moves to its place; the next then appears in the centre. Constellations you have not reached stay completely hidden.")
-   :L("12 個星座全部點亮，喺完整星圖上各在天文位置，你係銀河星空大師！","All 12 constellations are lit at their places on the full chart — you are a Galaxy Sky Master!")}</p>
+  <p class="bold" style="color:#e6e2ff;margin:6px 0 0">${L("正中間係目前星座，未去到嘅完全隱藏。","Your current constellation is in the centre; unreached ones stay hidden.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('十二星座')">📖 ${L("睇教學","Guide")}</button></p>
   <div class="chart-wrap sky-fw-wrap" id="skyChartWrap">${circularChartSVG(a,true,"sky")}${skyFwHTML(a)}
    ${burst?'<div class="skyburst" aria-hidden="true"><span>✨</span><span>🌟</span><span>✨</span></div>':""}
   </div>
@@ -7647,7 +7646,7 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
    <button class="btn sm ghost" onclick="chartReset()" aria-label="重置星圖">⟲ ${L("重置","Reset")}</button>
   </div>
   ${magicXmasOn()?`<p class="small bold" style="color:#ffe9a8;text-align:center;margin:8px 0 0">🎄 ${xmasNativityStageText(zp.done)}</p>`:""}
-  <p class="bold" style="color:#e6e2ff;text-align:center;margin:8px 0 0">${L("撳星圖上已完成／目前星座可以放大查看主要星同獎勵；放大後可以拖動星圖（手指／滑鼠都得）。未去到嘅星座完全隱藏，唔會顯示任何標記。","Tap a completed or current constellation to see its main stars and rewards; drag to pan when zoomed (finger or mouse). Constellations you have not reached are completely hidden.")}</p>
+  <p class="bold" style="color:#e6e2ff;text-align:center;margin:8px 0 0">${L("撳星座放大查看，拖動星圖。","Tap a constellation to zoom; drag the chart.")}</p>
   ${cur?`<div class="bold" style="font-size:1.12rem;text-shadow:0 1px 6px #000">${cur.sym} ${L("目前星座","Current constellation")}：${cur.n}・${L("已點亮","Lit")} ${zp.litIn} / ${zp.totalIn} ${L("粒星","stars")}・${L("每粒","each")} ${cost} ${L("星塵","stardust")}（${L("成個星座合共","whole constellation")} ${constellationCost(zp.current)} ${L("星塵","stardust")}）</div>
   <div class="bar" style="margin-top:10px;background:rgba(255,255,255,.25)"><i style="width:${zp.totalIn?zp.litIn/zp.totalIn*100:0}%;background:linear-gradient(90deg,#ffc93c,#ff8fb2)"></i></div>`
   :`<div class="bold" style="font-size:1.12rem">${L("已完成 12 / 12 個星座","12 / 12 constellations completed")}</div>`}
@@ -7668,7 +7667,7 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
   :`<button class="btn sun" onclick="document.getElementById('magic-cloud-btn').click()">✨ ${L("用金幣買星塵（500：1）","Buy stardust (500:1)")}</button>`}</section>
 
  <section class="card"><h2>♈ ${L("星座收藏","Constellation Collection")}（${zp.done} / 12）</h2>
- <p class="muted bold">${L("呢度只列已完成同目前星座，撳一下可以睇完成日期、主要星同解鎖獎勵。未去到嘅星座完全隱藏，唔會列出嚟。","Only completed and current constellations are listed — tap one for its completion date, main stars and rewards. Constellations you have not reached are completely hidden.")}</p>
+ <p class="muted bold">${L("只列已完成同目前星座，撳一下睇詳情。","Only completed and current constellations are listed.")}</p>
  <div class="constel-grid">
   ${ZODIAC.map((z,i)=>({z,i})).filter(x=>zodiacRevealed(a,x.i,zp)).map(({z,i})=>`<button class="constel-item ${i===zp.done&&zp.done<12?"current":""}" onclick="viewConstellation(${i})">
     <div class="mini">${constellationSVG(z,i===zp.done&&zp.done<12?zp.litIn:z.pts.length,true)}</div>
@@ -7711,7 +7710,7 @@ function pageSky(){if(!requireMe())return;const a=me();const zp=zodiacProgress(a
  </section>
 
  <section class="card"><h2>✨ ${L("星塵來源","Where Stardust Comes From")}</h2>
- <p class="muted bold">${L("做活動儲星塵，每日最多儲","Earn stardust from activities, up to")} ${DAILY_STARDUST_CAP} ${L("星塵（今日已儲","per day (today")} ${stardustToday(a)} / ${DAILY_STARDUST_CAP}）。${L("點亮每粒星所需星塵隨星座逐個遞增（目前星座每粒成本見上面）。佩戴「星塵收集家」稱號，星塵再 +30%。","Lighting a star costs more with each constellation (see the current cost above). The Stardust Collector title adds +30%.")}</p>
+ <p class="muted bold">${L("做活動儲星塵，每日最多儲","Earn stardust from activities, up to")} ${DAILY_STARDUST_CAP} ${L("星塵（今日已儲","per day (today")} ${stardustToday(a)} / ${DAILY_STARDUST_CAP}）。 <button type="button" class="btn sm ghost" onclick="tutOpenCard('獎勵同魔幻星空')">📖 ${L("睇教學","Guide")}</button></p>
  ${sources.map(x=>`<div class="source-row"><span style="font-size:1.4rem">${x[0]}</span><span>${x[1]}</span><span class="amt">✨ +${x[2]}</span>${x[3]?`<button class="btn sm" data-go="${x[3]}">${L("去賺","Go")}</button>`:""}</div>`).join("")}
  <h3 style="margin-top:18px">🚀 ${L("去賺星塵","Go Earn Stardust")}</h3>
  <div class="grid3" style="margin-top:10px">
@@ -8003,7 +8002,7 @@ function pageShop(){if(!requireMe())return;const a=me();const st=skyStage(a);
 
  <section class="card" style="border:3px solid #f9a825;background:linear-gradient(135deg,#fff8e1,#fff3e0)">
  <h2>🪙✨ ${L("金幣買星塵（共用錢包）","Buy stardust with coins (shared wallet)")}</h2>
- <p class="bold">${L("魔法島同小樹苗共用同一個金幣錢包，","Magic Island and Sapling share one coin wallet. ")}<b>500 ${L("金幣 = 1 粒星塵","coins = 1 stardust")}</b>${L("，買返嚟嘅星塵唔計每日賺星塵上限。餘額邏輯同 ☁️ 共用錢包完全一樣。","; bought stardust does not count towards the daily cap. Same balance logic as the cloud wallet.")}</p>
+ <p class="bold">${L("共用錢包：500 金幣 = 1 粒星塵。","Shared wallet: 500 coins = 1 stardust.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('商店')">📖 ${L("睇教學","Guide")}</button></p>
  <div class="row"><label class="bold" for="shopQty">${L("買幾多粒（1–100）","How many (1–100)")}</label>
  <input id="shopQty" type="number" min="1" max="100" step="1" value="1" style="width:110px">
  <button class="btn sun" onclick="shopBuyStardust()">✨ ${L("用金幣買星塵","Buy stardust")}</button></div>
@@ -8087,7 +8086,7 @@ function pageReward(){if(!requireMe())return;const a=me();const st=skyStage(a);
   <div class="row" style="margin-top:8px">${ZODIAC.map((z,i)=>`<button class="btn sm ghost" onclick="adminJumpZodiac(${i})">${z.sym} ${z.n}</button>`).join("")}
   <button class="btn sm sun" onclick="adminJumpZodiac(12)">🌠 全部完成</button></div></div>`:""}
  </section>
- <section class="card"><h2>🎭 星空頭像徽記</h2><p class="muted bold">星空每進化一級，免費解鎖對應徽記，會顯示喺你名片角色頭像右下角（主頁、排名同名片同步）。想改角色樣貌去「更多 → 我的名片」。</p>
+ <section class="card"><h2>🎭 星空頭像徽記</h2><p class="muted bold">${L("星空進化免費解鎖徽記，顯示喺名片頭像旁。","Sky stages unlock badges free, shown by your card avatar.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('獎勵同魔幻星空')">📖 ${L("睇教學","Guide")}</button></p>
  <div class="row">${AVATARS.map((av,i)=>{const unlocked=i<=st||(a.unlockedAvatars||[]).includes(i);
   const show=unlocked||canUnlock();
   return `<button class="levelbtn ${a.avatar===i&&!a.avatarSymbol?"on":""}" onclick="pickAvatar(${i})" style="${show?"":"opacity:.4"}" title="${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓 撳一下免費解鎖":"🔒 未解鎖"}">${show?av:"🔒"}<span class="lstars">${unlocked?SKY_STAGES[i].n:canUnlock()?"🔓免費解鎖":SKY_STAGES[i].n}</span></button>`}).join("")}</div>
@@ -8098,7 +8097,7 @@ function pageReward(){if(!requireMe())return;const a=me();const st=skyStage(a);
   <span class="bemo">${show?tt.e:"🔒"}</span>${show?tt.n:"？？？"}<br>
   <span class="tag grape">${tt.type}型</span><br><span class="small muted">${owned?tt.desc:canUnlock()?"🔓 撳一下免費解鎖（原條件："+tt.need+"）":"解鎖："+tt.need}</span>
   ${a.equippedTitle===tt.id?'<br><span class="tag warn">佩戴中</span>':""}</button>`}).join("")}</div></section>
- <section class="card"><h2>🏅 徽章</h2><p class="muted bold">有啲係隱藏成就，未解鎖只會見到 ❓，解鎖後先知條件。已得徽章永久保留，撳一下可以放上名片。</p>
+ <section class="card"><h2>🏅 徽章</h2><p class="muted bold">${L("隱藏成就未解鎖只見 ❓；已得徽章撳一下放上名片。","Hidden badges show ❓ until earned; tap an earned badge to put it on your card.")}</p>
  <div class="badgegrid">${BADGES.filter(b=>!(magicNyOn()&&(b.id==="x_badge1"||b.id==="x_badge2"))).map(b=>{const owned=a.badges.includes(b.id);
   const zFuture=/^z_\d+$/.test(b.id)&&+b.id.slice(2)>=zodiacProgress(a).done;
   const show=!zFuture&&(owned||!b.hidden||canUnlock());
@@ -8352,8 +8351,7 @@ function pageRank(){const isCatTab=["draw","code","sci"].includes(rankTab);
  const podium=[people[1],people[0],people[2]].filter(Boolean);
  $("#app").innerHTML=`<section class="card" style="background:linear-gradient(180deg,#1b2160,#2b2370);color:#fff;border-color:#4a3a8f">
  <h2 style="color:#fff">🏆 星空排名榜</h2>
-  <p class="bold" style="color:#e6e2ff">撳任何一位創客，可以睇佢嘅名片同已發佈作品。${magicFeatureOn()?L("☁️ 雲端排名自動更新：登入合併帳戶後，朋友進度會自動同步入排名，唔使再上載 QR 或者分享備份碼合併。","☁️ Cloud rankings update automatically once you log in — no QR upload or backup-code merging needed.")
-  :"朋友進度靠備份碼／QR 合併，唔會自動同步。"}</p>
+  <p class="bold" style="color:#e6e2ff">${L("撳創客睇名片同已發佈作品。排名自動更新。","Tap a maker to see their card and published works. Rankings update automatically.")} <button type="button" class="btn sm ghost" onclick="tutOpenCard('排名')">📖 ${L("睇教學","Guide")}</button></p>
 ${isTester()?`<p class="bold" style="background:#fff1d6;color:#8a5a00;border-radius:14px;padding:10px 13px">🧪 ${L("測試模式：測試員唔會出現喺總排名、繪畫／畫作榜／編程／科學排名、頒獎台或者最近記錄，測試成績同作品唔影響任何用戶。","Test mode: the tester never appears in the total/drawing/artwork/coding/science rankings, podium or recent records, and tester scores/works affect nobody.")}</p>`:""}
  <div class="seg rank-tabs" role="tablist">${tabs.map(tb=>`<button role="tab" aria-selected="${rankTab===tb[0]}" class="${rankTab===tb[0]?"on":""}" onclick="rankTab='${tb[0]}';go('rank')">${tb[1]}</button>`).join("")}</div>
  <div class="row" style="margin:12px 0">${whatsappGroupBtn("wa","💚 "+L("去 WhatsApp 睇作品","See artworks on WhatsApp"))}</div>
@@ -16104,6 +16102,16 @@ if(title.indexOf(TUT_META[i][0])>=0)return TUT_META[i];
 return null;
 }
 var TUT_EXTRA=[
+{e:"🎨",cats:["play"],title:"繪畫工坊點玩？",titleEn:"Drawing Studio",
+line:"自由畫、挑戰題、技巧教室。",lineEn:"Free draw, challenges and lessons.",
+detail:"1. 自由畫：用手指或者滑鼠喺畫布上畫，畫布唔會同頁面捲動打架。\n2. 自己出題目：打題目開始畫，題目顯示喺畫布上方，儲存時自動做作品標題（可以再改），小老師建議都會參考題目；或者揀年級挑戰題目。\n3. 儲存後作品入作品簿（畫布作品唔使審核），可以重開再畫；按「小老師建議」睇進步貼士。\n4. 文字工具：文字用揀好嘅顏色，放錯按「復原」，儲存時文字一齊入圖。\n5. 綠色「💚 一按傳俾管理員記錄」生成作品記錄圖同作品碼 QR，經 WhatsApp 傳俾管理員登記。",
+detailEn:"1. Free draw with finger or mouse; the canvas will not fight page scrolling.\n2. Your own topic shows above the canvas and becomes the title when saved (editable); teacher tips use it too. Or pick a grade challenge.\n3. Saved works go to the portfolio (canvas works need no review); reopen to keep drawing, or tap Teacher Tips.\n4. Text tool uses the chosen colour; undo mistakes; text is saved into the picture.\n5. The green button makes a record image + work QR to send the admin on WhatsApp.",
+keywords:"drawing studio canvas 畫布 繪畫 自由畫"},
+{e:"🖼️",cats:["play","reward"],title:"作品簿同審核狀態",titleEn:"Portfolio and review status",
+line:"畫布作品免審核；上傳要等覆核。",lineEn:"Canvas works skip review; uploads wait for review.",
+detail:"• 畫布作品同上傳作品都保存喺作品簿，每幅有狀態徽記同小老師評分（新標準，舊作品自動重新評分；亂畫無主體 0 分「未完成，未有分數」）。\n• 畫布作品免審核，儲存／發佈即計分入排名。\n• 上傳作品入雲端隊列等衰魚覆核：通過先可發佈、計分、排名；每人最多 5 幅待覆核；覆核後雲端原圖刪除。\n• 📮 發佈咗先入排名：相簿只係自己收藏，發佈先計分上榜。同一件作品只發佈一次，唔重複計分同獎勵。\n• 綠色「💚 一按傳俾管理員記錄」重新生成記錄圖同作品碼 QR。",
+detailEn:"• Canvas and uploaded works live in the portfolio, each with a status badge and teacher score (new standard; old works rescored; scribbles with no subject score 0).\n• Canvas works need no review and count at once when saved/published.\n• Uploads join the cloud queue for admin review: approval first, then publish/score/rank; at most 5 pending; cloud original deleted after review.\n• Publish to join rankings: the album is your own collection. Each work publishes once only.\n• The green button remakes the record image and work QR.",
+keywords:"portfolio gallery review publish 作品簿 審核 發佈 排名"},
 {e:"🧭",cats:["play"],hot:true,title:"新手任務清單",titleEn:"Newbie Quest List",
 line:"主頁八個任務，逐個做逐個領金幣！",lineEn:"Eight quests on Home — finish each for coins!",
 detail:"1. 主頁清單有 8 個任務，逐個做。\n2. 每個領 🪙20（共用錢包，只領一次），做晒再領畢業獎 🪙100。\n3. 以前玩過自動打勾；清單可收起，畢業後可唔再顯示。",
@@ -16263,6 +16271,39 @@ wa+
 "</div></section>";
 };
 }
+
+window.tutOpenCard=function(kw){
+try{
+tutState.cat="all";tutState.q="";
+if(typeof go==="function")go("tutorial");
+var cards=tutState.cards||[];
+var idx=-1;
+for(var i=0;i<cards.length;i++){
+var c=cards[i];
+var hay=(c.title+" "+(c.titleEn||"")+" "+(c.keywords||""));
+if(hay.indexOf(kw)>=0){idx=i;break;}
+}
+if(idx>=0){tutState.open={};tutState.open[idx]=true;tutRenderList();
+var els=document.querySelectorAll(".tut-card");
+var shown=tutFilter(cards,tutState.cat,tutState.q);
+var pos=shown.indexOf(cards[idx]);
+if(els[pos])els[pos].scrollIntoView({block:"start"});
+}
+}catch(e){}
+};
+/* 📖 說明搬去教學通告 */
+try{
+if(typeof ANNOUNCEMENTS!=="undefined"&&
+!ANNOUNCEMENTS.some(function(x){return x.id==="a65-guide-move"})){
+var ann2={id:"a65-guide-move",date:"2026-12-23",
+title:"📖 說明搬去教學",
+titleEn:"📖 Explanations moved to Help",
+body:"📖 頁面長說明搬去教學卡，頁面簡潔啲。\n撳頁面「📖 睇教學」直接跳去嗰張卡。",
+bodyEn:"📖 Long explanations moved to Help cards; pages are tidier now.\nTap 📖 Guide on a page to jump straight to that card."};
+if(ANNOUNCEMENTS[0]&&ANNOUNCEMENTS[0].pinned)ANNOUNCEMENTS.splice(1,0,ann2);
+else ANNOUNCEMENTS.unshift(ann2);
+}
+}catch(e){}
 
 /* ---------- ⭐ 高亮通告（中英）---------- */
 try{
