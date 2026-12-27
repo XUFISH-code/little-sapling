@@ -895,6 +895,7 @@ const stickerIcon=(s,rem)=>s&&s.img?`<img src="${s.img}" alt="" aria-hidden="tru
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id":"a64-numcolor-learn","date":"2026-12-27","title":"🔢 數字填色加學習模式","titleEn":"🔢 Color by Number learns","body":"🧠 數字填色加「學習模式」：答啱數學／英文題，先解鎖一隻色嚟填。\n🎨「輕鬆模式」照舊，細個小朋友照玩。","bodyEn":"🧠 Color by Number gains Learning Mode: answer a maths or English question to unlock each colour.\n🎨 Relax Mode stays as before for younger kids."},
 {"id":"a63-tech-edu-trio","date":"2026-12-27","title":"🛠️ 科技教育三科齊集魔法島","titleEn":"🛠️ Technology Education trio on Magic Island","body":"🛠️ 主頁加咗「設計與科技」同「科技與生活」，各 60 題小挑戰。\n💻「電腦知識」加咗人工智能單元 12 題，而家共 72 題。\n🎁 第一次答啱有獎勵。","bodyEn":"🛠️ Design and Technology and Technology and Living are on the home page, 60 challenges each.\n💻 Computer Know-how gains a 12-question AI unit — 72 in total.\n🎁 First correct try earns rewards."},
 {"id":"a62-ict-knowhow","date":"2026-12-27","title":"💻 電腦知識嚟到魔法島","titleEn":"💻 Computer Know-how lands on Magic Island","body":"💻 主頁加咗「電腦知識」：硬件、網絡、安全、辦公室小知識，60 題小挑戰。\n🎁 第一次答啱有獎勵，慢慢玩。","bodyEn":"💻 Computer Know-how is on the home page: hardware, internet, safety and office basics, 60 challenges.\n🎁 First correct try earns rewards."},
 {"id":"a61-v7-portrait-outfits-shoes","date":"2026-12-19","title":"⭐⭐ 新人像＋14 套新衫＋鞋子","titleEn":"⭐⭐ New portrait, 14 outfits, shoes","body":"✨ 新名片人像：12 款面形、18 款髮型，仲有表情同腮紅。去「更多 → 帳戶・名片 → 修改名片」試，舊收藏保留。\n👕 商店 14 套新衫：9 套用金幣、5 套用星塵。\n👟 新鞋子：星星小白鞋免費，另有 11 款喺商店買，買咗去修改名片著。","bodyEn":"✨ New card portrait: 12 face shapes, 18 hairstyles, plus expressions and blush. Try it in More → Account & Card → Edit card. Old collection kept.\n👕 14 new outfits in the Shop: 9 for coins, 5 for stardust.\n👟 New shoes: Star Sneakers are free, 11 more in the Shop — equip them in Edit card."},
@@ -15117,7 +15118,7 @@ kick();
 (function(){
 "use strict";
 if(window.__magicNumColor)return;window.__magicNumColor=1;
-const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",catFilter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0,mode:"fill",panX:0,panY:0,panStart:null,pinchStart:null,deadPointers:new Set()};
+const NC={view:"free",pic:null,sel:1,zoom:1,showNums:true,filter:"all",catFilter:"all",painting:false,pointers:new Map(),pinchD:0,lastCell:null,wrongAt:0,mode:"fill",learn:true,unlocked:new Set(),quiz:null,quizFor:0,quizWrong:0,panX:0,panY:0,panStart:null,pinchStart:null,deadPointers:new Set()};
 /* ---------- 圖案：原創像素圖，用形狀函數生成格仔 ---------- */
 function grid(w,h){return{ w,h,cells:new Array(w*h).fill(0)}}
 function set(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<g.w&&y<g.h)g.cells[y*g.w+x]=c}
@@ -15457,8 +15458,8 @@ if(drawEntry)drawEntry.addEventListener("click",()=>{NC.view="free"},{once:true}
 function renderGallery(){const a=me();if(!a)return;
 const list=PICS.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
 const doneCount=PICS.filter(p=>progOf(a,p).done).length;
-$("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+
-'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("揀一幅圖，照顏色編號滑動填色。進度會自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture and slide to fill by colour number. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+$("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+ncLearnToggleHTML()+
+'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("學習模式：答啱數學／英文題解鎖顏色再填；輕鬆模式照舊直接填。進度自動保存；首次完成有星塵。完成品可下載同分享，唔會入作品簿。","Learning Mode: answer maths/English questions to unlock colours. Relax Mode: fill straight away. Progress saves automatically; first completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
 '<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"],["expert","👑 "+L("專家","Expert")+" 28×28"]]
 .map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
 '<div class="nc-filters">'+[["all",L("全部分類","All categories")]].concat(Object.keys(CATS).map(k=>[k,L(CATS[k].zh,CATS[k].en)]))
@@ -15474,7 +15475,7 @@ if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
 window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
-window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.mode="fill";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
+window.ncPlay=function(id){NC.unlocked=new Set();NC.quiz=null;NC.pic=picById(id);NC.view="game";NC.mode="fill";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
@@ -15488,7 +15489,7 @@ $("#app").innerHTML='<section class="card">'+
 '<div class="row"><button class="btn sm ghost" onclick="ncSetView(\'gallery\')">⬅️ '+L("圖庫","Gallery")+'</button>'+
 '<h2 style="margin:0">🔢 '+esc(L(p.zh,p.en))+'</h2><span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+' '+p.g.w+'×'+p.g.h+'</span>'+
 '<div class="spacer"></div><b id="ncPct">'+pct+'%</b></div>'+modesHTML()+
-'<div class="nc-bar" style="margin:8px 0"><i id="ncBarFill" style="width:'+pct+'%"></i></div>'+
+'<div class="nc-bar" style="margin:8px 0"><i id="ncBarFill" style="width:'+pct+'%"></i></div>'+ncLearnToggleHTML()+'<div id="ncQuiz"></div>'+
 '<p class="small bold" id="ncHint">'+(NC.mode==="move"?L("✋ 移動模式：拖動幅圖；雙指可放大縮小。撳「🎨 填色」返去填色。","Move mode: drag the picture; pinch to zoom. Tap Fill to colour again."):L("揀下面顏色編號，撳住滑動填色；填錯色唔會填入。想郁幅圖撳「✋ 移動」，或者雙指拖動／縮放。","Pick a colour number, then press and slide to fill. Wrong colours will not fill. Tap Move to drag the picture, or use two fingers to pan and zoom."))+'</p>'+
 '<div class="nc-tools"><button class="btn sm ghost nc-mode'+(NC.mode==="fill"?" on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button>'+
 '<button class="btn sm ghost nc-mode'+(NC.mode==="move"?" on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button>'+
@@ -15500,7 +15501,7 @@ $("#app").innerHTML='<section class="card">'+
 (progOf(a,p).done?'<button class="btn sm sun" onclick="ncCelebrate(false)">🎉 '+L("完成圖","Finished picture")+'</button>':"")+'</div>'+
 '<div class="nc-boardwrap" id="ncWrap"><canvas id="ncBoard" aria-label="'+esc(L(p.zh,p.en))+'"></canvas></div>'+
 '<div class="nc-pal" id="ncPal"></div></section>';
-drawBoard();renderPal();bindBoard()}
+drawBoard();renderPal();bindBoard();renderQuiz()}
 function boardCellPx(){const p=NC.pic;const wrap=$("#ncWrap");
 const avail=Math.min((wrap?wrap.clientWidth:360)-8,560);
 return Math.max(6,Math.floor(avail/p.g.w*NC.zoom))}
@@ -15540,10 +15541,14 @@ NC.zoom=Math.min(5,Math.max(0.4,fitZoom));NC.panX=null;NC.panY=null;
 const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
 function renderPal(){const a=me(),p=NC.pic,el=$("#ncPal");if(!a||!p||!el)return;
 el.innerHTML='<div class="nc-pal-tools"><button type="button" class="'+(NC.mode==="fill"?"on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button><button type="button" class="'+(NC.mode==="move"?"on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button><button type="button" onclick="ncFitView()">⌂ '+L("全圖","Fit")+'</button></div>'+p.pal.map((col,i)=>{const c=i+1,left=remaining(a,p,c);
-return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+'" style="background:'+col+'" '+
-'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":c)+
+const locked=NC.learn&&left>0&&!NC.unlocked.has(c);
+return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+'" style="background:'+col+(locked?";opacity:.45":"")+'" '+
+'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":locked?"🔒"+c:c)+
 (left>0?'<span class="left">'+left+'</span>':"")+'</button>'}).join("")}
-window.ncPick=function(c){NC.sel=c;drawBoard();renderPal()};
+window.ncPick=function(c){const a=me(),p=NC.pic;
+if(NC.learn&&p&&remaining(a,p,c)>0&&!NC.unlocked.has(c)){NC.quizFor=c;NC.quizWrong=0;NC.quiz=makeNcQuiz(c);renderQuiz();
+const q=document.querySelector("#ncQuiz");if(q)q.scrollIntoView({behavior:"smooth",block:"center"});return}
+NC.sel=c;drawBoard();renderPal()};
 window.ncZoom=function(d){zoomAnchored(NC.zoom+d)};
 window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
 window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
@@ -15568,17 +15573,19 @@ const leftSel=remaining(a,p,NC.sel);
 if(leftSel===0&&progOf(a,p).filled.length<p.total){
 toast("✓ "+NC.sel+" "+L("號色填完啦！","done!"));
 for(let c=1;c<=p.pal.length;c++)if(remaining(a,p,c)>0){NC.sel=c;break}
-drawBoard();renderPal()}
+drawBoard();renderPal();
+if(NC.learn&&remaining(a,p,NC.sel)>0&&!NC.unlocked.has(NC.sel))ncPick(NC.sel)}
 if(progOf(a,p).filled.length>=p.total&&!progOf(a,p).done)completePic()}
 function completePic(){const a=me(),p=NC.pic,pr=progOf(a,p);pr.done=true;
 const first=!pr.rewarded;pr.rewarded=true;touch();
 if(first){try{markDaily("draw")}catch(e){}
 addReward({xp:DIFF[p.diff].xp,coins:DIFF[p.diff].coins,stars:1,nutrients:DIFF[p.diff].dust,challenge:true},"draw")}
 ncCelebrate(first)}
-window.ncCelebrate=function(first){const p=NC.pic;if(!p)return;confetti();
+window.ncCelebrate=function(first){const p=NC.pic,a=me();if(!p)return;confetti();
 openModal('<div style="text-align:center"><div style="font-size:3rem">🎉🔢🎊</div>'+
 '<h2>'+L("完成啦！","Finished!")+"「"+esc(L(p.zh,p.en))+'」</h2>'+
 '<img src="'+finishedDataURL(p)+'" alt="'+esc(L(p.zh,p.en))+'" style="width:min(320px,90%);border-radius:14px;image-rendering:pixelated">'+
+(progOf(a,p).learnSkills&&progOf(a,p).learnSkills.length?'<p class="bold">🧠 '+L("今次練咗：","You practised: ")+esc(progOf(a,p).learnSkills.join("、"))+'</p>':"")+
 '<p class="bold">'+(first?L("首次完成獎勵已入帳 ✨"+DIFF[p.diff].dust+" 星塵（受每日上限）。","First-completion reward added: ✨"+DIFF[p.diff].dust+" stardust (daily cap applies).")
 :L("好靚！可以下載或者分享俾朋友睇。","Lovely! Download it or share it with friends."))+'</p>'+
 '<div class="row" style="justify-content:center;flex-wrap:wrap">'+
@@ -15612,6 +15619,56 @@ openModal('<h2>💚 '+L("分享 WhatsApp","Share on WhatsApp")+'</h2>'+
 '<p class="bold">'+L("呢部裝置唔支援直接分享圖片檔：長按張圖儲存，再去 WhatsApp 用附件傳送；或者撳下面開 WhatsApp 傳文字。","This device cannot share the image file directly: long-press to save, then attach it in WhatsApp; or open WhatsApp below to send the text.")+'</p>'+
 '<div class="row" style="justify-content:center"><a class="btn record" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(text)+'">💚 WhatsApp</a>'+
 '<button class="btn ghost" onclick="closeModal()">'+L("關閉","Close")+'</button></div>')};
+
+/* ---------- 🧠 學習模式：答題解鎖顏色（2026-12-27 Yu：數字填色要有學習意味） ---------- */
+function ncLearnToggleHTML(){return '<div class="nc-modes" role="tablist">'+
+'<button type="button" class="'+(NC.learn?"on":"")+'" onclick="ncSetLearn(true)">🧠 '+L("學習模式：答題解鎖顏色","Learning: answer to unlock colours")+'</button>'+
+'<button type="button" class="'+(!NC.learn?"on":"")+'" onclick="ncSetLearn(false)">🎨 '+L("輕鬆模式：直接填","Relax: fill straight away")+'</button></div>'}
+window.ncSetLearn=function(v){NC.learn=!!v;NC.quiz=null;
+if(NC.view==="game"&&NC.pic)renderGame();else renderGallery()};
+const NC_WORDS=[["蘋果","apple"],["香蕉","banana"],["貓","cat"],["狗","dog"],["魚","fish"],["鳥","bird"],["花","flower"],["樹","tree"],["太陽","sun"],["月亮","moon"],["星星","star"],["書","book"],["學校","school"],["朋友","friend"],["快樂","happy"],["大","big"],["小","small"],["快","fast"],["慢","slow"],["水","water"],["牛奶","milk"],["麵包","bread"],["紅色","red"],["藍色","blue"],["綠色","green"],["黃色","yellow"],["圓形","circle"],["三角形","triangle"],["正方形","square"],["心形","heart"]];
+function ncShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function makeNcQuiz(c){const a=me();const grade=Math.min(6,Math.max(1,(a&&a.grade)||3));
+const useEnglish=(c+NC.unlocked.size)%2===1;
+if(useEnglish){const idx=Math.floor(Math.random()*NC_WORDS.length);const w=NC_WORDS[idx];
+const others=ncShuffle(NC_WORDS.filter((_,i)=>i!==idx)).slice(0,3).map(x=>x[1]);
+return{skill:L("英文詞彙","English words"),q:L("「"+w[0]+"」嘅英文係邊個？","Which is the English word for 「"+w[0]+"」?"),
+opts:ncShuffle([w[1]].concat(others)),ans:w[1],
+hint:L("提示：英文係 "+w[1][0].toUpperCase()+" 開頭，有 "+w[1].length+" 個字母。","Hint: it starts with "+w[1][0].toUpperCase()+" and has "+w[1].length+" letters.")}}
+let x,y,op,ans,skill;
+const R=n=>Math.floor(Math.random()*n);
+if(grade<=2){op=Math.random()<0.5?"+":"−";x=2+R(grade===1?9:40);y=1+R(op==="+"?9:Math.min(x-1,20));ans=op==="+"?x+y:x-y;skill=L("加減法","Addition & subtraction")}
+else if(grade<=4){const r=Math.random();
+if(r<0.4){op="×";x=2+R(8);y=2+R(8);ans=x*y;skill=L("乘法","Multiplication")}
+else if(r<0.7){y=2+R(8);ans=2+R(8);x=y*ans;op="÷";skill=L("除法","Division")}
+else{op=Math.random()<0.5?"+":"−";x=15+R(80);y=5+R(50);if(op==="−"&&y>x)[x,y]=[y,x];ans=op==="+"?x+y:x-y;skill=L("加減法","Addition & subtraction")}}
+else{const r=Math.random();
+if(r<0.35){op="×";x=6+R(40);y=3+R(8);ans=x*y;skill=L("乘法","Multiplication")}
+else if(r<0.65){y=3+R(10);ans=6+R(30);x=y*ans;op="÷";skill=L("除法","Division")}
+else{const f=[["1/2","0.5"],["1/4","0.25"],["3/4","0.75"],["1/5","0.2"],["2/5","0.4"],["1/10","0.1"]][R(6)];
+return{skill:L("分數與小數","Fractions & decimals"),q:L(f[0]+" 寫成小數係幾多？","What is "+f[0]+" as a decimal?"),
+opts:ncShuffle([f[1],"0.05","1.5","0.9"].filter((v,i,arr)=>arr.indexOf(v)===i).concat(["2.5"]).slice(0,4)),ans:f[1],
+hint:L("提示：用分子除以分母諗下。","Hint: divide the top number by the bottom number.")}}}
+const ds=new Set([ans]);while(ds.size<4){const d=ans+[1,-1,2,-2,10,-10,R(9)+1][R(7)];if(d>=0)ds.add(d)}
+return{skill,q:x+" "+op+" "+y+" = ?",opts:ncShuffle([...ds].map(String)),ans:String(ans),
+hint:L("提示：慢慢數，或者拆開計，唔使急。","Hint: count slowly or break it into parts.")}}
+function renderQuiz(){const el=document.querySelector("#ncQuiz");if(!el)return;
+if(!NC.learn||!NC.quiz){el.innerHTML="";return}
+const q=NC.quiz;
+el.innerHTML='<div class="card" style="background:#fff7e0;margin:10px 0"><p class="bold" style="margin:0 0 8px">🧠 '+
+L("答啱解鎖 "+NC.quizFor+" 號色","Answer to unlock colour "+NC.quizFor)+' <span class="tag">'+esc(q.skill)+'</span></p>'+
+'<p style="font-size:1.25rem;font-weight:900;margin:6px 0">'+esc(q.q)+'</p>'+
+'<div class="grid2">'+q.opts.map(o=>'<button type="button" class="btn ghost" onclick="ncQuizAnswer(this.dataset.v)" data-v="'+esc(o)+'">'+esc(o)+'</button>').join("")+'</div>'+
+(NC.quizWrong?'<p class="bold" style="margin:8px 0 0">💪 '+L("差少少，再試下。","Not quite — try again.")+" "+esc(q.hint)+'</p>':"")+'</div>'}
+window.ncQuizAnswer=function(v){const a=me(),p=NC.pic;if(!a||!p||!NC.quiz)return;
+if(String(v)!==String(NC.quiz.ans)){NC.quizWrong++;renderQuiz();return}
+const c=NC.quizFor,skill=NC.quiz.skill;NC.unlocked.add(c);NC.quiz=null;NC.sel=c;
+const pr=progOf(a,p);pr.learnSkills=pr.learnSkills||[];if(!pr.learnSkills.includes(skill))pr.learnSkills.push(skill);
+pr.learnRewarded=pr.learnRewarded||[];
+const firstReward=!pr.learnRewarded.includes(c);if(firstReward)pr.learnRewarded.push(c);
+touch();drawBoard();renderPal();renderQuiz();
+toast("🔓 "+c+" "+L("號色解鎖啦，填啦！","unlocked — start filling!"));
+if(firstReward)addReward({xp:2,coins:1,stars:0,nutrients:0},"draw")};
 function bindBoard(){const cv=$("#ncBoard"),wrap=$("#ncWrap");if(!cv||!wrap)return;
 const cellAt=e=>cellAtPoint(e.clientX,e.clientY,cv.getBoundingClientRect(),NC.pic.g.w,NC.pic.g.h);
 const paintTo=i=>{if(i<0)return;const p=NC.pic;let changed=false;
