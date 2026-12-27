@@ -16864,6 +16864,1022 @@ else ANNOUNCEMENTS.unshift(ann);
   setTimeout(flush,5000);
 })();
 </script>
+<style>
+
+
+#mbRoot .mb-wrap{max-width:430px;margin:0 auto;padding:14px}
+#mbRoot h1.mb-title{font-size:1.35rem;text-align:center;margin:6px 0}
+#mbRoot .sub{text-align:center;font-weight:700;color:#2a6fb5;margin:0 0 10px}
+#mbRoot .lang{text-align:right}.lang button{padding:6px 14px;border-radius:999px;border:2px solid #2a6fb5;background:#fff;font-weight:900;cursor:pointer}
+#mbRoot .board{background:linear-gradient(160deg,#37474f,#102027);border-radius:26px;padding:16px 12px;box-shadow:0 10px 28px rgba(16,32,39,.35);margin:12px 0;position:relative}
+#mbRoot .board .logo{color:#ffd93b;font-weight:900;text-align:center;letter-spacing:1px;margin-bottom:8px}
+#mbRoot .boardrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#mbRoot .abtn{width:58px;height:58px;border-radius:50%;border:4px solid #78909c;background:#eceff1;font-size:1.4rem;font-weight:900;cursor:pointer;box-shadow:0 4px 0 #546e7a}
+#mbRoot .abtn:active{transform:translateY(3px);box-shadow:0 1px 0 #546e7a}
+#mbRoot .abtn small{display:block;font-size:.62rem;color:#546e7a}
+#mbRoot .leds{display:grid;grid-template-columns:repeat(5,34px);gap:7px;justify-content:center;background:#000a;border-radius:16px;padding:14px}
+#mbRoot .led{width:34px;height:34px;border-radius:50%;background:#263238;box-shadow:inset 0 0 6px #000;transition:all .15s}
+#mbRoot .led.on{background:#ff1744;box-shadow:0 0 16px #ff1744,0 0 34px #ff5252}
+#mbRoot .pins{display:flex;justify-content:center;gap:14px;color:#ffd93b;font-weight:900;margin-top:10px;font-size:.85rem}
+#mbRoot .card{background:#fff;border:3px solid #cfe3f7;border-radius:16px;padding:12px;margin:12px 0}
+#mbRoot .card h2{font-size:1.05rem;margin:0 0 8px}
+#mbRoot .chips{display:flex;flex-wrap:wrap;gap:8px}
+#mbRoot .chips button{padding:10px 12px;border-radius:999px;border:3px solid #cfe3f7;background:#f4faff;font-weight:900;cursor:pointer}
+#mbRoot .chips button.on{border-color:#2a6fb5;background:#d9edff}
+#mbRoot .block{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff7e0;border:3px solid #ffd93b;border-radius:14px;padding:10px;margin:8px 0;font-weight:900}
+#mbRoot .block select,.block input{font-size:1rem;font-weight:900;padding:8px;border-radius:10px;border:2px solid #f4a261;background:#fff;max-width:168px}
+#mbRoot .block input[type=number]{width:76px}
+#mbRoot .block .del{margin-left:auto;border:none;background:#ffe3e3;border-radius:999px;padding:6px 10px;font-weight:900;cursor:pointer}
+#mbRoot .bigbtn{width:100%;padding:14px;border-radius:14px;border:none;background:#2a9d4a;color:#fff;font-size:1.15rem;font-weight:900;cursor:pointer;margin:6px 0}
+#mbRoot .row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;min-width:100px;padding:12px;border-radius:12px;border:3px solid #cfe3f7;background:#fff;font-weight:900;font-size:1rem;cursor:pointer}
+#mbRoot .slider{margin:10px 0;font-weight:900}.slider input{width:100%;height:34px}
+#mbRoot #mb-msg{text-align:center;font-weight:900;min-height:1.5em;color:#2a6fb5}
+#mbRoot .mini{display:flex;align-items:center;gap:12px}
+#mbRoot .mini .leds{grid-template-columns:repeat(5,18px);gap:4px;padding:9px}
+#mbRoot .mini .led{width:18px;height:18px}
+#mbRoot .tabs{display:flex;gap:6px;margin:8px 0}
+#mbRoot .tabs button{flex:1;padding:11px 4px;border-radius:12px;border:3px solid #cfe3f7;background:#f4faff;font-weight:900;font-size:.98rem;cursor:pointer}
+#mbRoot .tabs button.on{border-color:#2a6fb5;background:#2a6fb5;color:#fff}
+textarea.code{width:100%;height:300px;background:#102027;color:#c8f7c5;border:3px solid #2a6fb5;border-radius:14px;padding:14px;font-size:.86rem;line-height:1.55;font-family:Menlo,Consolas,monospace;white-space:pre;overflow:auto;margin:8px 0;tab-size:4}
+#mbRoot .codeerr{display:none;background:#ffe3e3;border:3px solid #e53935;color:#b71c1c;border-radius:12px;padding:10px;font-weight:900;margin:8px 0}
+pre.code{background:#102027;color:#c8f7c5;border-radius:14px;padding:14px;overflow-x:auto;font-size:.86rem;line-height:1.55;font-family:Menlo,Consolas,monospace;white-space:pre;margin:8px 0;min-height:180px}
+#mbRoot .copybtn{width:100%;padding:12px;border-radius:12px;border:3px solid #2a6fb5;background:#fff;color:#2a6fb5;font-weight:900;font-size:1rem;cursor:pointer}
+@keyframes mb-shake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-7px) rotate(-2deg)}75%{transform:translateX(7px) rotate(2deg)}}
+#mbRoot .shaking{animation:mb-shake .45s ease}
+@keyframes mb-radiopulse{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+#mbRoot .radio-on{animation:mb-radiopulse .5s ease 3}
+
+#mbRoot{max-width:600px;margin:0 auto}
+#mbRoot .mb-wrap{padding:2px 0 10px}
+#mbRoot textarea.code{font-size:15px}
+#mbRoot .card{box-shadow:none}
+.cm-modes{grid-template-columns:repeat(3,1fr)!important}
+@media(max-width:480px){
+ #mbRoot .abtn{width:50px;height:50px;font-size:1.2rem}
+ #mbRoot .leds{grid-template-columns:repeat(5,28px);gap:5px;padding:10px}
+ #mbRoot .led{width:28px;height:28px}
+ #mbRoot .mini .leds{grid-template-columns:repeat(5,16px);gap:3px;padding:8px}
+ #mbRoot .mini .led{width:16px;height:16px}
+ #mbRoot .block select{max-width:148px}
+}
+
+</style>
+<script>
+
+/* ===== 🤖 模擬 micro:bit（編程第 6 模式，2026-12-27 上線）=====
+   Demo 整合：CSS/ID 全 mb- 前綴、JS 閉包隔離，只暴露 mb* handler。
+   語言跟隨魔法島 S.lang；首次運行小獎勵只派一次（a.microbit.firstRun）。
+   遊玩時數由 go("code") 既有 time-lock 把關；存檔只加 additive 欄位。 */
+(function(){
+"use strict";
+if(window.__magicMicrobit)return;window.__magicMicrobit=1;
+let mbOn=false,mbStarted=false;
+let mbSensor={temp:24,light:70,compass:0},mbPyText="";
+
+"use strict";
+let lang="zh",view="blocks";
+const L=(zh,en)=>lang==="en"?en:zh;
+const $=id=>document.getElementById(id);
+const PATTERNS={
+ heart:{zh:"❤️ 心心",en:"❤️ Heart",icon:"Heart",rows:["01010","11111","11111","01110","00100"]},
+ smallHeart:{zh:"💗 細心心",en:"💗 Small heart",icon:"SmallHeart",rows:["00000","01010","01110","00100","00000"]},
+ smile:{zh:"😊 笑臉",en:"😊 Smile",icon:"Happy",rows:["00000","01010","00000","10001","01110"]},
+ sad:{zh:"😢 唔開心",en:"😢 Sad",icon:"Sad",rows:["00000","01010","00000","01110","10001"]},
+ arrowL:{zh:"⬅️ 左箭咀",en:"⬅️ Left",icon:"ArrowWest",rows:["00100","01000","11111","01000","00100"]},
+ arrowR:{zh:"➡️ 右箭咀",en:"➡️ Right",icon:"ArrowEast",rows:["00100","00010","11111","00010","00100"]},
+ arrowU:{zh:"⬆️ 上箭咀",en:"⬆️ Up",icon:"ArrowNorth",rows:["00100","01110","10101","00100","00100"]},
+ arrowD:{zh:"⬇️ 下箭咀",en:"⬇️ Down",icon:"ArrowSouth",rows:["00100","00100","10101","01110","00100"]},
+ sun:{zh:"☀️ 太陽",en:"☀️ Sun",icon:"Sun",rows:["10101","01110","11111","01110","10101"]},
+ moon:{zh:"🌙 月亮",en:"🌙 Moon",icon:"Moon",rows:["00110","01100","11000","01100","00110"]},
+ star:{zh:"⭐ 星星",en:"⭐ Star",icon:"Star",rows:["00100","11111","01110","10101","10001"]},
+ flower:{zh:"🌸 花",en:"🌸 Flower",icon:"Flower",rows:["01010","11111","01110","00100","01110"]},
+ house:{zh:"🏠 屋",en:"🏠 House",icon:"House",rows:["00100","01110","11111","01010","01110"]},
+ duck:{zh:"🦆 鴨仔",en:"🦆 Duck",icon:"Duck",rows:["01100","11100","01110","11111","01110"]},
+ music:{zh:"🎵 音符",en:"🎵 Music",icon:"MusicNote",rows:["00011","00010","00010","11010","11000"]},
+ lightning:{zh:"⚡ 閃電",en:"⚡ Lightning",icon:"LightningBolt",rows:["00110","01100","11110","00110","01100"]},
+ tick:{zh:"✅ 剔號",en:"✅ Tick",icon:"Yes",rows:["00001","00010","10100","01000","00000"]},
+ cross:{zh:"❌ 交叉",en:"❌ Cross",icon:"No",rows:["10001","01010","00100","01010","10001"]}};
+const DICE={1:["00000","00000","00100","00000","00000"],2:["10000","00000","00000","00000","00001"],
+3:["10000","00000","00100","00000","00001"],4:["10001","00000","00000","00000","10001"],
+5:["10001","00000","00100","00000","10001"],6:["10001","00000","10001","00000","10001"]};
+const FONT={A:["010","101","111","101","101"],B:["110","101","110","101","110"],C:["011","100","100","100","011"],
+D:["110","101","101","101","110"],E:["111","100","110","100","111"],F:["111","100","110","100","100"],
+G:["011","100","101","101","011"],H:["101","101","111","101","101"],I:["111","010","010","010","111"],
+J:["001","001","001","101","010"],K:["101","110","100","110","101"],L:["100","100","100","100","111"],
+M:["101","111","111","101","101"],N:["101","111","111","111","101"],O:["010","101","101","101","010"],
+P:["110","101","110","100","100"],Q:["010","101","101","110","011"],R:["110","101","110","101","101"],
+S:["011","100","010","001","110"],T:["111","010","010","010","010"],U:["101","101","101","101","111"],
+V:["101","101","101","101","010"],W:["101","101","111","111","101"],X:["101","101","010","101","101"],
+Y:["101","101","010","010","010"],Z:["111","001","010","100","111"],
+"0":["111","101","101","101","111"],"1":["010","110","010","010","111"],"2":["110","001","010","100","111"],
+"3":["110","001","010","001","110"],"4":["101","101","111","001","001"],"5":["111","100","110","001","110"],
+"6":["011","100","110","101","010"],"7":["111","001","010","010","010"],"8":["010","101","010","101","010"],
+"9":["010","101","011","001","110"]," ":["000","000","000","000","000"],"!":["010","010","010","000","010"],
+"-":["000","000","111","000","000"]};
+function makeLeds(el){el.innerHTML=Array.from({length:25},()=>'<div class="led"></div>').join("")}
+/* leds made in mbInit */
+function showRows(rows,el){el=el||$("mb-leds");[...el.children].forEach((d,i)=>{
+ d.classList.toggle("on",rows[Math.floor(i/5)][i%5]==="1")})}
+function showPattern(name,el){showRows(PATTERNS[name].rows,el)}
+function clearLeds(el){showRows(["00000","00000","00000","00000","00000"],el)}
+let scrollTimer=null,animTimer=null;
+function stopFx(){clearInterval(scrollTimer);clearInterval(animTimer)}
+function scrollText(text,el){el=el||$("mb-leds");stopFx();
+ const cols=[];String(text||"HI").toUpperCase().split("").forEach(ch=>{const g=FONT[ch]||FONT[" "];
+  for(let x=0;x<3;x++)cols.push(g.map(r=>r[x]));cols.push(["0","0","0","0","0"])});
+ let off=-5;const step=()=>{const rows=[0,1,2,3,4].map(y=>{let r="";
+   for(let x=0;x<5;x++){const c=cols[off+x];r+=c?c[y]:"0"}return r});
+  showRows(rows,el);off++;if(off>cols.length){clearInterval(scrollTimer);clearLeds(el)}};
+ step();scrollTimer=setInterval(step,200);
+ return (cols.length+6)*200}
+function ledAnim(kind){
+ stopFx();let f=0;
+ const frames={
+  fill:()=>{const rows=["00000","00000","00000","00000","00000"].map(r=>r.split(""));
+   for(let i=0;i<=f&&i<25;i++)rows[Math.floor(i/5)][i%5]="1";
+   showRows(rows.map(r=>r.join("")));f++;if(f>=25){clearInterval(animTimer)}},
+  blink:()=>{showPattern(f%2?"heart":"star");f++;if(f>=8){clearInterval(animTimer);showPattern("heart")}},
+  wave:()=>{const rows=[0,1,2,3,4].map(y=>{let r="";
+    for(let x=0;x<5;x++)r+=((x+y+f)%5===0)?"1":"0";return r});
+   showRows(rows);f++;if(f>=15)clearInterval(animTimer)},
+  spin:()=>{const ring=[[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1]];
+   const rows=["00000","00000","00000","00000","00000"].map(r=>r.split(""));
+   for(let k=0;k<4;k++){const p=ring[(f+k)%16];rows[p[1]][p[0]]="1"}
+   rows[2][2]="1";showRows(rows.map(r=>r.join("")));f++;if(f>=32)clearInterval(animTimer)}};
+ const fn=frames[kind]||frames.fill;fn();animTimer=setInterval(fn,kind==="fill"?90:220);
+}
+let audioCtx=null;
+function beep(freq,at,dur){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.frequency.value=freq;o.type="sine";g.gain.value=.18;
+ o.connect(g);g.connect(audioCtx.destination);
+ o.start(audioCtx.currentTime+at);o.stop(audioCtx.currentTime+at+dur)}catch(e){}}
+function playTone(n){const notes=[262,294,330,349,392,440,494,523];
+ beep(notes[Math.max(0,Math.min(7,(+n||1)-1))],0,.45)}
+function playMelody(kind){
+ const tunes={birthday:[392,392,440,392,523,494],star:[262,262,392,392,440,440,392],
+  scale:[262,294,330,349,392,440,494,523],alarm:[880,880,880,880]};
+ (tunes[kind]||tunes.star).forEach((f,i)=>beep(f,i*.34,.3))}
+function msg(t){$("mb-msg").textContent=t}
+const TRIGGER_GROUPS=[
+ {zh:"基本",en:"Basic",items:{start:{zh:"▶️ 開始運行",en:"▶️ on start"},
+  timer:{zh:"⏰ 定時（每秒）",en:"⏰ every 1 second"}}},
+ {zh:"按鈕",en:"Buttons",items:{btnA:{zh:"🅰️ 按 A 鈕",en:"🅰️ button A"},
+  btnB:{zh:"🅱️ 按 B 鈕",en:"🅱️ button B"},btnAB:{zh:"🆎 按 A+B",en:"🆎 buttons A+B"}}},
+ {zh:"動作",en:"Gestures",items:{shake:{zh:"📳 搖晃",en:"📳 shake"},
+  tiltL:{zh:"↩️ 向左傾",en:"↩️ tilt left"},tiltR:{zh:"↪️ 向右傾",en:"↪️ tilt right"},
+  clap:{zh:"👏 拍手（聲響）",en:"👏 clap (loud sound)"}}},
+ {zh:"感應器",en:"Sensors",items:{hot:{zh:"🌡️ 溫度…",en:"🌡️ temperature …"},
+  dark:{zh:"💡 光線…",en:"💡 light …"},
+  compass:{zh:"🧭 指南針指向…",en:"🧭 compass points …"},
+  heading:{zh:"🧭 指南針角度…",en:"🧭 compass heading …"},
+  counter:{zh:"🔢 計數…",en:"🔢 counter …"}}},
+ {zh:"無線電接收",en:"Radio receive",items:{
+  recvAny:{zh:"📥 收到任何無線電信號",en:"📥 radio received (any)"},
+  recvHeart:{zh:"📥 收到心心信號",en:"📥 received heart"},
+  recvNumber:{zh:"📥 收到數字…",en:"📥 received number …"},
+  recvText:{zh:"📥 收到文字…",en:"📥 received text …"}}}];
+const ACTION_GROUPS=[
+ {zh:"顯示",en:"Display",items:{pattern:{zh:"🖼️ 顯示圖案",en:"🖼️ show icon"},
+  text:{zh:"🔤 捲動文字",en:"🔤 scroll text"},number:{zh:"🔢 顯示數字",en:"🔢 show number"},
+  showTemp:{zh:"🌡️ 顯示溫度",en:"🌡️ show temperature"},
+  showLight:{zh:"💡 顯示光線",en:"💡 show light level"},
+  dice:{zh:"🎲 隨機骰子",en:"🎲 random dice"},
+  ledAnim:{zh:"✨ LED 動畫",en:"✨ LED animation"},
+  clear:{zh:"🧹 清除畫面",en:"🧹 clear screen"}}},
+ {zh:"數數",en:"Counting",items:{countUp:{zh:"➕ 計數 +1 並顯示",en:"➕ count +1 & show"},
+  countDown:{zh:"➖ 計數 -1 並顯示",en:"➖ count -1 & show"},
+  countReset:{zh:"0️⃣ 計數歸零",en:"0️⃣ reset counter"}}},
+ {zh:"聲音",en:"Sound",items:{tone:{zh:"🎵 播放音調",en:"🎵 play tone"},
+  melody:{zh:"🎶 播放旋律",en:"🎶 play melody"}}},
+ {zh:"無線電",en:"Radio",items:{radioHeart:{zh:"📡 無線電傳心心",en:"📡 radio send heart"},
+  radioNumber:{zh:"📡 無線電傳數字",en:"📡 radio send number"},
+  radioText:{zh:"📡 無線電傳文字",en:"📡 radio send text"},
+  recvShow:{zh:"📥 顯示收到嘅內容",en:"📥 show received message"}}},
+ {zh:"控制",en:"Control",items:{wait:{zh:"⏳ 等待…秒",en:"⏳ wait … seconds"},
+  repeat:{zh:"🔁 重複上一塊…次",en:"🔁 repeat previous … times"}}}];
+const TRIGGERS={},ACTIONS={};
+TRIGGER_GROUPS.forEach(g=>Object.assign(TRIGGERS,g.items));
+ACTION_GROUPS.forEach(g=>Object.assign(ACTIONS,g.items));
+const ANIM={fill:{zh:"逐粒亮起",en:"fill one by one"},blink:{zh:"閃爍",en:"blink"},
+ wave:{zh:"波浪",en:"wave"},spin:{zh:"旋轉光圈",en:"spinning ring"}};
+const MELODY={star:{zh:"⭐ 小星星",en:"⭐ Twinkle star"},birthday:{zh:"🎂 生日歌",en:"🎂 Birthday"},
+ scale:{zh:"🎹 音階",en:"🎹 Scale"},alarm:{zh:"⏰ 鬧鐘",en:"⏰ Alarm"}};
+const DIRS={N:{zh:"⬆️ 北",en:"⬆️ North"},E:{zh:"➡️ 東",en:"➡️ East"},
+ S:{zh:"⬇️ 南",en:"⬇️ South"},W:{zh:"⬅️ 西",en:"⬅️ West"}};
+let blocks=[{trigger:"start",action:"pattern",value:"heart"},
+ {trigger:"btnA",action:"pattern",value:"smile"},
+ {trigger:"shake",action:"dice",value:""}];
+let running=false,counter=0,timerInt=null,lastReceived="";
+function groupedOptions(groups,cur){
+ return groups.map(g=>'<optgroup label="'+L(g.zh,g.en)+'">'+
+  Object.keys(g.items).map(k=>'<option value="'+k+'"'+(cur===k?" selected":"")+'>'+
+  L(g.items[k].zh,g.items[k].en)+'</option>').join("")+'</optgroup>').join("")}
+const OPS={eq:{sym:"＝",py:"==",zh:"等於",en:"equals"},
+ ne:{sym:"≠",py:"!=",zh:"不等於",en:"not equal"},
+ gt:{sym:"＞",py:">",zh:"大於",en:"greater than"},
+ lt:{sym:"＜",py:"<",zh:"小於",en:"less than"},
+ le:{sym:"≤",py:"<=",zh:"小於或等於",en:"less or equal"},
+ ge:{sym:"≥",py:">=",zh:"大於或等於",en:"greater or equal"}};
+function defaultOp(b){return b.top||(b.trigger==="dark"?"lt":"gt")}
+function cmpVal(a,op,b){switch(op){case "eq":return a==b;case "ne":return a!=b;
+ case "lt":return a<b;case "le":return a<=b;case "ge":return a>=b;default:return a>b}}
+function opHtml(b,i){const cur=defaultOp(b);
+ return '<select title="'+L("比較","compare")+'" onchange="mbSetBlock('+i+',\'top\',this.value)">'+
+  Object.keys(OPS).map(k=>'<option value="'+k+'"'+(cur===k?" selected":"")+'>'+
+  OPS[k].sym+" "+L(OPS[k].zh,OPS[k].en)+'</option>').join("")+'</select>'}
+function paramHtml(b,i){
+ const set="setBlock("+i+",'value',this.value)";
+ if(b.trigger==="hot")return opHtml(b,i)+'<input type="number" min="0" max="40" value="'+(b.tval??30)+
+  '" onchange="mbSetBlock('+i+',\'tval\',this.value)"><span>°C</span>';
+ if(b.trigger==="dark")return opHtml(b,i)+'<input type="number" min="0" max="100" value="'+(b.tval??30)+
+  '" onchange="mbSetBlock('+i+',\'tval\',this.value)">';
+ if(b.trigger==="heading")return opHtml(b,i)+'<input type="number" min="0" max="359" value="'+(b.tval??90)+
+  '" onchange="mbSetBlock('+i+',\'tval\',this.value)"><span>°</span>';
+ if(b.trigger==="counter")return opHtml(b,i)+'<input type="number" min="-99" max="999" value="'+(b.tval??10)+
+  '" onchange="mbSetBlock('+i+',\'tval\',this.value)">';
+ if(b.trigger==="recvNumber")return '<input type="number" min="0" max="999" value="'+(b.tval??7)+
+  '" onchange="mbSetBlock('+i+',\'tval\',this.value)">';
+ if(b.trigger==="recvText")return '<input value="'+String(b.tval||"HI").replace(/"/g,"")+
+  '" maxlength="12" onchange="mbSetBlock('+i+',\'tval\',this.value)">';
+ if(b.trigger==="compass")return '<select onchange="mbSetBlock('+i+',\'tval\',this.value)">'+
+  Object.keys(DIRS).map(k=>'<option value="'+k+'"'+((b.tval||"N")===k?" selected":"")+'>'+
+  L(DIRS[k].zh,DIRS[k].en)+'</option>').join("")+'</select>';
+ return ""}
+function valueHtml(b,i){
+ const set="setBlock("+i+",'value',this.value)";
+ const sel=(obj,cur)=>'<select onchange="'+set+'">'+Object.keys(obj).map(k=>
+  '<option value="'+k+'"'+(cur===k?" selected":"")+'>'+L(obj[k].zh,obj[k].en)+'</option>').join("")+'</select>';
+ switch(b.action){
+  case "pattern":return sel(PATTERNS,PATTERNS[b.value]?b.value:"heart");
+  case "text":case "radioText":
+   return '<input value="'+String(b.value||"HI").replace(/"/g,"")+'" maxlength="12" onchange="'+set+'">';
+  case "number":case "radioNumber":
+   return '<input type="number" min="0" max="999" value="'+(b.value||"7")+'" onchange="'+set+'">';
+  case "ledAnim":return sel(ANIM,ANIM[b.value]?b.value:"fill");
+  case "melody":return sel(MELODY,MELODY[b.value]?b.value:"star");
+  case "tone":return '<select onchange="'+set+'">'+[1,2,3,4,5,6,7,8].map(n=>
+   '<option value="'+n+'"'+(+b.value===n?" selected":"")+'>'+
+   L("音 ","Note ")+n+'</option>').join("")+'</select>';
+  case "wait":return '<input type="number" min="1" max="10" value="'+(b.value||"1")+'" onchange="'+set+'"><span>'+L("秒","s")+'</span>';
+  case "repeat":return '<input type="number" min="2" max="10" value="'+(b.value||"3")+'" onchange="'+set+'"><span>'+L("次","times")+'</span>';
+  default:return ""}}
+function renderBlocks(){
+ $("mb-blocks").innerHTML=blocks.map((b,i)=>
+  '<div class="block"><span>'+L("當","When")+'</span>'+
+  '<select onchange="mbSetBlock('+i+',\'trigger\',this.value)">'+groupedOptions(TRIGGER_GROUPS,b.trigger)+'</select>'+
+  paramHtml(b,i)+
+  '<span>'+L("就","then")+'</span>'+
+  '<select onchange="mbSetBlock('+i+',\'action\',this.value)">'+groupedOptions(ACTION_GROUPS,b.action)+'</select>'+
+  valueHtml(b,i)+
+  '<button class="del" onclick="mbDelBlock('+i+')">✕</button></div>').join("");
+ renderCode();
+}
+const DEFAULT_VAL={pattern:"heart",text:"HI",radioText:"HI",number:"7",radioNumber:"7",
+ ledAnim:"fill",melody:"star",tone:"1",wait:"1",repeat:"3"};
+function setBlock(i,k,v){blocks[i][k]=v;
+ if(k==="action"&&DEFAULT_VAL[v]!==undefined)blocks[i].value=DEFAULT_VAL[v];
+ if(k==="trigger"){blocks[i].tval=v==="compass"?"N":v==="recvNumber"?7:v==="recvText"?"HI":v==="heading"?90:v==="counter"?10:30;
+  blocks[i].top=v==="dark"?"lt":"gt"}
+ renderBlocks()}
+function addBlock(){blocks.push({trigger:"btnB",action:"pattern",value:"tick"});renderBlocks()}
+function delBlock(i){blocks.splice(i,1);renderBlocks()}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function radioReceive(kind,val){
+ if(kind==="heart")showPattern("heart",$("mb-leds2"));
+ else scrollText(String(val),$("mb-leds2"));
+ $("mb-leds2").classList.remove("radio-on");void $("mb-leds2").offsetWidth;
+ $("mb-leds2").classList.add("radio-on");
+ $("mb-radioMsg").textContent=L("📡 收到：","📡 Received: ")+(kind==="heart"?"❤️":val);
+}
+function sendToBoard(kind,val){
+ const shown=kind==="heart"?"❤️":kind==="number"?String(val||"7"):String(val||"HI").toUpperCase();
+ lastReceived=kind==="heart"?"HEART":shown;
+ if(kind==="heart")showPattern("heart",$("mb-leds2"));else scrollText(shown,$("mb-leds2"));
+ $("mb-leds2").classList.remove("radio-on");void $("mb-leds2").offsetWidth;
+ $("mb-leds2").classList.add("radio-on");
+ $("mb-radioMsg").textContent=L("📤 第二塊板傳咗：","📤 Board 2 sent: ")+shown;
+ if(pyRunning){pyRadioQueue.push(lastReceived);
+  msg(L("📥 信號入咗隊，Python 接收緊…","📥 Signal queued for Python…"));return}
+ if(!running){msg(L("⏸️ 程式未運行，撳「運行程式」先啦！","⏸️ Not running — tap Run first!"));return}
+ const hit=blocks.filter(b=>
+  b.trigger==="recvAny"||
+  (b.trigger==="recvHeart"&&kind==="heart")||
+  (b.trigger==="recvNumber"&&kind==="number"&&String(b.tval??7)===shown)||
+  (b.trigger==="recvText"&&kind==="text"&&String(b.tval||"HI").toUpperCase()===shown));
+ if(!hit.length){msg(L("📥 收到信號 "+shown+"，但冇積木處理佢。加「收到…」積木啦！",
+  "📥 Received "+shown+" but no block handles it. Add a receive block!"));return}
+ msg(L("📥 收到信號 "+shown+"，處理緊…","📥 Received "+shown+", handling…"));
+ runSequence(hit);
+}
+async function doAction(b){
+ switch(b.action){
+  case "pattern":stopFx();showPattern(PATTERNS[b.value]?b.value:"heart");
+   msg(L("✨ 顯示圖案","✨ Showing icon"));break;
+  case "text":msg(L("🔤 捲動文字中…","🔤 Scrolling…"));await sleep(scrollText(b.value||"HI"));break;
+  case "number":msg(L("🔢 顯示數字 ","🔢 Number ")+(b.value||"7"));
+   await sleep(scrollText(String(b.value||"7")));break;
+  case "showTemp":msg(L("🌡️ 而家溫度 ","🌡️ Temperature ")+$("mb-temp").value+"°C");
+   await sleep(scrollText($("mb-temp").value+"C"));break;
+  case "showLight":msg(L("💡 而家光線 ","💡 Light ")+$("mb-light").value);
+   await sleep(scrollText(String($("mb-light").value)));break;
+  case "dice":{stopFx();const n=1+Math.floor(Math.random()*6);showRows(DICE[n]);
+   msg(L("🎲 擲到 ","🎲 You rolled ")+n+"！");break}
+  case "ledAnim":ledAnim(b.value||"fill");msg(L("✨ LED 動畫","✨ LED animation"));await sleep(1200);break;
+  case "clear":stopFx();clearLeds();msg(L("🧹 清除畫面","🧹 Cleared"));break;
+  case "countUp":counter++;msg(L("➕ 計數 = ","➕ Count = ")+counter);
+   await sleep(scrollText(String(counter)));checkCounter();break;
+  case "countDown":counter--;msg(L("➖ 計數 = ","➖ Count = ")+counter);
+   await sleep(scrollText(String(counter)));checkCounter();break;
+  case "countReset":counter=0;msg(L("0️⃣ 計數歸零","0️⃣ Counter reset"));
+   await sleep(scrollText("0"));checkCounter();break;
+  case "tone":playTone(b.value);msg(L("🎵 播放音 ","🎵 Note ")+(b.value||"1"));await sleep(450);break;
+  case "melody":playMelody(b.value||"star");msg(L("🎶 播放旋律","🎶 Playing melody"));await sleep(1600);break;
+  case "radioHeart":radioReceive("heart");msg(L("📡 無線電傳心心！","📡 Radio heart sent!"));break;
+  case "radioNumber":radioReceive("number",b.value||"7");
+   msg(L("📡 無線電傳數字 ","📡 Radio number ")+(b.value||"7"));break;
+  case "radioText":radioReceive("text",String(b.value||"HI").toUpperCase());
+   msg(L("📡 無線電傳文字！","📡 Radio text sent!"));break;
+  case "recvShow":msg(L("📥 收到嘅內容：","📥 Received: ")+lastReceived);
+   if(lastReceived==="HEART")showPattern("heart");
+   else await sleep(scrollText(lastReceived||"HI"));break;
+  case "wait":msg(L("⏳ 等待 ","⏳ Waiting ")+(b.value||"1")+L(" 秒…","s…"));
+   await sleep((+b.value||1)*1000);break;
+ }
+}
+function checkCounter(){if(!running)return;
+ const hit=blocks.filter(b=>b.trigger==="counter"&&cmpVal(counter,defaultOp(b),+(b.tval??10)));
+ if(hit.length)runSequence(hit)}
+async function runSequence(list){
+ let prev=null;
+ for(const b of list){
+  if(b.action==="repeat"){
+   const n=Math.max(2,Math.min(10,+b.value||3));
+   msg(L("🔁 重複上一塊 ","🔁 Repeating previous ")+n+L(" 次"," times"));
+   if(prev)for(let k=0;k<n;k++)await doAction(prev);
+   else for(let k=0;k<n;k++){showPattern(k%2?"smallHeart":"heart");await sleep(350)}
+  }else{await doAction(b);if(b.action!=="wait")prev=b}
+ }
+}
+function fire(trigger,quiet){
+ if(!running){if(!quiet)msg(L("⏸️ 程式未運行，撳「運行程式」先啦！","⏸️ Not running — tap Run first!"));return false}
+ const hit=blocks.filter(b=>b.trigger===trigger);
+ if(!hit.length){if(!quiet)msg(L("🤔 冇積木回應呢個動作，加一塊啦！","🤔 No block responds — add one!"));return false}
+ runSequence(hit);return true;
+}
+function runProgram(){stopPython();running=true;counter=0;
+ clearInterval(timerInt);
+ timerInt=setInterval(()=>{if(running)fire("timer",true)},1000);
+ $("mb-progHint").textContent=L("✅ 程式運行中！試下撳 A／B、搖晃、拍手、拉感應器。",
+  "✅ Running! Try A/B, shake, clap and the sensor sliders.");
+ msg(L("▶️ 程式開始！","▶️ Program started!"));
+ const start=blocks.filter(b=>b.trigger==="start");
+ if(start.length)runSequence(start);
+ sensorChange(true);
+}
+function pressBtn(x){
+ msg(L("🔘 撳咗 ","🔘 Pressed ")+x+L(" 鈕"," button"));
+ if(pyRunning){pyEvent(x);if(x==="AB"){pyEvent("A");pyEvent("B")}return}
+ fire(x==="A"?"btnA":x==="B"?"btnB":"btnAB")}
+function shakeBoard(){const b=$("mb-board");b.classList.remove("shaking");
+ void b.offsetWidth;b.classList.add("shaking");
+ msg(L("📳 搖晃緊！","📳 Shaking!"));if(pyRunning){pyEvent("shake");return}fire("shake")}
+function clapBoard(){msg(L("👏 拍手！聲響感應到！","👏 Clap! Sound detected!"));if(pyRunning){pyEvent("clap");return}fire("clap")}
+function tiltBoard(side){
+ msg(side==="left"?L("↩️ 向左傾","↩️ Tilted left"):L("↪️ 向右傾","↪️ Tilted right"));
+ if(pyRunning){pyEvent(side==="left"?"tiltL":"tiltR");
+  setTimeout(()=>{delete pyEvents.tiltL;delete pyEvents.tiltR},1500);return}
+ fire(side==="left"?"tiltL":"tiltR")}
+function dirName(deg){
+ const dirs=lang==="en"?["North","East","South","West"]:["北","東","南","西"];
+ return dirs[Math.round(deg/90)%4]}
+function sensorChange(silent){
+ const t=+$("mb-temp").value,li=+$("mb-light").value,cp=+$("mb-compass").value;
+ $("mb-tempVal").textContent=t;$("mb-lightVal").textContent=li;
+ $("mb-compassVal").textContent=cp+"° "+dirName(cp);
+ if(!running)return;
+ const hit=blocks.filter(b=>
+  (b.trigger==="hot"&&cmpVal(t,defaultOp(b),+(b.tval??30)))||
+  (b.trigger==="dark"&&cmpVal(li,defaultOp(b),+(b.tval??30)))||
+  (b.trigger==="heading"&&cmpVal(cp,defaultOp(b),+(b.tval??90)))||
+  (b.trigger==="counter"&&cmpVal(counter,defaultOp(b),+(b.tval??10)))||
+  (b.trigger==="compass"&&dirName(cp)===(lang==="en"?
+    {N:"North",E:"East",S:"South",W:"West"}[b.tval||"N"]:
+    {N:"北",E:"東",S:"南",W:"西"}[b.tval||"N"])));
+ if(hit.length)runSequence(hit);
+ else if(!silent)msg("🌡️ "+t+"°C，💡 "+li+"，🧭 "+cp+"° "+dirName(cp));
+}
+const PY_IMAGE={heart:"HEART",smallHeart:"SMALL_HEART",smile:"HAPPY",sad:"SAD",
+ arrowL:"ARROW_W",arrowR:"ARROW_E",arrowU:"ARROW_N",arrowD:"ARROW_S",sun:"SUN",
+ moon:"MOON",star:"STAR",flower:"FLOWER",house:"HOUSE",duck:"DUCK",
+ music:"MUSIC_QUAVER",lightning:"LIGHTNING",tick:"YES",cross:"NO"};
+const PY_TONE={1:262,2:294,3:330,4:349,5:392,6:440,7:494,8:523};
+function pyAction(b){
+ const v=String(b.value??"").replace(/"/g,"");
+ switch(b.action){
+  case "pattern":return["display.show(Image."+(PY_IMAGE[b.value]||"HEART")+")"];
+  case "text":return['display.scroll("'+(v||"HI").toUpperCase()+'")'];
+  case "number":return["display.scroll(str("+(+v||7)+"))"];
+  case "showTemp":return["display.scroll(str(temperature()))"];
+  case "showLight":return["display.scroll(str(display.read_light_level()))"];
+  case "dice":return["display.scroll(str(random.randint(1, 6)))"];
+  case "ledAnim":{
+   if(b.value==="blink")return["for i in range(4):",
+    "    display.show(Image.HEART)","    sleep(250)",
+    "    display.show(Image.STAR)","    sleep(250)"];
+   if(b.value==="wave")return["for i in range(15):",
+    "    display.clear()",
+    "    for x in range(5):","        display.set_pixel(x, (x + i) % 5, 9)",
+    "    sleep(200)"];
+   if(b.value==="spin")return["for i in range(32):",
+    "    display.clear()","    display.set_pixel(2, 2, 9)",
+    "    # 光點沿邊旋轉","    sleep(120)"];
+   return["for y in range(5):","    for x in range(5):",
+    "        display.set_pixel(x, y, 9)","        sleep(90)"]}
+  case "clear":return["display.clear()"];
+  case "countUp":return["counter += 1","display.scroll(str(counter))"];
+  case "countDown":return["counter -= 1","display.scroll(str(counter))"];
+  case "countReset":return["counter = 0","display.scroll(str(counter))"];
+  case "tone":return["music.pitch("+(PY_TONE[+v]||262)+", 400)"];
+  case "melody":{
+   const tunes={star:'["C4:2","C4:2","G4:2","G4:2","A4:2","A4:2","G4:4"]',
+    birthday:"music.BIRTHDAY",scale:'["C4:2","D4:2","E4:2","F4:2","G4:2","A4:2","B4:2","C5:4"]',
+    alarm:'["A5:2","A5:2","A5:2","A5:2"]'};
+   return["music.play("+(tunes[b.value]||tunes.star)+")"]}
+  case "radioHeart":return['radio.send("HEART")'];
+  case "radioNumber":return["radio.send(str("+(+v||7)+"))"];
+  case "radioText":return['radio.send("'+(v||"HI").toUpperCase()+'")'];
+  case "recvShow":return["display.scroll(str(message))"];
+  case "wait":return["sleep("+((+v||1)*1000)+")"];
+  default:return[]}
+}
+function pySequence(list,indent){
+ const pad=" ".repeat(indent),out=[];let prev=null;
+ for(const b of list){
+  if(b.action==="repeat"){
+   const n=Math.max(2,Math.min(10,+b.value||3));
+   out.push(pad+"for i in range("+n+"):");
+   const inner=prev?pyAction(prev):["display.show(Image.HEART)","sleep(350)"];
+   inner.forEach(l=>out.push(pad+"    "+l));
+  }else{
+   pyAction(b).forEach(l=>out.push(pad+l));
+   if(b.action!=="wait")prev=b;
+  }
+ }
+ return out;
+}
+function pyCondition(b){
+ switch(b.trigger){
+  case "btnA":return"button_a.was_pressed()";
+  case "btnB":return"button_b.was_pressed()";
+  case "btnAB":return"button_a.is_pressed() and button_b.is_pressed()";
+  case "shake":return"accelerometer.was_gesture('shake')";
+  case "tiltL":return"accelerometer.get_x() < -500";
+  case "tiltR":return"accelerometer.get_x() > 500";
+  case "clap":return"microphone.sound_level() > 128";
+  case "hot":return"temperature() "+OPS[defaultOp(b)].py+" "+(b.tval??30);
+  case "dark":return"display.read_light_level() "+OPS[defaultOp(b)].py+" "+(b.tval??30);
+  case "heading":return"compass.heading() "+OPS[defaultOp(b)].py+" "+(b.tval??90);
+  case "counter":return"counter "+OPS[defaultOp(b)].py+" "+(b.tval??10);
+  case "compass":{
+   const r={N:"compass.heading() > 315 or compass.heading() < 45",
+    E:"45 < compass.heading() < 135",S:"135 < compass.heading() < 225",
+    W:"225 < compass.heading() < 315"};
+   return r[b.tval||"N"]}
+  default:return"True"}
+}
+function generatePython(){
+ const lines=["from microbit import *"];
+ const acts=new Set(blocks.map(b=>b.action));
+ if(acts.has("dice"))lines.push("import random");
+ if(acts.has("tone")||acts.has("melody"))lines.push("import music");
+ const hasRecv=blocks.some(b=>b.trigger.startsWith("recv"));
+ if([...acts].some(a=>a.startsWith("radio"))||hasRecv||acts.has("recvShow")){
+  lines.push("import radio","radio.on()")}
+ if([...acts].some(a=>a.startsWith("count"))||blocks.some(b=>b.trigger==="counter"))
+  lines.push("","counter = 0");
+ lines.push("");
+ const start=blocks.filter(b=>b.trigger==="start");
+ if(start.length){
+  lines.push("# 開始運行");
+  lines.push(...pySequence(start,0),"");
+ }
+ const loopTriggers=["btnA","btnB","btnAB","shake","tiltL","tiltR","clap","hot","dark","compass","heading","counter"];
+ const groups=[];
+ loopTriggers.forEach(t=>{
+  const list=blocks.filter(b=>b.trigger===t);
+  // 感應器唔同門檻分開出 if
+  const byParam={};
+  list.forEach(b=>{const k=defaultOp(b)+"|"+String(b.tval??"");(byParam[k]=byParam[k]||[]).push(b)});
+  Object.values(byParam).forEach(g=>groups.push(g));
+ });
+ const timer=blocks.filter(b=>b.trigger==="timer");
+ const recv=blocks.filter(b=>b.trigger.startsWith("recv"));
+ if(groups.length||timer.length||recv.length){
+  lines.push("while True:");
+  if(recv.length){
+   lines.push("    message = radio.receive()","    if message:");
+   const byKey={};
+   recv.forEach(b=>{const k=b.trigger+"|"+(b.tval??"");(byKey[k]=byKey[k]||[]).push(b)});
+   Object.values(byKey).forEach(g=>{
+    const b=g[0];
+    if(b.trigger==="recvAny"){lines.push(...pySequence(g,8))}
+    else{
+     const cond=b.trigger==="recvHeart"?'message == "HEART"':
+      'message == "'+String(b.tval??(b.trigger==="recvNumber"?7:"HI")).toUpperCase()+'"';
+     lines.push("        if "+cond+":");
+     lines.push(...pySequence(g,12));
+    }
+   });
+  }
+  groups.forEach(g=>{
+   lines.push("    if "+pyCondition(g[0])+":");
+   lines.push(...pySequence(g,8));
+  });
+  if(timer.length){
+   lines.push("    # 定時：每秒做一次");
+   lines.push(...pySequence(timer,4));
+  }
+  lines.push("    sleep(100)");
+ }
+ if(!start.length&&!groups.length&&!timer.length&&!recv.length)
+  lines.push('display.scroll("HI")');
+ return lines.join("\n")+"\n";
+}
+function renderCode(){
+ if(view==="py"&&!codeDirty)$("mb-codeOut").value=generatePython();
+}
+function setView(v){view=v;
+ $("mb-tabBlocks").classList.toggle("on",v==="blocks");
+ $("mb-tabPy").classList.toggle("on",v==="py");
+ $("mb-blocksPane").style.display=v==="blocks"?"":"none";
+ $("mb-codePane").style.display=v==="py"?"":"none";
+ renderCode();
+}
+function copyCode(){
+ const code=codeDirty?$("mb-codeOut").value:generatePython();
+ const done=()=>msg(L("📋 Python 代碼已複製！","📋 Python code copied!"));
+ if(navigator.clipboard&&navigator.clipboard.writeText)
+  navigator.clipboard.writeText(code).then(done).catch(()=>fallbackCopy(code,done));
+ else fallbackCopy(code,done);
+}
+function fallbackCopy(code,done){
+ const ta=document.createElement("textarea");ta.value=code;
+ document.body.appendChild(ta);ta.select();
+ try{document.execCommand("copy");done()}catch(e){
+  msg(L("⚠️ 複製唔到，請長撳代碼自己複製","⚠️ Copy failed — long-press the code"))}
+ ta.remove();
+}
+// ===== 可編輯 Python：小型解釋器（支援積木生成嘅子集）=====
+let codeDirty=false,pyRunning=false,pyToken=0,pyRadioQueue=[];
+const pyEvents={};
+function pyEvent(name){pyEvents[name]=Date.now()}
+function stopPython(){pyToken++;pyRunning=false}
+function resetCode(){codeDirty=false;$("mb-codeOut").value=generatePython();
+ $("mb-codeErr").style.display="none";
+ msg(L("↩️ 已還原做積木生成嘅代碼","↩️ Reset to block-generated code"))}
+function onCodeEdit(){codeDirty=true;
+ $("mb-codeHint").textContent=L("✏️ 你改緊代碼（唔會變返做積木）。撳「運行 Python」試下！",
+  "✏️ Editing code (won't turn back into blocks). Tap Run Python!")}
+const PY_IMAGES={};Object.keys(PY_IMAGE).forEach(k=>PY_IMAGES[PY_IMAGE[k]]=k);
+function pyErr(line,text){const e=new Error(text);e.pyLine=line;return e}
+// --- 表達式解析 ---
+function pyTokenize(s,line){
+ const toks=[];let i=0;
+ while(i<s.length){const c=s[i];
+  if(c===" "||c==="\t"){i++;continue}
+  if(c==="#")break;
+  if(c==='"'||c==="'"){let j=i+1,out="";
+   while(j<s.length&&s[j]!==c){if(s[j]==="\\"&&j+1<s.length){out+=s[j+1];j+=2}else out+=s[j++]}
+   if(j>=s.length)throw pyErr(line,L("字串冇收尾引號","Unclosed string"));
+   toks.push({t:"str",v:out});i=j+1;continue}
+  if(/[0-9]/.test(c)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;
+   toks.push({t:"num",v:parseFloat(s.slice(i,j))});i=j;continue}
+  if(/[A-Za-z_]/.test(c)){let j=i;while(j<s.length&&/[A-Za-z0-9_]/.test(s[j]))j++;
+   toks.push({t:"id",v:s.slice(i,j)});i=j;continue}
+  const two=s.slice(i,i+2);
+  if(["==","!=","<=",">=","//","+=","-="].includes(two)){toks.push({t:"op",v:two});i+=2;continue}
+  if("+-*/%<>=(),.[]:".includes(c)){toks.push({t:"op",v:c});i++;continue}
+  throw pyErr(line,L("睇唔明呢個符號：","Unknown symbol: ")+c)}
+ toks.push({t:"end",v:""});return toks}
+class PyExpr{
+ constructor(toks,line,env,ctx){this.toks=toks;this.i=0;this.line=line;this.env=env;this.ctx=ctx}
+ peek(){return this.toks[this.i]}
+ next(){return this.toks[this.i++]}
+ expect(v){const t=this.next();
+  if(t.v!==v)throw pyErr(this.line,L("應該係「"+v+"」，但見到「"+(t.v||"行尾")+"」",
+   "Expected '"+v+"' but found '"+(t.v||"end of line")+"'"))}
+ parse(){const v=this.or();if(this.peek().t!=="end")
+  throw pyErr(this.line,L("呢度多咗嘢：","Unexpected: ")+this.peek().v);return v}
+ or(){let v=this.and();while(this.peek().v==="or"){this.next();const r=this.and();v=!!v||!!r}return v}
+ and(){let v=this.not();while(this.peek().v==="and"){this.next();const r=this.not();v=!!v&&!!r}return v}
+ not(){if(this.peek().v==="not"){this.next();return!this.not()}return this.cmp()}
+ cmp(){let v=this.add();
+  while(["==","!=","<",">","<=",">="].includes(this.peek().v)){
+   const op=this.next().v,r=this.add();
+   v=op==="=="?v==r:op==="!="?v!=r:op==="<"?v<r:op===">"?v>r:op==="<="?v<=r:v>=r}
+  return v}
+ add(){let v=this.mul();
+  while(this.peek().v==="+"||this.peek().v==="-"){const op=this.next().v,r=this.mul();
+   v=op==="+"?(typeof v==="string"||typeof r==="string"?String(v)+String(r):v+r):v-r}
+  return v}
+ mul(){let v=this.unary();
+  while(["*","/","//","%"].includes(this.peek().v)){const op=this.next().v,r=this.unary();
+   if((op==="/"||op==="//"||op==="%")&&r===0)
+    throw pyErr(this.line,L("唔可以除以 0","Cannot divide by 0"));
+   v=op==="*"?v*r:op==="/"?v/r:op==="//"?Math.floor(v/r):v%r}
+  return v}
+ unary(){if(this.peek().v==="-"){this.next();return-this.unary()}return this.postfix()}
+ postfix(){let v=this.atom();
+  while(this.peek().v==="."){this.next();const name=this.next();
+   if(name.t!=="id")throw pyErr(this.line,L("「.」後面應該係名稱","Expected a name after '.'"));
+   v=this.member(v,name.v)}
+  return v}
+ member(obj,name){
+  if(obj&&obj.__img!==undefined)throw pyErr(this.line,L("Image 冇呢個用法","Unsupported Image use"));
+  if(obj&&obj.__mod){
+   if(this.peek().v==="("){this.next();const args=this.args();
+    return this.callMod(obj.__mod,name,args)}
+   if(obj.__mod==="Image"){
+    if(PY_IMAGES[name])return{__img:PY_IMAGES[name]};
+    throw pyErr(this.line,L("冇 Image."+name+" 呢個圖案","No Image."+name+" pattern"))}
+   if(obj.__mod==="music"&&name==="BIRTHDAY")return{__melody:"birthday"};
+   throw pyErr(this.line,L("唔支援 "+obj.__mod+"."+name,"Unsupported "+obj.__mod+"."+name))}
+  throw pyErr(this.line,L("唔支援「."+name+"」呢個用法","Unsupported '."+name+"'"))}
+ args(){const out=[];
+  if(this.peek().v===")"){this.next();return out}
+  while(true){out.push(this.or());
+   if(this.peek().v===","){this.next();continue}
+   this.expect(")");return out}}
+ callMod(mod,name,args){
+  const ctx=this.ctx;
+  const bad=()=>{throw pyErr(this.line,L("唔支援 "+mod+"."+name+"()",
+   "Unsupported "+mod+"."+name+"()"))};
+  if(mod==="display"){
+   if(name==="show"){const a=args[0];
+    if(a&&a.__img){stopFx();showPattern(a.__img);return null}
+    if(typeof a==="string"){const rows=a.split(":").map(r=>
+      r.replace(/[^0-9]/g,"0").replace(/[1-9]/g,"1").padEnd(5,"0").slice(0,5));
+     while(rows.length<5)rows.push("00000");stopFx();showRows(rows);return null}
+    ctx.pending=ctx.pending.then(()=>sleep(scrollText(String(a??""))));return null}
+   if(name==="scroll"){const txt=String(args[0]??"");
+    msg(L("🔤 捲動：","🔤 Scrolling: ")+txt);
+    ctx.pending=ctx.pending.then(()=>sleep(scrollText(txt)));return null}
+   if(name==="clear"){stopFx();clearLeds();return null}
+   if(name==="set_pixel"){const x=+args[0],y=+args[1],b=+args[2];
+    if(x>=0&&x<5&&y>=0&&y<5)
+     $("mb-leds").children[y*5+x].classList.toggle("on",b>0);return null}
+   if(name==="read_light_level")return+$("mb-light").value;
+   bad()}
+  if(mod==="music"){
+   if(name==="pitch"){beep(+args[0]||262,0,Math.min(2,(+args[1]||400)/1000));
+    ctx.pending=ctx.pending.then(()=>sleep(Math.min(2000,+args[1]||400)));return null}
+   if(name==="play"){const a=args[0];
+    if(a&&a.__melody){playMelody(a.__melody);
+     ctx.pending=ctx.pending.then(()=>sleep(1600));return null}
+    if(Array.isArray(a)){const base={C:262,D:294,E:330,F:349,G:392,A:440,B:494};
+     a.forEach((n,i)=>{const m=String(n).match(/^([A-G])(\d)?(?::(\d))?/);
+      if(m)beep((base[m[1]]||262)*Math.pow(2,(+(m[2]||4))-4),i*.34,.3)});
+     ctx.pending=ctx.pending.then(()=>sleep(a.length*340));return null}
+    bad()}
+   bad()}
+  if(mod==="radio"){
+   if(name==="on"||name==="off")return null;
+   if(name==="send"){const v=String(args[0]??"");
+    if(v==="HEART")radioReceive("heart");else radioReceive("text",v);
+    msg(L("📡 無線電傳出：","📡 Radio sent: ")+v);return null}
+   if(name==="receive")return pyRadioQueue.length?pyRadioQueue.shift():null;
+   bad()}
+  if(mod==="random"){
+   if(name==="randint"){const lo=+args[0]||1,hi=+args[1]||6;
+    return lo+Math.floor(Math.random()*(hi-lo+1))}
+   bad()}
+  if(mod==="button_a"||mod==="button_b"){
+   const key=mod==="button_a"?"A":"B";
+   if(name==="was_pressed"){const hit=!!pyEvents[key];delete pyEvents[key];return hit}
+   if(name==="is_pressed")return!!pyEvents[key]&&Date.now()-pyEvents[key]<1200;
+   bad()}
+  if(mod==="accelerometer"){
+   if(name==="was_gesture"){const g=String(args[0]||"");
+    const key=g==="shake"?"shake":null;
+    if(key){const hit=!!pyEvents[key];delete pyEvents[key];return hit}
+    return false}
+   if(name==="get_x")return pyEvents.tiltL?-800:pyEvents.tiltR?800:0;
+   if(name==="get_y"||name==="get_z")return 0;
+   bad()}
+  if(mod==="microphone"){
+   if(name==="sound_level")return pyEvents.clap&&Date.now()-pyEvents.clap<1200?200:20;
+   bad()}
+  if(mod==="compass"){
+   if(name==="heading")return+$("mb-compass").value;bad()}
+  bad()}
+ atom(){
+  const t=this.next();
+  if(t.t==="num"||t.t==="str")return t.v;
+  if(t.v==="("){const v=this.or();this.expect(")");return v}
+  if(t.v==="["){const out=[];
+   if(this.peek().v!=="]"){while(true){out.push(this.or());
+    if(this.peek().v===","){this.next();continue}break}}
+   this.expect("]");return out}
+  if(t.t==="id"){
+   if(t.v==="True")return true;
+   if(t.v==="False")return false;
+   if(t.v==="None")return null;
+   if(["display","music","radio","random","button_a","button_b",
+       "accelerometer","microphone","compass","Image"].includes(t.v))
+    return{__mod:t.v};
+   if(this.peek().v==="("){this.next();const args=this.args();
+    if(t.v==="str")return String(args[0]??"");
+    if(t.v==="int")return Math.trunc(+args[0]||0);
+    if(t.v==="temperature")return+$("mb-temp").value;
+    if(t.v==="sleep"){const ms=Math.max(0,Math.min(10000,+args[0]||0));
+     this.ctx.pending=this.ctx.pending.then(()=>sleep(ms));return null}
+    if(t.v==="print"){msg("🖨️ "+args.map(String).join(" "));return null}
+    throw pyErr(this.line,L("唔支援 "+t.v+"() 呢個函數","Unsupported function "+t.v+"()"))}
+   if(t.v in this.env)return this.env[t.v];
+   throw pyErr(this.line,L("未定義嘅名稱："+t.v+"（係咪打錯字？）",
+    "Undefined name: "+t.v))}
+  throw pyErr(this.line,L("睇唔明呢度：","Cannot parse near: ")+(t.v||"行尾"))}
+}
+function pyEval(expr,line,env,ctx){
+ return new PyExpr(pyTokenize(expr,line),line,env,ctx).parse()}
+// --- 語句執行（縮排區塊）---
+function pyParseLines(code){
+ const out=[];
+ code.split("\n").forEach((raw,i)=>{
+  const noComment=raw.replace(/\s+#.*$/,"");
+  if(!noComment.trim()||noComment.trim().startsWith("#"))return;
+  const indent=noComment.match(/^\s*/)[0].replace(/\t/g,"    ").length;
+  out.push({text:noComment.trim(),indent,line:i+1})});
+ return out}
+async function pyExecBlock(lines,start,indent,env,ctx){
+ let i=start;
+ while(i<lines.length){
+  const ln=lines[i];
+  if(ln.indent<indent)return i;
+  if(ln.indent>indent)
+   throw pyErr(ln.line,L("縮排唔啱：呢行縮得太多","Bad indentation: too far in"));
+  i=await pyExecStmt(lines,i,indent,env,ctx);
+  if(ctx.token!==pyToken)throw pyErr(ln.line,"__stopped__");
+ }
+ return i}
+function pyChildBlock(lines,i,indent,line){
+ // i 指向標題下一行；回傳 [子行陣列, 下一行索引]
+ if(i>=lines.length||lines[i].indent<=indent)
+  throw pyErr(line,L("「:」下面要縮排寫內容","Expected indented block after ':'"));
+ const childIndent=lines[i].indent;let j=i;
+ while(j<lines.length&&lines[j].indent>=childIndent)j++;
+ return[lines.slice(i,j),j,childIndent]}
+async function pyExecStmt(lines,i,indent,env,ctx){
+ const ln=lines[i],s=ln.text;
+ if(/^from\s+microbit\s+import\s+\*$/.test(s)||/^import\s+(radio|music|random)$/.test(s))
+  return i+1;
+ if(/^(from|import)\b/.test(s))
+  throw pyErr(ln.line,L("只支援 from microbit import * 同 import radio/music/random",
+   "Only microbit/radio/music/random imports supported"));
+ let m=s.match(/^while\s+(.+):$/);
+ if(m){
+  const[body,next,ci]=pyChildBlock(lines,i+1,indent,ln.line);
+  let guard=0;
+  while(pyEval(m[1],ln.line,env,ctx)){
+   if(ctx.token!==pyToken)throw pyErr(ln.line,"__stopped__");
+   await pyExecBlock(body,0,ci,env,ctx);
+   await ctx.pending;ctx.pending=Promise.resolve();
+   await sleep(60);
+   if(++guard>100000)throw pyErr(ln.line,L("迴圈行太耐，停咗","Loop ran too long"));
+  }
+  return next}
+ m=s.match(/^for\s+([A-Za-z_]\w*)\s+in\s+range\((.+)\):$/);
+ if(m){
+  const[body,next,ci]=pyChildBlock(lines,i+1,indent,ln.line);
+  const parts=m[2].split(",").map(p=>+pyEval(p.trim(),ln.line,env,ctx));
+  const lo=parts.length>1?parts[0]:0,hi=parts.length>1?parts[1]:parts[0];
+  for(let k=lo;k<hi;k++){env[m[1]]=k;
+   await pyExecBlock(body,0,ci,env,ctx);await ctx.pending;ctx.pending=Promise.resolve()}
+  return next}
+ m=s.match(/^(if|elif)\s+(.+):$/);
+ if(m){
+  // 處理 if/elif/else 鏈
+  let j=i,done=false;
+  while(j<lines.length){
+   const cur=lines[j];
+   const cm=cur.text.match(/^(if|elif)\s+(.+):$/);
+   const isElse=/^else\s*:$/.test(cur.text);
+   if(cur.indent!==indent||(!cm&&!isElse))break;
+   const[body,next,ci]=pyChildBlock(lines,j+1,indent,cur.line);
+   if(!done&&(isElse||pyEval(cm[2],cur.line,env,ctx))){
+    await pyExecBlock(body,0,ci,env,ctx);
+    await ctx.pending;ctx.pending=Promise.resolve();done=true}
+   j=next;
+   if(isElse)break;
+  }
+  return j}
+ if(/^else\s*:$/.test(s))
+  throw pyErr(ln.line,L("else 要跟住 if","else without if"));
+ if(s==="pass")return i+1;
+ m=s.match(/^([A-Za-z_]\w*)\s*(\+|-)?=(?!=)\s*(.+)$/);
+ if(m){
+  const val=pyEval(m[3],ln.line,env,ctx);
+  if(m[2]==="+")env[m[1]]=(env[m[1]]??0)+val;
+  else if(m[2]==="-")env[m[1]]=(env[m[1]]??0)-val;
+  else env[m[1]]=val;
+  await ctx.pending;ctx.pending=Promise.resolve();
+  return i+1}
+ // 表達式語句（display.show(...) 等）
+ pyEval(s,ln.line,env,ctx);
+ await ctx.pending;ctx.pending=Promise.resolve();
+ return i+1}
+async function runPython(){
+ stopPython();running=false;clearInterval(timerInt);
+ const token=++pyToken;pyRunning=true;
+ for(const k in pyEvents)delete pyEvents[k];
+ $("mb-codeErr").style.display="none";
+ $("mb-progHint").textContent=L("🐍 Python 運行中！試下撳 A／B、搖晃、拉感應器、傳信號。",
+  "🐍 Python running! Try A/B, shake, sliders, radio.");
+ msg(L("▶️ 運行 Python…","▶️ Running Python…"));
+ const env={counter:0};
+ const ctx={token,pending:Promise.resolve()};
+ try{
+  const lines=pyParseLines($("mb-codeOut").value);
+  if(!lines.length)throw pyErr(1,L("代碼係空嘅","Code is empty"));
+  await pyExecBlock(lines,0,lines[0].indent,env,ctx);
+  if(token===pyToken){pyRunning=false;
+   msg(L("✅ Python 行完啦！","✅ Python finished!"))}
+ }catch(e){
+  if(token!==pyToken||e.message==="__stopped__")return;
+  pyRunning=false;
+  const line=e.pyLine||"?";
+  const text=L("❌ 第 "+line+" 行出錯：","❌ Error on line "+line+": ")+e.message;
+  const box=$("mb-codeErr");box.textContent=text;box.style.display="";
+  msg(text);
+  // 跳去出錯行
+  const ta=$("mb-codeOut");const ls=ta.value.split("\n");
+  let pos=0;for(let k=0;k<Math.min(line-1,ls.length);k++)pos+=ls[k].length+1;
+  ta.focus();ta.setSelectionRange(pos,pos+(ls[line-1]||"").length);
+ }
+}
+const PRESETS=[
+ {id:"heart",zh:"❤️ 心心",en:"❤️ Heart",blocks:[{trigger:"start",action:"pattern",value:"heart"}]},
+ {id:"smile",zh:"😊 按A笑臉",en:"😊 A = Smile",blocks:[{trigger:"start",action:"pattern",value:"heart"},{trigger:"btnA",action:"pattern",value:"smile"},{trigger:"btnB",action:"pattern",value:"sad"}]},
+ {id:"dice",zh:"🎲 搖晃骰子",en:"🎲 Shake Dice",blocks:[{trigger:"shake",action:"dice",value:""}]},
+ {id:"name",zh:"🔤 捲動文字",en:"🔤 Scroll Text",blocks:[{trigger:"start",action:"text",value:"HELLO"},{trigger:"btnA",action:"text",value:"HI!"}]},
+ {id:"counter",zh:"🔢 計數器",en:"🔢 Counter",blocks:[{trigger:"btnA",action:"countUp",value:""},{trigger:"btnB",action:"countDown",value:""},{trigger:"btnAB",action:"countReset",value:""}]},
+ {id:"temp",zh:"🌡️ 溫度警告",en:"🌡️ Heat Alert",blocks:[{trigger:"hot",tval:30,action:"pattern",value:"sun"},{trigger:"btnA",action:"showTemp",value:""}]},
+ {id:"night",zh:"🌙 光感應夜燈",en:"🌙 Night Light",blocks:[{trigger:"dark",tval:30,action:"pattern",value:"moon"}]},
+ {id:"clap",zh:"👏 拍手著燈",en:"👏 Clap Light",blocks:[{trigger:"clap",action:"ledAnim",value:"fill"},{trigger:"btnA",action:"clear",value:""}]},
+ {id:"compass",zh:"🧭 指南針",en:"🧭 Compass",blocks:[{trigger:"compass",tval:"N",action:"pattern",value:"arrowU"},{trigger:"compass",tval:"E",action:"pattern",value:"arrowR"},{trigger:"compass",tval:"S",action:"pattern",value:"arrowD"},{trigger:"compass",tval:"W",action:"pattern",value:"arrowL"}]},
+ {id:"music",zh:"🎶 音樂盒",en:"🎶 Music Box",blocks:[{trigger:"btnA",action:"melody",value:"star"},{trigger:"btnB",action:"tone",value:"5"}]},
+ {id:"radio",zh:"📡 無線電傳心",en:"📡 Radio Heart",blocks:[{trigger:"btnA",action:"radioHeart",value:""},{trigger:"btnB",action:"radioText",value:"HI"}]},
+ {id:"tilt",zh:"↔️ 傾斜箭咀",en:"↔️ Tilt Arrows",blocks:[{trigger:"tiltL",action:"pattern",value:"arrowL"},{trigger:"tiltR",action:"pattern",value:"arrowR"}]},
+ {id:"recv",zh:"📥 接收信號處理",en:"📥 Receive & Handle",blocks:[
+  {trigger:"recvHeart",action:"pattern",value:"heart"},
+  {trigger:"recvHeart",action:"tone",value:"5"},
+  {trigger:"recvNumber",tval:7,action:"recvShow",value:""},
+  {trigger:"recvText",tval:"HI",action:"pattern",value:"smile"}]},
+ {id:"timer",zh:"⏰ 每秒閃爍",en:"⏰ Every Second",blocks:[{trigger:"timer",action:"ledAnim",value:"blink"}]}];
+let presetId="heart";
+function renderPresets(){
+ $("mb-presets").innerHTML=PRESETS.map(p=>'<button class="'+(presetId===p.id?"on":"")+
+  '" onclick="mbLoadPreset(\''+p.id+'\')">'+L(p.zh,p.en)+'</button>').join("");
+}
+function loadPreset(id){presetId=id;const p=PRESETS.find(x=>x.id===id);
+ blocks=JSON.parse(JSON.stringify(p.blocks));codeDirty=false;renderPresets();renderBlocks();runProgram()}
+function applyLang(){
+ $("mb-langBtn").textContent=lang==="en"?"中文":"EN";
+ $("mb-tTitle").textContent=L("🤖 模擬 micro:bit","🤖 Virtual micro:bit");
+ $("mb-tSub").textContent=L("砌積木，控制塊板！","Build blocks, control the board!");
+ $("mb-tBtnA").textContent=$("mb-tBtnB").textContent=L("按鈕","button");
+ $("mb-tPreset").textContent=L("⭐ 現成程式，撳嚟試","⭐ Ready-made programs");
+ $("mb-tBlocks").textContent=L("🧩 我嘅積木程式","🧩 My block program");
+ $("mb-tabBlocks").textContent=L("🧩 積木","🧩 Blocks");
+ $("mb-tabPy").textContent=L("🐍 Python 代碼","🐍 Python code");
+ $("mb-tAdd").textContent=L("➕ 加一塊積木","➕ Add a block");
+ $("mb-tCopy").textContent=L("📋 複製 Python 代碼","📋 Copy Python code");
+ $("mb-tRunPy").textContent=L("▶️ 運行 Python","▶️ Run Python");
+ $("mb-tResetCode").textContent=L("↩️ 還原積木代碼","↩️ Reset to blocks code");
+ if(!codeDirty)$("mb-codeHint").textContent=L("✏️ 代碼可以自己改，改完撳「運行 Python」。改代碼唔會變返做積木。",
+  "✏️ You can edit the code, then tap Run Python. Editing won't turn it back into blocks.");
+ $("mb-tRun").textContent=L("▶️ 運行程式","▶️ Run program");
+ $("mb-tSim").textContent=L("🖐️ 模擬動作同感應器","🖐️ Simulate actions & sensors");
+ $("mb-tBtnAB").textContent=L("🆎 按 A+B","🆎 Press A+B");
+ $("mb-tShake").textContent=L("📳 搖晃","📳 Shake");
+ $("mb-tClap").textContent=L("👏 拍手","👏 Clap");
+ $("mb-tTiltL").textContent=L("↩️ 向左傾","↩️ Tilt left");
+ $("mb-tTiltR").textContent=L("↪️ 向右傾","↪️ Tilt right");
+ $("mb-tTemp").textContent=L("溫度","Temperature");
+ $("mb-tLight").textContent=L("光線","Light");
+ $("mb-tCompass").textContent=L("指南針","Compass");
+ $("mb-tRadio").textContent=L("📡 無線電：傳去第二塊板","📡 Radio: send to board 2");
+ $("mb-tBoard2").textContent=L("第二塊 micro:bit","Second micro:bit");
+ $("mb-tSend2").textContent=L("📤 第二塊板傳信號俾我（接收處理）","📤 Board 2 sends to me (receive handling)");
+ $("mb-tSendHeart").textContent=L("❤️ 傳心心","❤️ Send heart");
+ renderPresets();renderBlocks();sensorChange(true);
+}
+function toggleLang(){lang=lang==="en"?"zh":"en";applyLang()}
+/* init in mbInit */
+
+const MB_MODES=[["robot","🤖","機械人闖關","Robot"],["turtle","🐢","海龜畫圖","Turtle Art"],
+ ["music","🎵","音樂編程","Music"],["story","🎬","動畫故事","Animation"],
+ ["game","🎮","小遊戲製作","Game Maker"]];
+function mbSelectorHTML(){
+ return '<div class="cm-modes" role="tablist" aria-label="'+L("編程模式","Coding modes")+'">'
+  +MB_MODES.map(m=>'<button type="button" class="cm-mode" onclick="cmSetMode(\''+m[0]+'\')">'+m[1]
+    +'<span>'+L(m[2],m[3])+'</span></button>').join("")
+  +'<button type="button" class="cm-mode on" onclick="mbOpen()">📟<span>micro:bit</span></button></div>';
+}
+function mbInjectBtn(){
+ const bar=document.querySelector("#app .cm-modes");
+ if(!bar||bar.querySelector("[data-mb-btn]"))return;
+ const b=document.createElement("button");
+ b.type="button";b.className="cm-mode";b.setAttribute("data-mb-btn","1");
+ b.innerHTML="📟<span>micro:bit</span>";b.onclick=function(){window.mbOpen()};
+ bar.appendChild(b);
+}
+function mbFirstReward(){
+ try{
+  const a=(typeof me==="function")?me():null;if(!a)return;
+  if(!a.microbit||typeof a.microbit!=="object")a.microbit={};
+  if(a.microbit.firstRun)return;
+  a.microbit.firstRun=Date.now();
+  if(typeof markDaily==="function")markDaily("code");
+  if(typeof touch==="function")touch();
+  if(typeof addReward==="function")addReward({xp:10,coins:6,stars:1,nutrients:4},"code");
+ }catch(e){console.error(e)}
+}
+function mbStopAll(){
+ try{stopFx()}catch(e){}
+ try{stopPython()}catch(e){}
+ try{running=false;clearInterval(timerInt)}catch(e){}
+}
+window.mbOpen=function(){mbOn=true;go("code")};
+const _origCmSetMode=window.cmSetMode;
+if(typeof _origCmSetMode==="function")window.cmSetMode=function(m){mbOn=false;mbStopAll();_origCmSetMode(m)};
+const _origGo=go;
+go=function(page){if(page!=="code"&&mbOn){mbOn=false;mbStopAll()}_origGo(page)};
+const _origPageCode=pageCode;
+pageCode=function(){
+ if(!mbOn){_origPageCode();mbInjectBtn();return}
+ if(typeof requireMe==="function"&&!requireMe())return;
+ lang=(typeof S!=="undefined"&&S.lang==="en")?"en":"zh";
+ document.querySelector("#app").innerHTML=
+  '<section class="card"><div class="row"><h2>📟 '+L("模擬 micro:bit","Virtual micro:bit")+'</h2>'
+  +'<span class="tag grape">'+L("積木＋Python・感應器・無線電","Blocks + Python · sensors · radio")+'</span></div>'
+  +mbSelectorHTML()
+  +'<div id="mbRoot"><div class="mb-wrap">\n<div class="lang"><button id="mb-langBtn" onclick="mbToggleLang()">EN</button></div>\n<h1 class="mb-title" id="mb-tTitle">🤖 模擬 micro:bit</h1>\n<p class="sub" id="mb-tSub">砌積木，控制塊板！</p>\n<div class="board" id="mb-board">\n <div class="logo">micro:bit</div>\n <div class="boardrow">\n  <button class="abtn" onclick="mbPressBtn(\'A\')">A<small id="mb-tBtnA">按鈕</small></button>\n  <div class="leds" id="mb-leds"></div>\n  <button class="abtn" onclick="mbPressBtn(\'B\')">B<small id="mb-tBtnB">按鈕</small></button>\n </div>\n <div class="pins"><span>0</span><span>1</span><span>2</span><span>3V</span><span>GND</span></div>\n</div>\n<p id="mb-msg"></p>\n<div class="card"><h2 id="mb-tPreset">⭐ 現成程式，撳嚟試</h2><div class="chips" id="mb-presets"></div></div>\n<div class="card"><h2 id="mb-tBlocks">🧩 我嘅積木程式</h2>\n <div class="tabs">\n  <button id="mb-tabBlocks" class="on" onclick="mbSetView(\'blocks\')">🧩 積木</button>\n  <button id="mb-tabPy" onclick="mbSetView(\'py\')">🐍 Python 代碼</button>\n </div>\n <div id="mb-blocksPane">\n  <div id="mb-blocks"></div>\n  <div class="row"><button onclick="mbAddBlock()" id="mb-tAdd">➕ 加一塊積木</button></div>\n </div>\n <div id="mb-codePane" style="display:none">\n  <p id="mb-codeHint" style="font-weight:800;margin:6px 0">✏️ 代碼可以自己改，改完撳「運行 Python」。改代碼唔會變返做積木。</p>\n  <textarea class="code" id="mb-codeOut" spellcheck="false" oninput="mbOnCodeEdit()"></textarea>\n  <div class="codeerr" id="mb-codeErr"></div>\n  <div class="row">\n   <button onclick="mbRunPython()" id="mb-tRunPy" style="background:#2a9d4a;color:#fff;border-color:#2a9d4a">▶️ 運行 Python</button>\n   <button onclick="mbResetCode()" id="mb-tResetCode">↩️ 還原積木代碼</button>\n  </div>\n  <button class="copybtn" onclick="mbCopyCode()" id="mb-tCopy" style="margin-top:8px">📋 複製代碼</button>\n </div>\n <button class="bigbtn" onclick="mbRunProgram()" id="mb-tRun">▶️ 運行程式</button>\n <p id="mb-progHint" style="font-weight:800;margin:6px 0"></p>\n</div>\n<div class="card"><h2 id="mb-tSim">🖐️ 模擬動作同感應器</h2>\n <div class="row">\n  <button onclick="mbPressBtn(\'AB\')" id="mb-tBtnAB">🆎 按 A+B</button>\n  <button onclick="mbShakeBoard()" id="mb-tShake">📳 搖晃</button>\n  <button onclick="mbClapBoard()" id="mb-tClap">👏 拍手</button>\n </div>\n <div class="row" style="margin-top:8px">\n  <button onclick="mbTiltBoard(\'left\')" id="mb-tTiltL">↩️ 向左傾</button>\n  <button onclick="mbTiltBoard(\'right\')" id="mb-tTiltR">↪️ 向右傾</button>\n </div>\n <div class="slider">🌡️ <span id="mb-tTemp">溫度</span> <span id="mb-tempVal">24</span>°C\n  <input type="range" id="mb-temp" min="0" max="40" value="24" oninput="mbSensorChange()"></div>\n <div class="slider">💡 <span id="mb-tLight">光線</span> <span id="mb-lightVal">70</span>\n  <input type="range" id="mb-light" min="0" max="100" value="70" oninput="mbSensorChange()"></div>\n <div class="slider">🧭 <span id="mb-tCompass">指南針</span> <span id="mb-compassVal">0° 北</span>\n  <input type="range" id="mb-compass" min="0" max="359" value="0" oninput="mbSensorChange()"></div>\n</div>\n<div class="card"><h2 id="mb-tRadio">📡 無線電：傳去第二塊板</h2>\n <div class="mini"><div class="leds" id="mb-leds2"></div>\n <div><div style="font-weight:900" id="mb-tBoard2">第二塊 micro:bit</div>\n <div id="mb-radioMsg" style="font-weight:800;color:#2a6fb5"></div></div></div>\n <div style="font-weight:900;margin-top:10px" id="mb-tSend2">📤 第二塊板傳信號俾我（接收處理）</div>\n <div class="row" style="margin-top:6px">\n  <button onclick="mbSendToBoard(\'heart\')" id="mb-tSendHeart">❤️ 傳心心</button>\n  <button onclick="mbSendToBoard(\'number\',document.getElementById(\'mb-sendNum\').value)">🔢 傳數字</button>\n  <input id="mb-sendNum" type="number" value="7" min="0" max="999" style="width:64px">\n </div>\n <div class="row" style="margin-top:6px">\n  <button onclick="mbSendToBoard(\'text\',document.getElementById(\'mb-sendTxt\').value)">🔤 傳文字</button>\n  <input id="mb-sendTxt" value="HI" maxlength="12" style="width:90px">\n </div>\n</div>\n</div></div></section>';
+ mbInit();
+};
+function mbInit(){
+ makeLeds($("mb-leds"));makeLeds($("mb-leds2"));
+ $("mb-temp").value=mbSensor.temp;$("mb-light").value=mbSensor.light;$("mb-compass").value=mbSensor.compass;
+ applyLang();
+ if(codeDirty&&mbPyText)$("mb-codeOut").value=mbPyText;
+ else $("mb-codeOut").value=generatePython();
+ setView(view);
+ showPattern("heart");
+ if(!mbStarted){mbStarted=true;
+  msg(L("👋 撳現成程式，或者砌積木再運行！","👋 Tap a ready-made program, or build blocks and run!"));}
+ else msg(L("📟 返嚟啦！撳「運行程式」繼續玩。","📟 Welcome back! Tap Run to keep playing."));
+}
+/* handlers（mb- 前綴，避免同主程式撞名） */
+window.mbToggleLang=function(){
+ const next=(typeof S!=="undefined"&&S.lang==="en")?"zh":"en";
+ if(typeof setLang==="function")setLang(next);
+ else{lang=next;applyLang()}
+};
+window.mbPressBtn=pressBtn;
+window.mbSetView=setView;
+window.mbAddBlock=addBlock;
+window.mbDelBlock=delBlock;
+window.mbSetBlock=setBlock;
+window.mbOnCodeEdit=function(){onCodeEdit();mbPyText=$("mb-codeOut").value};
+window.mbRunPython=function(){mbPyText=$("mb-codeOut").value;mbFirstReward();runPython()};
+window.mbResetCode=function(){resetCode();mbPyText=""};
+window.mbCopyCode=copyCode;
+window.mbRunProgram=function(){mbFirstReward();runProgram()};
+window.mbLoadPreset=function(id){mbFirstReward();loadPreset(id)};
+window.mbShakeBoard=shakeBoard;
+window.mbClapBoard=clapBoard;
+window.mbTiltBoard=tiltBoard;
+window.mbSensorChange=function(){
+ mbSensor={temp:+$("mb-temp").value,light:+$("mb-light").value,compass:+$("mb-compass").value};
+ sensorChange();
+};
+window.mbSendToBoard=sendToBoard;
+/* 通告 a66 */
+try{
+ if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a66-microbit")){
+  const ann={id:"a66-microbit",date:"2026-12-27",
+   title:"📟 模擬 micro:bit 登場！",titleEn:"📟 Virtual micro:bit is here!",
+   body:"📟 編程加咗「micro:bit」：砌積木或者寫 Python，控制 5×5 燈板、A/B 鈕同感應器。\n📡 仲有 14 個現成程式同無線電傳心，第一次運行有小獎勵，快啲試下！",
+   bodyEn:"📟 Coding gains micro:bit: build blocks or write Python to control the 5×5 LEDs, A/B buttons and sensors.\n📡 14 ready-made programs and radio hearts included — first run earns a small reward!"};
+  if(ANNOUNCEMENTS[0]&&ANNOUNCEMENTS[0].pinned)ANNOUNCEMENTS.splice(1,0,ann);
+  else ANNOUNCEMENTS.unshift(ann);
+ }
+}catch(e){}
+
+})();
+
+</script>
 </body>
 </html>
 
