@@ -895,6 +895,7 @@ const stickerIcon=(s,rem)=>s&&s.img?`<img src="${s.img}" alt="" aria-hidden="tru
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
+{"id": "a65-numcolor-learn", "date": "2026-12-27", "title": "🔢 數字填色升級：玩小遊戲解鎖顏色", "titleEn": "🔢 Color by Number upgrade: play to unlock colours", "body": "🎮 顏色全部鎖住，撳一隻色玩小遊戲，玩贏先解鎖嚟填。\n🤖 編程＋科學實驗 18 種：機械人、感應編程、水火箭打氣、組裝、電路畫線等。\n🎁 每隻色首次解鎖有小獎勵；完成品照舊唔入作品簿。", "bodyEn": "🎮 Colours are locked — tap one, play a mini-game, win to unlock it.\n🤖 18 coding & science games: robots, sensors, water rocket, building, drawing circuits and more.\n🎁 First unlock of each colour earns a small reward; finished pictures stay out of the album."},
 {"id":"a63-tech-edu-trio","date":"2026-12-27","title":"🛠️ 科技教育三科齊集魔法島","titleEn":"🛠️ Technology Education trio on Magic Island","body":"🛠️ 主頁加咗「設計與科技」同「科技與生活」，各 60 題小挑戰。\n💻「電腦知識」加咗人工智能單元 12 題，而家共 72 題。\n🎁 第一次答啱有獎勵。","bodyEn":"🛠️ Design and Technology and Technology and Living are on the home page, 60 challenges each.\n💻 Computer Know-how gains a 12-question AI unit — 72 in total.\n🎁 First correct try earns rewards."},
 {"id":"a62-ict-knowhow","date":"2026-12-27","title":"💻 電腦知識嚟到魔法島","titleEn":"💻 Computer Know-how lands on Magic Island","body":"💻 主頁加咗「電腦知識」：硬件、網絡、安全、辦公室小知識，60 題小挑戰。\n🎁 第一次答啱有獎勵，慢慢玩。","bodyEn":"💻 Computer Know-how is on the home page: hardware, internet, safety and office basics, 60 challenges.\n🎁 First correct try earns rewards."},
 {"id":"a61-v7-portrait-outfits-shoes","date":"2026-12-19","title":"⭐⭐ 新人像＋14 套新衫＋鞋子","titleEn":"⭐⭐ New portrait, 14 outfits, shoes","body":"✨ 新名片人像：12 款面形、18 款髮型，仲有表情同腮紅。去「更多 → 帳戶・名片 → 修改名片」試，舊收藏保留。\n👕 商店 14 套新衫：9 套用金幣、5 套用星塵。\n👟 新鞋子：星星小白鞋免費，另有 11 款喺商店買，買咗去修改名片著。","bodyEn":"✨ New card portrait: 12 face shapes, 18 hairstyles, plus expressions and blush. Try it in More → Account & Card → Edit card. Old collection kept.\n👕 14 new outfits in the Shop: 9 for coins, 5 for stardust.\n👟 New shoes: Star Sneakers are free, 11 more in the Shop — equip them in Edit card."},
@@ -15388,7 +15389,12 @@ function store(a){if(!a.numColor||typeof a.numColor!=="object"||Array.isArray(a.
 function progOf(a,p){const s=store(a);if(!s[p.id]||typeof s[p.id]!=="object")s[p.id]={filled:[],done:false,rewarded:false};
 if(!Array.isArray(s[p.id].filled))s[p.id].filled=[];
 s[p.id].filled=[...new Set(s[p.id].filled.filter(i=>Number.isInteger(i)&&i>=0&&i<p.g.cells.length&&p.g.cells[i]>0))];
+["unlocked","learnRewarded"].forEach(k=>{if(!Array.isArray(s[p.id][k]))s[p.id][k]=[];
+s[p.id][k]=[...new Set(s[p.id][k].filter(c=>Number.isInteger(c)&&c>=1&&c<=p.pal.length))]});
+if(!Array.isArray(s[p.id].skills))s[p.id].skills=[];
+s[p.id].filled.forEach(i=>{const c=p.g.cells[i];if(c&&!s[p.id].unlocked.includes(c))s[p.id].unlocked.push(c)});
 return s[p.id]}
+function ncUnlocked(a,p,c){return progOf(a,p).unlocked.includes(c)}
 const pctOf=(a,p)=>Math.round(progOf(a,p).filled.length/p.total*100);
 /* ---------- 畫圖工具 ---------- */
 function drawPic(cv,p,filledSet,opts){opts=opts||{};const cell=opts.cell||24;
@@ -15432,7 +15438,7 @@ document.head.appendChild(css);
 function modesHTML(){return '<div class="nc-modes" role="tablist">'+
 '<button type="button" class="'+(NC.view==="free"?"on":"")+'" onclick="ncSetView(\'free\')">🎨 '+L("自由畫／挑戰","Free Draw / Challenges")+'</button>'+
 '<button type="button" class="'+(NC.view!=="free"?"on":"")+'" onclick="ncSetView(\'gallery\')">🔢 '+L("數字填色","Color by Number")+'</button></div>'}
-window.ncSetView=function(v){NC.view=v;if(v==="gallery")NC.pic=null;pageDraw()};
+window.ncSetView=function(v){NC.view=v;if(v==="gallery"){NC.pic=null;game=null}pageDraw()};
 window.ncOpen=function(){NC.view="gallery";NC.pic=null;if(typeof curPage!=="undefined"&&curPage==="draw")pageDraw();else go("draw")};
 const origPageDraw=pageDraw;
 pageDraw=function(){
@@ -15448,7 +15454,7 @@ try{const entries=document.querySelector(".big-entries");
 if(entries&&me()&&!document.querySelector("#ncHomeBtn")){
 const d=document.createElement("div");d.style.margin="10px 0";
 d.innerHTML='<button type="button" id="ncHomeBtn" class="btn grape" style="width:100%;padding:14px;font-size:1.05rem" onclick="ncOpen()">🔢 '+
-L("數字填色：揀顏色編號，滑動填滿像素圖","Color by Number: pick a colour number and slide to fill")+'</button>';
+L("數字填色：玩小遊戲解鎖顏色，填滿像素圖","Color by Number: play mini-games to unlock colours and fill")+'</button>';
 entries.insertAdjacentElement("afterend",d)}
 const drawEntry=document.querySelector(".entry.draw");
 if(drawEntry)drawEntry.addEventListener("click",()=>{NC.view="free"},{once:true});
@@ -15458,7 +15464,7 @@ function renderGallery(){const a=me();if(!a)return;
 const list=PICS.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
 const doneCount=PICS.filter(p=>progOf(a,p).done).length;
 $("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+
-'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("揀一幅圖，照顏色編號滑動填色。進度會自動保存，中途離開返嚟可以繼續；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture and slide to fill by colour number. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("揀一幅圖，顏色鎖住：撳一隻色玩編程／科學小遊戲，玩贏解鎖先填得。進度自動保存；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture — colours are locked: tap one, play a coding/science mini-game, win to unlock and fill. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
 '<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"],["expert","👑 "+L("專家","Expert")+" 28×28"]]
 .map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
 '<div class="nc-filters">'+[["all",L("全部分類","All categories")]].concat(Object.keys(CATS).map(k=>[k,L(CATS[k].zh,CATS[k].en)]))
@@ -15474,11 +15480,12 @@ if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
 window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
-window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.mode="fill";NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
+window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.mode="fill";game=null;NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
-renderGame();window.scrollTo({top:0})};
+renderGame();window.scrollTo({top:0});
+if(remaining(a,NC.pic,NC.sel)>0&&!ncUnlocked(a,NC.pic,NC.sel))startLearn(NC.sel)};
 /* ---------- 遊戲 ---------- */
 function remaining(a,p,c){const filled=new Set(progOf(a,p).filled);
 return p.g.cells.filter((v,i)=>v===c&&!filled.has(i)).length}
@@ -15489,7 +15496,7 @@ $("#app").innerHTML='<section class="card">'+
 '<h2 style="margin:0">🔢 '+esc(L(p.zh,p.en))+'</h2><span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+' '+p.g.w+'×'+p.g.h+'</span>'+
 '<div class="spacer"></div><b id="ncPct">'+pct+'%</b></div>'+modesHTML()+
 '<div class="nc-bar" style="margin:8px 0"><i id="ncBarFill" style="width:'+pct+'%"></i></div>'+
-'<p class="small bold" id="ncHint">'+(NC.mode==="move"?L("✋ 移動模式：拖動幅圖；雙指可放大縮小。撳「🎨 填色」返去填色。","Move mode: drag the picture; pinch to zoom. Tap Fill to colour again."):L("揀下面顏色編號，撳住滑動填色；填錯色唔會填入。想郁幅圖撳「✋ 移動」，或者雙指拖動／縮放。","Pick a colour number, then press and slide to fill. Wrong colours will not fill. Tap Move to drag the picture, or use two fingers to pan and zoom."))+'</p>'+
+'<p class="small bold" id="ncHint">'+(NC.mode==="move"?L("✋ 移動模式：拖動幅圖；雙指可放大縮小。撳「🎨 填色」返去填色。","Move mode: drag the picture; pinch to zoom. Tap Fill to colour again."):L("顏色鎖住🔒：撳下面一隻色玩小遊戲，玩贏解鎖先填得。填色撳住滑動，填錯色唔會填入；想郁幅圖撳「✋ 移動」。","Colours are locked 🔒: tap one below and play a mini-game to unlock it. Press and slide to fill; wrong colours will not fill. Tap Move to drag the picture."))+'</p>'+
 '<div class="nc-tools"><button class="btn sm ghost nc-mode'+(NC.mode==="fill"?" on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button>'+
 '<button class="btn sm ghost nc-mode'+(NC.mode==="move"?" on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button>'+
 '<button class="btn sm ghost" onclick="ncFitView()">⌂ '+L("全圖","Fit")+'</button>'+
@@ -15499,8 +15506,9 @@ $("#app").innerHTML='<section class="card">'+
 '<button class="btn sm ghost" onclick="ncReset()">🗑️ '+L("重新填過","Restart")+'</button>'+
 (progOf(a,p).done?'<button class="btn sm sun" onclick="ncCelebrate(false)">🎉 '+L("完成圖","Finished picture")+'</button>':"")+'</div>'+
 '<div class="nc-boardwrap" id="ncWrap"><canvas id="ncBoard" aria-label="'+esc(L(p.zh,p.en))+'"></canvas></div>'+
+'<div id="ncLearn" class="nc-learn"></div>'+
 '<div class="nc-pal" id="ncPal"></div></section>';
-drawBoard();renderPal();bindBoard()}
+drawBoard();renderPal();bindBoard();if(game)renderLearn()}
 function boardCellPx(){const p=NC.pic;const wrap=$("#ncWrap");
 const avail=Math.min((wrap?wrap.clientWidth:360)-8,560);
 return Math.max(6,Math.floor(avail/p.g.w*NC.zoom))}
@@ -15540,16 +15548,20 @@ NC.zoom=Math.min(5,Math.max(0.4,fitZoom));NC.panX=null;NC.panY=null;
 const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";drawBoard()};
 function renderPal(){const a=me(),p=NC.pic,el=$("#ncPal");if(!a||!p||!el)return;
 el.innerHTML='<div class="nc-pal-tools"><button type="button" class="'+(NC.mode==="fill"?"on":"")+'" onclick="ncSetMode(\'fill\')">🎨 '+L("填色","Fill")+'</button><button type="button" class="'+(NC.mode==="move"?"on":"")+'" onclick="ncSetMode(\'move\')">✋ '+L("移動","Move")+'</button><button type="button" onclick="ncFitView()">⌂ '+L("全圖","Fit")+'</button></div>'+p.pal.map((col,i)=>{const c=i+1,left=remaining(a,p,c);
-return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+'" style="background:'+col+'" '+
-'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+'">'+(left===0?"✓":c)+
+const locked=left>0&&!ncUnlocked(a,p,c);
+return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":"")+(locked?" locked":"")+'" style="background:'+col+(locked?";opacity:.5":"")+'" '+
+'onclick="ncPick('+c+')" aria-label="'+L("顏色","Colour")+" "+c+(locked?" 🔒":"")+'">'+(left===0?"✓":locked?"🔒"+c:c)+
 (left>0?'<span class="left">'+left+'</span>':"")+'</button>'}).join("")}
-window.ncPick=function(c){NC.sel=c;drawBoard();renderPal()};
+window.ncPick=function(c){const a=me(),p=NC.pic;if(!a||!p)return;
+if(remaining(a,p,c)>0&&!ncUnlocked(a,p,c)){NC.sel=c;drawBoard();renderPal();startLearn(c);return}
+NC.sel=c;game=null;const el=document.getElementById("ncLearn");if(el){el.style.display="none";el.innerHTML=""}
+drawBoard();renderPal()};
 window.ncZoom=function(d){zoomAnchored(NC.zoom+d)};
 window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
 window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
-const doIt=()=>{const pr=progOf(a,p);pr.filled=[];pr.done=false;touch();ncPlay(p.id)};
+const doIt=()=>{const pr=progOf(a,p);pr.filled=[];pr.done=false;pr.unlocked=[];game=null;touch();ncPlay(p.id)};
 if(typeof confirmModal==="function")confirmModal("🗑️ "+L("重新填過？","Restart?"),
-L("呢幅圖嘅填色進度會清除（已攞嘅首次獎勵唔會重複俾）。","This picture's progress will be cleared. The first-completion reward will not be given again."),
+L("呢幅圖嘅填色進度會清除，顏色會重新鎖住要再玩小遊戲解鎖（已攞嘅獎勵唔會重複俾）。","Progress will be cleared and colours locked again — replay mini-games to unlock. Rewards already earned will not be given again."),
 L("確定重新填","Restart"),doIt,true);else doIt()};
 function updateProgressUI(){const a=me(),p=NC.pic,pct=pctOf(a,p);
 const t=$("#ncPct"),b=$("#ncBarFill");if(t)t.textContent=pct+"%";if(b)b.style.width=pct+"%"}
@@ -15560,16 +15572,17 @@ try{if(navigator.vibrate)navigator.vibrate(30)}catch(e){}}
 function fillCell(i){const a=me(),p=NC.pic;if(!a||!p)return false;
 const c=p.g.cells[i];if(!c)return false;
 const pr=progOf(a,p);if(pr.filled.includes(i))return false;
+if(!ncUnlocked(a,p,NC.sel)){const now=Date.now();if(now-NC.wrongAt>=900){NC.wrongAt=now;
+toast("🔒 "+NC.sel+" "+L("號色未解鎖，撳下面嗰隻色玩小遊戲啦！","is locked — tap it below and play to unlock!"))}return false}
 if(c!==NC.sel){hintWrong(c);return false}
 pr.filled.push(i);return true}
 function afterFill(){const a=me(),p=NC.pic;if(!a||!p)return;
 drawBoard();renderPal();updateProgressUI();save();
 const leftSel=remaining(a,p,NC.sel);
-if(leftSel===0&&progOf(a,p).filled.length<p.total){
+if(progOf(a,p).filled.length>=p.total){if(!progOf(a,p).done)completePic();return}
+if(leftSel===0){
 toast("✓ "+NC.sel+" "+L("號色填完啦！","done!"));
-for(let c=1;c<=p.pal.length;c++)if(remaining(a,p,c)>0){NC.sel=c;break}
-drawBoard();renderPal()}
-if(progOf(a,p).filled.length>=p.total&&!progOf(a,p).done)completePic()}
+for(let c=1;c<=p.pal.length;c++)if(remaining(a,p,c)>0){ncPick(c);break}}}
 function completePic(){const a=me(),p=NC.pic,pr=progOf(a,p);pr.done=true;
 const first=!pr.rewarded;pr.rewarded=true;touch();
 if(first){try{markDaily("draw")}catch(e){}
@@ -15579,6 +15592,7 @@ window.ncCelebrate=function(first){const p=NC.pic;if(!p)return;confetti();
 openModal('<div style="text-align:center"><div style="font-size:3rem">🎉🔢🎊</div>'+
 '<h2>'+L("完成啦！","Finished!")+"「"+esc(L(p.zh,p.en))+'」</h2>'+
 '<img src="'+finishedDataURL(p)+'" alt="'+esc(L(p.zh,p.en))+'" style="width:min(320px,90%);border-radius:14px;image-rendering:pixelated">'+
+(progOf(me(),p).skills.length?'<p class="bold">🧠 '+L("練咗：","Skills practised: ")+esc(progOf(me(),p).skills.map(k=>L(k,NC_SKILL_EN[k]||k)).join("、"))+'</p>':"")+
 '<p class="bold">'+(first?L("首次完成獎勵已入帳 ✨"+DIFF[p.diff].dust+" 星塵（受每日上限）。","First-completion reward added: ✨"+DIFF[p.diff].dust+" stardust (daily cap applies).")
 :L("好靚！可以下載或者分享俾朋友睇。","Lovely! Download it or share it with friends."))+'</p>'+
 '<div class="row" style="justify-content:center;flex-wrap:wrap">'+
@@ -15661,6 +15675,425 @@ if(NC.pointers.size===0){NC.painting=false;NC.lastCell=null;NC.panStart=null;NC.
 cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 wrap.addEventListener("wheel",e=>{e.preventDefault();
 zoomAnchored(NC.zoom*Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false})}
+/* ===== 🎮 數字填色學習模式（2026-12-27 Yu 批准 demo 後上線）=====
+冇輕鬆模式：顏色鎖住，撳色玩 18 種編程／科學小遊戲（洗牌唔即刻重複），玩贏解鎖。
+首次解鎖每隻色小獎勵（learnRewarded 記錄，唔重複刷）；完成品照舊唔入作品簿／排名。 */
+const learnCss=document.createElement("style");learnCss.textContent=".nc-learn{background:#fff7e0;border:3px solid #ffd93b;border-radius:16px;padding:12px;margin:12px 0;display:none}\n.nc-learn .q{font-size:1.15rem;font-weight:900;margin:6px 0}\n.nc-learn .tag{background:#7b5ea7;color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:900}\n.nc-learn{background:#fff7e0;border:3px solid #ffd93b;border-radius:16px;padding:12px;margin:12px 0;display:none}\n.nc-learn .q{font-size:1.15rem;font-weight:900;margin:6px 0}\n.nc-learn .tag{background:#7b5ea7;color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:900}\n.nc-learn .tag{background:#7b5ea7;color:#fff;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:900}\n.nc-learn .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.nc-learn .opts button{padding:12px;border-radius:12px;border:3px solid #d8d2f0;background:#fff;font-weight:900;font-size:1rem;cursor:pointer}\n.nc-learn .track{display:flex;gap:6px;justify-content:center;align-items:stretch;margin:14px 0}\n.nc-learn .tile{flex:1;max-width:76px;min-height:84px;border-radius:16px;border:3px dashed #c9bfe8;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900}\n.nc-learn .tile .big{font-size:3.4rem;line-height:1.1}\n.nc-learn .tile .lab{font-size:.8rem;color:#7b5ea7}\n.nc-learn .tile.done{background:#e8f8e8;border-style:solid;border-color:#2a9d4a}\n.nc-learn .tile.goal{border-style:solid;border-color:#f4a261;background:#fff3e0}\n.nc-learn .bigbtn{font-size:2.6rem!important;padding:16px 6px!important;line-height:1.25}\n.nc-learn .bigbtn small{display:block;font-size:1rem}\n.nc-learn .seqtiles{display:flex;gap:8px;justify-content:center;margin:14px 0}\n.nc-learn .seqtiles div{width:62px;height:72px;border-radius:14px;background:#fff;border:3px solid #d8d2f0;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900}\n.nc-learn .seqtiles .qm{border-style:dashed;border-color:#f4a261;background:#fff3e0}\n.nc-learn .tank{background:linear-gradient(180deg,#dff3ff 30%,#7fd0ff);border:3px solid #4aa3df;border-radius:16px;padding:10px;margin:10px 0}\n.nc-learn .tank .water{font-size:1.6rem;text-align:center;letter-spacing:6px}\n.nc-learn .xywrap{text-align:center;margin:8px 0}\n.nc-learn .xyaxisnum{cursor:pointer}\n.nc-learn .xyaxisnum circle{fill:#fff;stroke:#7b5ea7;stroke-width:3}\n.nc-learn .xyaxisnum.on circle{fill:#7b5ea7}\n.nc-learn .xyaxisnum text{font-size:20px;font-weight:900;fill:#7b5ea7}\n.nc-learn .xyaxisnum.on text{fill:#fff}\n@keyframes pullup{from{transform:scaleY(0)}to{transform:scaleY(1)}}\n@keyframes rshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}\n@keyframes rlaunch{0%{transform:translateY(0)}100%{transform:translateY(-150px);opacity:0}}\n@keyframes rpop{0%{transform:scale(.6)}60%{transform:scale(1.5)}100%{transform:scale(1.2);opacity:.85}}\n.nc-learn .rocketshake{animation:rshake .12s infinite}\n.nc-learn .rocketlaunch{animation:rlaunch 1s ease-in both}\n.nc-learn .rocketpop{animation:rpop .5s ease both}\n.nc-learn .nc-pump-btn{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\n.nc-learn .nc-pump-btn:active{background:#ffe3b3}\n@keyframes pullright{from{transform:scaleX(0)}to{transform:scaleX(1)}}\n@keyframes partpop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}\n.nc-learn .partpop{transform-box:fill-box;transform-origin:center;animation:partpop .45s ease both}\n@keyframes cardrive{0%{transform:translateX(0)}100%{transform:translateX(190px)}}\n.nc-learn .cardrive{animation:cardrive 1.1s ease-in both}\n@keyframes rocketup{0%{transform:translateY(0)}100%{transform:translateY(-120px);opacity:.15}}\n.nc-learn .rocketup{animation:rocketup 1.1s ease-in both}\n.nc-learn .asmstage{background:linear-gradient(180deg,#eaf6ff,#fffdf0);border:3px solid #d8d2f0;border-radius:16px;text-align:center;margin:8px 0;padding:4px}\n@keyframes fanspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}\n.nc-learn .fanspin{display:inline-block;animation:fanspin .35s linear infinite}\n.nc-learn .blockprog{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:10px 0;font-weight:900;font-size:1.05rem}\n.nc-learn .blockslot{border:3px dashed #c9bfe8;border-radius:12px;padding:8px 10px;background:#fff;color:#aaa;min-width:86px;text-align:center}\n.nc-learn .blockslot.filled{border-style:solid;border-color:#2a9d4a;background:#e8f8e8;color:#333}\n.nc-learn .senstage{background:linear-gradient(180deg,#eaf6ff,#fffdf0);border:3px solid #d8d2f0;border-radius:16px;text-align:center;margin:8px 0;padding:10px}\n.nc-learn .nc-shadow-svg{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}\n.nc-learn .nc-wire-svg{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair}\n@keyframes termpulse{0%,100%{opacity:.35}50%{opacity:.9}}\n.nc-learn .termpulse{animation:termpulse 1s ease-in-out infinite}\n@keyframes bulbglow{0%,100%{opacity:.55}50%{opacity:1}}\n.nc-learn .bulbglow{animation:bulbglow .8s ease-in-out infinite}\n.nc-learn .pullv{transform-origin:bottom;transform-box:fill-box;animation:pullup .6s ease both}\n.nc-learn .pullh{transform-origin:left;transform-box:fill-box;animation:pullright .6s ease both}";
+document.head.appendChild(learnCss);
+let quizFor=0,wrong=0;
+const NC_SKILL_EN={"編程・指令順序": "Coding · Instructions", "科學實驗・浮沉": "Science · Float or Sink", "科學實驗・磁鐵": "Science · Magnets", "編程・規律": "Coding · Patterns", "編程・座標": "Coding · Coordinates", "編程・迴圈": "Coding · Loops", "編程・條件如果": "Coding · If…then", "科學實驗・步驟次序": "Science · Experiment Steps", "科學實驗・電路": "Science · Circuits", "科學實驗・影子": "Science · Shadows", "科學實驗・齒輪": "Science · Gears", "科學實驗・水火箭氣壓": "Science · Water Rocket Pressure", "科學實驗・組裝水火箭": "Science · Build a Water Rocket", "科技・組裝車": "Tech · Build a Car", "編程・感應控制": "Coding · Sensors", "編程・變量": "Coding · Variables"};
+const NC_HINT_EN={"數下要行幾多格先到顏料桶。": "Count the tiles to the paint pot.", "輕過水嘅會浮。": "Things lighter than water float.", "磁鐵只吸鐵。": "Magnets only attract iron.", "每次加 2。": "Add 2 each time.", "先拉 x 嘅直線，再拉 y 嘅橫線。": "Pull the x line up first, then the y line across.", "數住跳咗幾多次。": "Count your jumps.", "如果…就…，睇天氣揀。": "If…then… — choose by the weather.", "先保護自己，最後先觀察。": "Protect yourself first, observe last.", "電要行一圈：電池 → 燈泡 → 返電池。由發光嘅點開始畫。": "Electricity goes in a loop: battery → bulb → battery. Start at the glowing dot.", "影子永遠喺太陽對面：想影子向左，太陽就要去右邊。": "Shadows are always opposite the sun.", "咬住嘅齒輪，轉向相反。": "Meshed gears turn in opposite directions.", "睇住氣壓錶，綠色區先放手，唔好打到紅色。": "Watch the gauge: release in the green, never reach red.", "先有樽身，加水，裝尾翼同鼻錐，最後先打氣。": "Bottle first, add water, fins and nose cone, pump last.", "先有車身同車輪，裝車窗同電池，最後先開車。": "Body and wheels first, windows and battery, drive last.", "熱就用溫度感應器，太熱開風扇。": "Heat needs a temperature sensor; too hot, fan on.", "有人就用人體感應器，黑就開燈。": "People need a motion sensor; dark means lights on.", "水就用水位感應器，滿就停水。": "Water needs a level sensor; full means stop.", "每撳一次 x 加 1。": "Each tap adds 1 to x."};
+const NC_ITEM_EN={"木塞": "Cork", "石頭": "Stone", "鐵釘": "Iron nail", "蘋果": "Apple", "鐵回形針": "Iron paperclip", "木鉛筆": "Wooden pencil", "鐵鎖匙": "Iron key", "橡皮擦": "Eraser", "戴護目鏡": "Wear goggles", "倒水入杯": "Pour water", "觀察結果": "Observe", "樽身": "Bottle", "加水": "Add water", "尾翼": "Fins", "鼻錐": "Nose cone", "打氣筒": "Pump", "車身": "Body", "車輪×2": "Wheels ×2", "車窗": "Windows", "電池": "Battery", "開車": "Drive", "溫度感應器": "Temperature sensor", "水位感應器": "Water level sensor", "人體感應器": "Motion sensor", "溫度 > 30°C": "Temp > 30°C", "溫度 < 10°C": "Temp < 10°C", "有人行過": "Someone walks by", "感應到有人": "Person detected", "水位滿": "Water full", "開風扇": "Fan on", "開燈": "Lights on", "響警報": "Sound alarm", "自動停水": "Stop water", "停水": "Stop water"};
+function ncItemLabel(it){const p=it.split(" ");return p[0]+" "+L(p.slice(1).join(" "),NC_ITEM_EN[p.slice(1).join(" ")]||p.slice(1).join(" "))}
+function ncTitle(){return L(game.title,game.titleEn||game.title)}
+function ncHint(){return L(game.hint,NC_HINT_EN[game.hint]||game.hint)}
+let game=null,gameIdx=0;
+const GAMES=["robot","float","magnet","pattern","coord","loop","cond","steps","circuit","shadow","gear","variable","rocket","assembleRocket","assembleCar","sensorTemp","sensorLight","sensorWater"];
+let gameBag=[],lastGameType="";const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};function nextGameType(){if(!gameBag.length){gameBag=shuffle([...GAMES]);if(gameBag[gameBag.length-1]===lastGameType&&gameBag.length>1)[gameBag[0],gameBag[gameBag.length-1]]=[gameBag[gameBag.length-1],gameBag[0]]}lastGameType=gameBag.pop();return lastGameType}
+function startLearn(c){quizFor=c;wrong=0;
+ const type=nextGameType();
+ if(type==="robot"){const steps=2+Math.floor(Math.random()*3);
+  game={type,skill:"編程・指令順序",pos:0,target:steps,seq:[],
+   title:"🤖 指揮機械人去攞 "+c+" 號色！撳 ➡️ 加一步，夠步就撳 ▶️ 出發",titleEn:"🤖 Guide the robot to colour "+c+"! Tap ➡️ to add steps, then ▶️ go!",
+   hint:"數下要行幾多格先到顏料桶。"}}
+ else if(type==="float"){const items=shuffle([["🪵 木塞",1],["🪨 石頭",0],["🔩 鐵釘",0],["🍎 蘋果",1]]);
+  game={type,skill:"科學實驗・浮沉",items,done:new Set(),
+   title:"💧 邊啲會浮？撳嚟掉落水試下，搵齊 2 樣浮嘅！",titleEn:"💧 Which ones float? Drop them in and find 2 that float!",hint:"輕過水嘅會浮。"}}
+ else if(type==="magnet"){const items=shuffle([["📎 鐵回形針",1],["✏️ 木鉛筆",0],["🔑 鐵鎖匙",1],["🧽 橡皮擦",0]]);
+  game={type,skill:"科學實驗・磁鐵",items,done:new Set(),
+   title:"🧲 用磁鐵吸起鐵嘅嘢！撳啱 2 樣！",titleEn:"🧲 Use the magnet on iron things! Pick 2!",hint:"磁鐵只吸鐵。"}}
+ else if(type==="pattern"){const a=1+Math.floor(Math.random()*3),s=2;
+  game={type,skill:"編程・規律",seq:[a,a+s,a+2*s],ans:a+3*s,
+   opts:shuffle([a+3*s,a+3*s+1,a+2*s]),
+   title:"🧩 規律拼圖："+a+"、"+(a+s)+"、"+(a+2*s)+"、？ 撳啱嗰塊補返！",titleEn:"🧩 Pattern puzzle: "+a+", "+(a+s)+", "+(a+2*s)+", ? Tap the missing tile!",hint:"每次加 2。"}}
+ else if(type==="coord"){const x=1+Math.floor(Math.random()*4),y=1+Math.floor(Math.random()*4);
+  game={type,skill:"編程・座標",x,y,pulledX:0,pulledY:0,found:false,
+   title:"🗺️ 寶藏喺 ("+x+","+y+")！撳下面 x 軸嘅 "+x+" 拉直線上去，再撳左邊 y 軸嘅 "+y+" 拉橫線過去，交點就係寶藏！",titleEn:"🗺️ Treasure at ("+x+","+y+")! Tap "+x+" on the x-axis to pull a line up, then "+y+" on the y-axis across — where they cross is the treasure!",
+   hint:"先拉 x 嘅直線，再拉 y 嘅橫線。"}}
+ else if(type==="loop"){const n=3+Math.floor(Math.random()*3);
+  game={type,skill:"編程・迴圈",target:n,count:0,
+   title:"🐸 迴圈：程式「重複跳 "+n+" 次」！撳跳掣，跳夠 "+n+" 次就停！",titleEn:"🐸 Loop: repeat jump "+n+" times! Tap jump, stop at "+n+"!",hint:"數住跳咗幾多次。"}}
+ else if(type==="cond"){const rain=Math.random()<0.5;
+  game={type,skill:"編程・條件如果",rain,
+   title:rain?"🌧️ 如果落雨，就要帶咩出門？":"☀️ 如果出太陽，就要帶咩出門？",titleEn:rain?"🌧️ If it rains, what do you take?":"☀️ If it is sunny, what do you take?",
+   hint:"如果…就…，睇天氣揀。"}}
+ else if(type==="steps"){const order=["🥽 戴護目鏡","💧 倒水入杯","👀 觀察結果"];
+  game={type,skill:"科學實驗・步驟次序",order,items:shuffle([...order]),done:[],
+   title:"🧪 實驗步驟排次序：順序撳 1、2、3！",titleEn:"🧪 Experiment steps: tap them in order 1, 2, 3!",hint:"先保護自己，最後先觀察。"}}
+ else if(type==="circuit"){
+  game={type,skill:"科學實驗・電路",stage:0,wires:[],drawing:[],drawingFrom:null,lit:false,wireMsg:"",
+   title:"💡 接通電路：用手指畫線！由電池紅點 🔴 拖去燈泡，再由燈泡拖返電池黑點 ⚫，燈就會著！",titleEn:"💡 Connect the circuit: draw with your finger from the red dot 🔴 to the bulb, then back to the black dot ⚫!",
+   hint:"電要行一圈：電池 → 燈泡 → 返電池。由發光嘅點開始畫。"}}
+ else if(type==="shadow"){const side=Math.random()<0.5?-1:1;
+  const target=side*(0.45+Math.random()*0.4); // 指定影子方向/長度 -0.85..-0.45 或 0.45..0.85
+  game={type,skill:"科學實驗・影子",sun:-target*0.9,target,dragging:false,done:false,shadowMsg:"",
+   title:"🌳 拖住太陽喺天空移動，令樹嘅影子同虛線指定位置重合！",titleEn:"🌳 Drag the sun so the tree shadow overlaps the dashed target!",hint:"影子永遠喺太陽對面：想影子向左，太陽就要去右邊。"}}
+ else if(type==="gear"){
+  game={type,skill:"科學實驗・齒輪",title:"⚙️ 左邊齒輪順時針轉 ↻，右邊齒輪會點轉？",titleEn:"⚙️ The left gear turns clockwise ↻. Which way does the right gear turn?",
+   hint:"咬住嘅齒輪，轉向相反。"}}
+ else if(type==="rocket"){const zs=58+Math.floor(Math.random()*13); // 綠區起點 58-70，闊14
+  game={type,skill:"科學實驗・水火箭氣壓",pressure:0,pumping:false,popped:false,launched:false,raf:0,last:0,zone:[zs,zs+14],
+   title:"🚀 幫水火箭打氣！撳實打氣掣唔好放，氣壓去到綠色區先放手發射！去到紅色區會爆㗎！",titleEn:"🚀 Pump the water rocket! Hold the button, release in the green zone — red means boom!",
+   hint:"睇住氣壓錶，綠色區先放手，唔好打到紅色。"}}
+ else if(type==="assembleRocket"){const order=["🍾 樽身","💧 加水","🔺 尾翼","🎩 鼻錐","🫧 打氣筒"];
+  game={type,skill:"科學實驗・組裝水火箭",order,items:shuffle([...order]),done:0,
+   title:"🚀 組裝水火箭：順序撳零件，一件一件裝上去！",titleEn:"🚀 Build the water rocket: tap parts in order!",hint:"先有樽身，加水，裝尾翼同鼻錐，最後先打氣。"}}
+ else if(type==="assembleCar"){const order=["🚗 車身","🛞 車輪×2","🪟 車窗","🔋 電池","🔑 開車"];
+  game={type,skill:"科技・組裝車",order,items:shuffle([...order]),done:0,
+   title:"🚗 組裝車：順序撳零件，裝好就開車！",titleEn:"🚗 Build the car: tap parts in order, then drive!",hint:"先有車身同車輪，裝車窗同電池，最後先開車。"}}
+ else if(type==="sensorTemp"||type==="sensorLight"||type==="sensorWater"){
+  const conf={
+   sensorTemp:{skill:"編程・感應控制",scene:"🌡️ 房間越嚟越熱！編程：感應到太熱，就自動開風扇！",sceneEn:"🌡️ The room is getting hot! Code it: too hot, fan turns on by itself!",
+    correct:["🌡️ 溫度感應器","溫度 > 30°C","🌀 開風扇"],
+    opts:[["🌡️ 溫度感應器","💧 水位感應器","🚶 人體感應器"],["溫度 > 30°C","溫度 < 10°C","有人行過"],["🌀 開風扇","💡 開燈","🔔 響警報"]],
+    hint:"熱就用溫度感應器，太熱開風扇。"},
+   sensorLight:{skill:"編程・感應控制",scene:"🌙 走廊好黑！編程：感應到有人行過，就自動開燈！",sceneEn:"🌙 The corridor is dark! Code it: someone walks by, lights turn on!",
+    correct:["🚶 人體感應器","感應到有人","💡 開燈"],
+    opts:[["🚶 人體感應器","🌡️ 溫度感應器","💧 水位感應器"],["感應到有人","溫度 > 30°C","水位滿"],["💡 開燈","🌀 開風扇","🚰 停水"]],
+    hint:"有人就用人體感應器，黑就開燈。"},
+   sensorWater:{skill:"編程・感應控制",scene:"🛁 浴缸放緊水！編程：感應到水滿，就自動停水，唔好滿瀉！",sceneEn:"🛁 The bath is filling! Code it: water full, stop by itself!",
+    correct:["💧 水位感應器","水位滿","🚰 自動停水"],
+    opts:[["💧 水位感應器","🌡️ 溫度感應器","🚶 人體感應器"],["水位滿","溫度 > 30°C","感應到有人"],["🚰 自動停水","💡 開燈","🌀 開風扇"]],
+    hint:"水就用水位感應器，滿就停水。"}}[type];
+  game={type,skill:conf.skill,scene:conf.scene,correct:conf.correct,
+   opts:conf.opts.map(o=>shuffle([...o])),stage:0,chosen:[],running:false,sim:0,triggered:false,
+   title:conf.scene+" 順序撳啱：感應器 → 條件 → 動作！",titleEn:conf.sceneEn+" Tap in order: sensor → condition → action!",hint:conf.hint}}
+ else if(type==="variable"){const n=3+Math.floor(Math.random()*3);
+  game={type,skill:"編程・變量",target:n,level:0,
+   title:"🥛 變量 x = 水位。撳加水，令 x = "+n+"！",titleEn:"🥛 Variable x = water level. Add water to make x = "+n+"!",hint:"每撳一次 x 加 1。"}}
+ renderLearn();const el=document.getElementById("ncLearn");if(el)try{el.scrollIntoView({behavior:"smooth",block:"center"})}catch(e){}
+}
+function renderLearn(){
+ const q=document.getElementById("ncLearn");if(!q||!game)return;q.style.display="block";let h='<b>🎮 '+L('玩小遊戲解鎖','Play to unlock')+' '+quizFor+' '+L('號色','')+'</b> <span class="tag">'+L(game.skill,NC_SKILL_EN[game.skill]||game.skill)+'</span><div class="q">'+ncTitle()+'</div>';
+ if(game.type==="robot"){
+  h+='<div class="track">';
+  for(let i=0;i<=game.target;i++){
+   if(i===game.pos)h+='<div class="tile done"><span class="big">🤖</span><span class="lab">'+L('機械人','Robot')+'</span></div>';
+   else if(i===game.target)h+='<div class="tile goal"><span class="big">🪣</span><span class="lab" style="background:'+NC.pic.pal[quizFor-1]+';border-radius:999px;padding:1px 8px;color:#333">'+quizFor+' '+L('號色','')+'</span></div>';
+   else h+='<div class="tile"><span class="big" style="font-size:2rem;color:#c9bfe8">👣</span><span class="lab">'+L('第 '+i+' 格','Tile '+i)+'</span></div>';
+  }
+  h+='</div><div class="opts"><button class="bigbtn" onclick="ncG_robotStep()">➡️<small>'+L('加一步','Add a step')+'</small></button><button class="bigbtn" onclick="ncG_robotGo()">▶️<small>'+L('出發！','Go!')+'</small></button></div>';
+  h+='<p style="font-weight:800;font-size:1.1rem">'+L('已排指令：','Program: ')+(game.seq.length?game.seq.join(" "):L('（未排）','(empty)'))+'</p>';
+ }else if(game.type==="float"){
+  h+='<div class="tank"><div class="water">🌊 🌊 🌊</div><div class="opts">'+game.items.map((it,i)=>{const p=it[0].split(" ");
+   return '<button class="bigbtn" '+(game.done.has(i)?'style="background:#d8f5d0" disabled':'')+' onclick="ncG_pickItem('+i+')">'+p[0]+'<small>'+L(p[1],NC_ITEM_EN[p[1]]||p[1])+(game.done.has(i)?" ✓ "+L('浮起！','It floats!'):"")+'</small></button>'}).join("")+'</div></div>';
+ }else if(game.type==="magnet"){
+  h+='<div style="text-align:center;font-size:3.6rem;margin:6px 0">🧲</div><div class="opts">'+game.items.map((it,i)=>{const p=it[0].split(" ");
+   return '<button class="bigbtn" '+(game.done.has(i)?'style="background:#d8f5d0" disabled':'')+' onclick="ncG_pickItem('+i+')">'+p[0]+'<small>'+L(p[1],NC_ITEM_EN[p[1]]||p[1])+(game.done.has(i)?" ✓ "+L('吸起！','Picked up!'):"")+'</small></button>'}).join("")+'</div>';
+ }else if(game.type==="pattern"){
+  h+='<div class="seqtiles">'+game.seq.map(n=>'<div>'+n+'</div>').join("")+'<div class="qm">?</div></div>';
+  h+='<div class="opts" style="grid-template-columns:1fr 1fr 1fr">'+game.opts.map(o=>'<button class="bigbtn" onclick="ncG_pickPattern('+o+')">'+o+'</button>').join("")+'</div>';
+ }else if(game.type==="loop"){
+  h+='<div style="text-align:center;font-size:4rem;margin:8px 0">🐸'+'💨'.repeat(Math.min(game.count,3))+'</div>';
+  h+='<div class="seqtiles">'+Array.from({length:game.target},(_,i)=>'<div style="'+(i<game.count?'background:#d8f5d0;border-color:#2a9d4a':'')+'">'+(i<game.count?'✓':i+1)+'</div>').join("")+'</div>';
+  h+='<div class="opts" style="grid-template-columns:1fr"><button class="bigbtn" onclick="ncG_loopJump()">🐸 '+L('跳！','Jump!')+'<small>'+L('已跳 ','Jumped ')+game.count+' / '+game.target+' '+L('次','times')+'</small></button></div>';
+ }else if(game.type==="cond"){
+  h+='<div style="text-align:center;font-size:4.5rem;margin:8px 0">'+(game.rain?'🌧️':'☀️')+'</div>';
+  h+='<div class="opts"><button class="bigbtn" onclick="ncG_pickChoice('+(game.rain?1:0)+')">☂️<small>'+L('雨傘','Umbrella')+'</small></button><button class="bigbtn" onclick="ncG_pickChoice('+(game.rain?0:1)+')">🕶️<small>'+L('太陽眼鏡','Sunglasses')+'</small></button></div>';
+ }else if(game.type==="circuit"){
+  // 手畫線連電路：電池+ → 燈泡 → 電池-，拖線連啱接點先著燈
+  const T=WIRE_TERMINALS,cur=T[game.stage]||null;
+  const pts=a=>a.map(p=>p[0].toFixed(0)+","+p[1].toFixed(0)).join(" ");
+  h+='<div class="asmstage"><svg id="ncWireSvg" class="nc-wire-svg" viewBox="0 0 340 250" width="100%" style="max-width:340px" '+
+   'onpointerdown="ncG_wireDown(event)" onpointermove="ncG_wireMove(event)" onpointerup="ncG_wireUp(event)" onpointercancel="ncG_wireUp(event)">';
+  // faint dashed guide for current wire
+  if(cur)h+='<line x1="'+cur[0][0]+'" y1="'+cur[0][1]+'" x2="'+cur[1][0]+'" y2="'+cur[1][1]+'" stroke="#d8d2f0" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round"/>';
+  // completed wires
+  game.wires.forEach(w=>{h+='<polyline points="'+pts(w)+'" fill="none" stroke="#e63946" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'});
+  // wire being drawn
+  h+='<polyline id="ncWireDraw" points="'+pts(game.drawing)+'" fill="none" stroke="#f4a261" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>';
+  // battery (left)
+  h+='<g><rect x="28" y="88" width="72" height="84" rx="12" fill="#ffe08a" stroke="#f4a261" stroke-width="4"/>'+
+   '<rect x="28" y="88" width="72" height="26" rx="12" fill="#2a9d4a"/>'+
+   '<text x="64" y="150" text-anchor="middle" font-size="34">🔋</text>'+
+   '<text x="64" y="196" text-anchor="middle" font-size="16" font-weight="900" fill="#7b5ea7">電池</text></g>';
+  // bulb (right)
+  h+='<g>'+(game.lit?'<circle class="bulbglow" cx="262" cy="78" r="52" fill="#fff3b0"/>':"")+
+   '<circle cx="262" cy="78" r="38" fill="'+(game.lit?"#ffd93b":"#eef2f7")+'" stroke="'+(game.lit?"#f4a261":"#b9c4d0")+'" stroke-width="4"/>'+
+   '<text x="262" y="94" text-anchor="middle" font-size="42">'+(game.lit?"💡":"💡")+'</text>'+
+   '<rect x="246" y="116" width="32" height="18" rx="5" fill="#9aa7b4"/>'+
+   '<text x="262" y="160" text-anchor="middle" font-size="16" font-weight="900" fill="#7b5ea7">燈泡'+(game.lit?" ✨著咗！":"")+'</text></g>';
+  // terminals: battery+ red, bulb left, bulb bottom, battery- black
+  const term=(p,col,label,active)=>'<g>'+(active?'<circle class="termpulse" cx="'+p[0]+'" cy="'+p[1]+'" r="24" fill="'+col+'"/>':"")+
+   '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="13" fill="'+col+'" stroke="#fff" stroke-width="4"/>'+
+   '<text x="'+p[0]+'" y="'+(p[1]+6)+'" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">'+label+'</text></g>';
+  const act=(si,ei)=>cur&&((game.stage===si&&ei===0)||(game.stage===si&&ei===1));
+  h+=term(T[0][0],"#e63946","＋",act(0,0));
+  h+=term(T[0][1],"#f4a261","●",act(0,1));
+  h+=term(T[1][0],"#f4a261","●",act(1,0));
+  h+=term(T[1][1],"#333","－",act(1,1));
+  h+='</svg></div>';
+  h+='<p id="ncWireMsg" style="font-weight:900;margin:4px 0;text-align:center">'+(game.lit?"🎉 電路接通，燈著啦！":
+   game.wireMsg||(game.stage===0?"👆 第 1 條線：由電池紅點 🔴 拖去燈泡橙點":"👆 第 2 條線：由燈泡下面橙點拖返電池黑點 ⚫"))+'</p>';
+  if(!game.lit)h+='<div class="opts" style="grid-template-columns:1fr"><button class="bigbtn" style="font-size:1.3rem!important;padding:10px!important" onclick="ncG_wireClear()">🧽 擦走重畫</button></div>';
+ }else if(game.type==="steps"){
+  h+='<div class="opts" style="grid-template-columns:1fr">'+game.items.map((it,i)=>{const d=game.done.indexOf(it);
+   return '<button class="bigbtn" style="font-size:1.6rem!important" '+(d>=0?'disabled':'')+' onclick="ncG_tapOrder('+i+')">'+it+(d>=0?' <small>第 '+(d+1)+' 步 ✓</small>':'')+'</button>'}).join("")+'</div>';
+ }else if(game.type==="shadow"){
+  const g=shadowGeom(game.sun),t=shadowGeom(-game.target);
+  h+='<div class="asmstage"><svg id="ncShadowSvg" class="nc-shadow-svg" viewBox="0 0 340 270" width="100%" style="max-width:340px" '+
+   'onpointerdown="ncG_shadowDown(event)" onpointermove="ncG_shadowMove(event)" onpointerup="ncG_shadowUp(event)" onpointercancel="ncG_shadowUp(event)">';
+  h+='<path d="M40 120 Q170 -30 300 120" fill="none" stroke="#ffd93b" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round"/>';
+  h+='<rect x="0" y="212" width="340" height="58" fill="#b8e6a0"/><line x1="0" y1="212" x2="340" y2="212" stroke="#2a9d4a" stroke-width="4"/>';
+  // 指定影子位置（虛線）
+  h+='<ellipse cx="'+t.cx+'" cy="224" rx="'+t.rx+'" ry="14" fill="rgba(123,94,167,.12)" stroke="#7b5ea7" stroke-width="4" stroke-dasharray="9 7"/>';
+  h+='<text x="'+t.cx+'" y="256" text-anchor="middle" font-size="16" font-weight="900" fill="#7b5ea7">🎯 指定影子位置</text>';
+  // 實際影子
+  h+='<ellipse id="ncTreeShadow" cx="'+g.cx+'" cy="224" rx="'+g.rx+'" ry="14" fill="rgba(43,43,79,.55)"/>';
+  // 樹
+  h+='<text x="170" y="216" text-anchor="middle" font-size="104">🌳</text>';
+  // 太陽（可拖）
+  h+='<g id="ncSunG" transform="translate('+g.sx+','+g.sy+')"><circle r="34" fill="rgba(255,217,59,.35)"/><text text-anchor="middle" y="20" font-size="58">☀️</text>'+
+   '<text y="52" text-anchor="middle" font-size="15" font-weight="900" fill="#e08a00">👆 拖我</text></g>';
+  h+='</svg></div>';
+  h+='<p id="ncShadowMsg" style="font-weight:900;margin:4px 0;text-align:center">'+(game.done?"🎉 影子重合啦！":game.shadowMsg||"👆 撳實太陽，左右拖，睇住影子郁")+'</p>';
+ }else if(game.type==="gear"){
+  h+='<div style="text-align:center;font-size:4.5rem;margin:8px 0">⚙️↻ ⚙️?</div>';
+  h+='<div class="opts"><button class="bigbtn" onclick="ncG_pickChoice(0)">↻<small>'+L('順時針','Clockwise')+'</small></button><button class="bigbtn" onclick="ncG_pickChoice(1)">↺<small>'+L('逆時針','Anti-clockwise')+'</small></button></div>';
+ }else if(game.type==="variable"){
+  h+='<div style="text-align:center;font-size:1.6rem;font-weight:900">x = '+game.level+'　目標 x = '+game.target+'</div>';
+  h+='<div style="width:110px;height:150px;border:4px solid #4aa3df;border-top:none;border-radius:0 0 18px 18px;margin:10px auto;position:relative;overflow:hidden;background:#fff"><div style="position:absolute;bottom:0;left:0;right:0;height:'+Math.round(game.level/6*100)+'%;background:#7fd0ff;transition:height .3s"></div></div>';
+  h+='<div class="opts" style="grid-template-columns:1fr"><button class="bigbtn" onclick="ncG_addWater()">💧 加水<small>x 加 1</small></button></div>';
+ }else if(game.type==="rocket"){
+  h+='<div style="text-align:center;margin:6px 0"><span id="ncRocketEmoji" style="font-size:5rem;display:inline-block">🚀</span></div>';
+  const z0=game.zone[0],z1=game.zone[1];
+  h+='<div style="position:relative;height:34px;border:3px solid #999;border-radius:999px;overflow:hidden;background:linear-gradient(90deg,#bfe3ff 0 '+z0+'%,#7be495 '+z0+'% '+z1+'%,#ffb3b3 '+z1+'% 90%,#ff6b6b 90% 100%)">';
+  h+='<div id="ncRocketFill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(42,125,225,.55);border-right:5px solid #2a7de1"></div>';
+  h+='<span style="position:absolute;left:24%;top:5px;font-weight:900;font-size:.85rem">未夠</span><span style="position:absolute;left:'+(z0+1)+'%;top:5px;font-weight:900;font-size:.8rem">✅</span><span style="position:absolute;left:92%;top:5px;font-weight:900;font-size:.85rem">💥</span></div>';
+  h+='<p id="ncPumpMsg" style="text-align:center;font-weight:900;font-size:1.1rem;margin:8px 0">撳實下面個掣打氣 👇</p>';
+  h+='<div class="opts" style="grid-template-columns:1fr"><button id="ncPumpBtn" class="nc-pump-btn" class="bigbtn" onpointerdown="ncG_pumpStart(event)" onpointerup="ncG_pumpStop(event)" onpointercancel="ncG_pumpStop(event)" oncontextmenu="return false">🫧 撳實打氣！<small>去到綠色區先放手</small></button></div>';
+ }else if(game.type==="sensorTemp"||game.type==="sensorLight"||game.type==="sensorWater"){
+  const labels=["感應器","條件","動作"],kw=["如果","就"];
+  h+='<div class="blockprog"><span>如果</span>'+[0,1,2].map(i=>'<span class="blockslot'+(game.chosen[i]?" filled":"")+'">'+(game.chosen[i]||labels[i]+" ?")+'</span>'+(i===1?'<span>就</span>':"")).join("")+'</div>';
+  // simulation stage
+  h+='<div class="senstage">';
+  if(game.type==="sensorTemp"){
+   const temp=24+Math.round(game.sim*0.11);
+   h+='<div style="font-size:3.2rem">🌡️ '+temp+'°C '+(game.triggered?'<span class="fanspin">🌀</span>💨':'🌀')+'</div>';
+   h+='<p style="font-weight:900;margin:4px 0">'+(game.triggered?"✅ 溫度過 30°C，感應器踢著風扇啦！涼快！":game.running?"🥵 溫度升緊…感應器睇住…":"風扇等緊感應器叫佢開")+'</p>';
+  }else if(game.type==="sensorLight"){
+   const x=Math.min(game.sim,100);
+   h+='<div style="position:relative;height:92px;background:'+(game.triggered?"#fff3b0":"#2b2b4f")+';border-radius:12px;overflow:hidden"><span style="position:absolute;top:8px;right:16px;font-size:3rem">'+(game.triggered?"💡✨":"💡")+'</span><span style="position:absolute;bottom:4px;left:'+Math.round(x*0.75)+'%;font-size:3.4rem">🚶</span></div>';
+   h+='<p style="font-weight:900;margin:4px 0">'+(game.triggered?"✅ 感應到有人，燈自動著啦！":game.running?"🚶 有人行緊入嚟…":"走廊黑媽媽，等人行過")+'</p>';
+  }else{
+   const lvl=Math.min(game.sim,100);
+   h+='<div style="font-size:2.6rem">🚰'+(game.triggered?"✋":"💧💧")+'</div>';
+   h+='<div style="width:180px;height:84px;border:4px solid #4aa3df;border-top:none;border-radius:0 0 20px 20px;margin:4px auto;position:relative;overflow:hidden;background:#fff"><div style="position:absolute;bottom:0;left:0;right:0;height:'+lvl+'%;background:#7fd0ff;transition:height .2s"></div></div>';
+   h+='<p style="font-weight:900;margin:4px 0">'+(game.triggered?"✅ 水位滿，感應器自動停水，冇滿瀉！":game.running?"💧 水位升緊…感應器睇住…":"浴缸等緊水")+'</p>';
+  }
+  h+='</div>';
+  if(game.stage<3){
+   h+='<p style="font-weight:900;margin:4px 0">第 '+(game.stage+1)+' 步：揀'+labels[game.stage]+' 👇</p>';
+   h+='<div class="opts" style="grid-template-columns:1fr 1fr 1fr">'+game.opts[game.stage].map((o,i)=>'<button class="bigbtn" style="font-size:1.05rem!important;padding:14px 4px!important" onclick="ncG_pickSensor('+i+')">'+o+'</button>').join("")+'</div>';
+  }else if(!game.running&&!game.triggered){
+   h+='<div class="opts" style="grid-template-columns:1fr"><button class="bigbtn" onclick="ncG_runSensor()">▶️ 運行程式！<small>睇下感應器點踢著佢</small></button></div>';
+  }
+ }else if(game.type==="assembleRocket"||game.type==="assembleCar"){
+  const d=game.done,rocket=game.type==="assembleRocket";
+  h+='<div class="asmstage"><svg viewBox="0 0 340 230" width="100%" style="max-width:340px">';
+  if(rocket){
+   h+='<g class="'+(d>=5?"rocketup":"")+'">';
+   if(d>=1)h+='<g class="partpop"><rect x="140" y="70" width="60" height="120" rx="26" fill="#bfe3ff" stroke="#2a7de1" stroke-width="4"/><rect x="158" y="52" width="24" height="24" rx="6" fill="#bfe3ff" stroke="#2a7de1" stroke-width="4"/></g>';
+   if(d>=2)h+='<g class="partpop"><path d="M144 140 h52 v24 a26 26 0 0 1 -52 0 z" fill="#2a7de1" opacity=".75"/><text x="170" y="158" text-anchor="middle" font-size="20">💧</text></g>';
+   if(d>=3)h+='<g class="partpop"><polygon points="140,150 108,196 140,196" fill="#e63946"/><polygon points="200,150 232,196 200,196" fill="#e63946"/></g>';
+   if(d>=4)h+='<g class="partpop"><polygon points="170,8 142,56 198,56" fill="#ffd93b" stroke="#f4a261" stroke-width="4" stroke-linejoin="round"/></g>';
+   h+='</g>';
+   if(d>=5)h+='<g class="partpop"><text x="252" y="205" font-size="44">🫧</text><text x="170" y="222" text-anchor="middle" font-size="24" font-weight="900" fill="#2a9d4a">🚀 水火箭組裝完成，發射！</text></g>';
+   else h+='<text x="170" y="222" text-anchor="middle" font-size="17" font-weight="900" fill="#7b5ea7">已裝 '+d+' / 5 件</text>';
+  }else{
+   h+='<line x1="10" y1="196" x2="330" y2="196" stroke="#999" stroke-width="5" stroke-dasharray="18 12"/>';
+   h+='<g class="'+(d>=5?"cardrive":"")+'">';
+   if(d>=1)h+='<g class="partpop"><rect x="55" y="118" width="180" height="52" rx="20" fill="#e63946"/><path d="M95 118 q18-38 52-38 h34 q30 0 44 38 z" fill="#e63946"/></g>';
+   if(d>=2)h+='<g class="partpop"><circle cx="100" cy="176" r="24" fill="#333"/><circle cx="100" cy="176" r="10" fill="#ddd"/><circle cx="195" cy="176" r="24" fill="#333"/><circle cx="195" cy="176" r="10" fill="#ddd"/></g>';
+   if(d>=3)h+='<g class="partpop"><path d="M108 114 q14-26 40-26 h10 v26 z" fill="#bfe3ff"/><path d="M166 88 h14 q22 0 34 26 h-48 z" fill="#bfe3ff"/></g>';
+   if(d>=4)h+='<g class="partpop"><rect x="212" y="128" width="34" height="20" rx="5" fill="#ffd93b" stroke="#f4a261" stroke-width="3"/><text x="229" y="145" text-anchor="middle" font-size="16">⚡</text></g>';
+   if(d>=5)h+='<text x="248" y="112" font-size="34">💨</text>';
+   h+='</g>';
+   h+='<text x="170" y="222" text-anchor="middle" font-size="'+(d>=5?24:17)+'" font-weight="900" fill="'+(d>=5?"#2a9d4a":"#7b5ea7")+'">'+(d>=5?"🚗 車組裝完成，開車啦！":"已裝 "+d+" / 5 件")+'</text>';
+  }
+  h+='</svg></div>';
+  h+='<p style="font-weight:900;margin:4px 0">🧺 零件盤：'+(d>=5?"裝好晒！🎉":"下一步裝咩？撳啱嗰件 👇")+'</p>';
+  h+='<div class="opts" style="grid-template-columns:1fr 1fr 1fr">'+game.items.map((it,i)=>{const used=game.order.indexOf(it)<d;const p=it.split(" ");
+   return '<button class="bigbtn" '+(used?'style="background:#d8f5d0" disabled':'')+' onclick="ncG_tapAssembly('+i+')">'+p[0]+'<small>'+p[1]+(used?" ✓":"")+'</small></button>'}).join("")+'</div>';
+ }else{
+  // XY 表：撳 x 軸數字拉直線、撳 y 軸數字拉橫線，交點搵寶藏
+  const X=v=>56+v*62, Y=v=>292-v*62;
+  h+='<div class="xywrap"><svg viewBox="0 0 340 340" width="100%" style="max-width:340px;background:#fffdf0;border:3px solid #d8d2f0;border-radius:16px">';
+  for(let v=1;v<=4;v++){
+   h+='<line x1="'+X(v)+'" y1="'+Y(0)+'" x2="'+X(v)+'" y2="'+Y(4)+'" stroke="#e6def7" stroke-width="2"/>';
+   h+='<line x1="'+X(0)+'" y1="'+Y(v)+'" x2="'+X(4)+'" y2="'+Y(v)+'" stroke="#e6def7" stroke-width="2"/>';
+  }
+  if(game.pulledX)h+='<line class="pullv" x1="'+X(game.pulledX)+'" y1="'+Y(0)+'" x2="'+X(game.pulledX)+'" y2="'+Y(4)+'" stroke="#e63946" stroke-width="5" stroke-linecap="round"/>';
+  if(game.pulledY)h+='<line class="pullh" x1="'+X(0)+'" y1="'+Y(game.pulledY)+'" x2="'+X(4)+'" y2="'+Y(game.pulledY)+'" stroke="#2a7de1" stroke-width="5" stroke-linecap="round"/>';
+  if(game.found){
+   h+='<circle cx="'+X(game.x)+'" cy="'+Y(game.y)+'" r="24" fill="#ffd93b" stroke="#f4a261" stroke-width="4"/>';
+   h+='<text x="'+X(game.x)+'" y="'+(Y(game.y)+11)+'" text-anchor="middle" font-size="30">💎</text>';
+  }else if(game.pulledX&&game.pulledY){
+   h+='<text x="'+X(game.pulledX)+'" y="'+(Y(game.pulledY)+9)+'" text-anchor="middle" font-size="26">❓</text>';
+  }
+  h+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+(X(4)+22)+'" y2="'+Y(0)+'" stroke="#333" stroke-width="4"/>';
+  h+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(0)+'" y2="'+(Y(4)-22)+'" stroke="#333" stroke-width="4"/>';
+  h+='<text x="'+(X(4)+10)+'" y="'+(Y(0)-10)+'" font-size="22" font-weight="900" fill="#e63946">x</text>';
+  h+='<text x="'+(X(0)+10)+'" y="'+(Y(4)-26)+'" font-size="22" font-weight="900" fill="#2a7de1">y</text>';
+  h+='<text x="'+(X(0)-16)+'" y="'+(Y(0)+24)+'" font-size="16" font-weight="900" fill="#888">0</text>';
+  for(let v=1;v<=4;v++){
+   h+='<g class="xyaxisnum'+(game.pulledX===v?" on":"")+'" onclick="ncG_pullX('+v+')"><circle cx="'+X(v)+'" cy="'+(Y(0)+22)+'" r="17"/><text x="'+X(v)+'" y="'+(Y(0)+29)+'" text-anchor="middle">'+v+'</text></g>';
+   h+='<g class="xyaxisnum'+(game.pulledY===v?" on":"")+'" onclick="ncG_pullY('+v+')"><circle cx="'+(X(0)-24)+'" cy="'+Y(v)+'" r="17"/><text x="'+(X(0)-24)+'" y="'+(Y(v)+7)+'" text-anchor="middle">'+v+'</text></g>';
+  }
+  h+='</svg>';
+  h+='<p style="font-weight:900;margin:4px 0">'+(game.found?"🎉 交點搵到寶藏啦！":
+   !game.pulledX?"👇 第一步：撳下面 x 軸嘅數字，拉直線上去":
+   !game.pulledY?"👈 第二步：撳左邊 y 軸嘅數字，拉橫線過去":"兩條線交點唔係寶藏，再拉過！")+'</p></div>';
+ }
+ if(wrong)h+='<p style="font-weight:800;margin:8px 0 0">💪 '+L('差少少，再試下。提示：','Nearly! Hint: ')+ncHint()+'</p>';
+ q.innerHTML=h;
+}
+function win(){const a=me(),p=NC.pic;if(!a||!p||!game)return;
+ const pr=progOf(a,p),c=quizFor,skill=game.skill;
+ if(!pr.unlocked.includes(c))pr.unlocked.push(c);
+ if(skill&&!pr.skills.includes(skill))pr.skills.push(skill);
+ const firstReward=!pr.learnRewarded.includes(c);if(firstReward)pr.learnRewarded.push(c);
+ game=null;NC.sel=c;
+ const el=document.getElementById("ncLearn");if(el){el.style.display="none";el.innerHTML=""}
+ drawBoard();renderPal();touch();save();
+ toast("🔓 "+c+" "+L("號色解鎖啦，填啦！🎉","unlocked — start filling! 🎉"));
+ if(firstReward)setTimeout(()=>{try{addReward({xp:4,coins:2,stars:0,nutrients:1},"draw")}catch(e){}},450)}
+function ncG_robotStep(){game.seq.push("➡️");renderLearn()}
+function ncG_robotGo(){if(!game||game.moving)return;game.moving=true;const g=game;
+ const total=game.seq.length;let step=0;game.pos=0;renderLearn();
+ const iv=setInterval(()=>{if(game!==g){clearInterval(iv);return}step++;
+  if(step<=total){game.pos=Math.min(step,game.target);renderLearn()}
+  if(step>=total){clearInterval(iv);
+   if(total===game.target)setTimeout(win,700);
+   else setTimeout(()=>{wrong++;game.pos=0;game.seq=[];game.moving=false;renderLearn()},700)}
+ },550)}
+function ncG_pickItem(i){if(game.items[i][1]){game.done.add(i);
+  if(game.done.size>=2){renderLearn();setTimeout(win,500)}else renderLearn()}
+ else{wrong++;renderLearn()}}
+function ncG_pickPattern(o){if(o===game.ans)win();else{wrong++;renderLearn()}}
+function ncG_pullX(v){if(game.found)return;game.pulledX=v;checkCoord()}
+function ncG_pullY(v){if(game.found)return;game.pulledY=v;checkCoord()}
+function checkCoord(){
+ if(game.pulledX===game.x&&game.pulledY===game.y){game.found=true;renderLearn();setTimeout(win,1100)}
+ else{if(game.pulledX&&game.pulledY)wrong++;renderLearn()}}
+
+function ncG_loopJump(){game.count++;if(game.count>=game.target){renderLearn();setTimeout(win,500)}else renderLearn()}
+function shadowGeom(sun){ // sun -1(左)..1(右)；影子向相反方向
+ const sx=170+sun*128, sy=58+62*sun*sun;
+ const end=170-sun*128; // 影子末端
+ return {sx:sx.toFixed(1),sy:sy.toFixed(1),cx:((170+end)/2).toFixed(1),rx:(Math.abs(end-170)/2+16).toFixed(1),end}}
+function shadowPos(e){const r=document.getElementById("ncShadowSvg").getBoundingClientRect();
+ return {x:(e.clientX-r.left)/r.width*340,y:(e.clientY-r.top)/r.height*270}}
+function shadowSet(sun){game.sun=Math.max(-1,Math.min(1,sun));const g=shadowGeom(game.sun);
+ const sg=document.getElementById("ncSunG"),sh=document.getElementById("ncTreeShadow");if(!sg||!sh)return;
+ sg.setAttribute("transform","translate("+g.sx+","+g.sy+")");
+ sh.setAttribute("cx",g.cx);sh.setAttribute("rx",g.rx);
+ const near=Math.abs(shadowGeom(game.sun).end-shadowGeom(-game.target).end)<26;
+ sh.setAttribute("fill",near?"rgba(42,157,74,.65)":"rgba(43,43,79,.55)");
+ const m=document.getElementById("ncShadowMsg");if(m&&!game.done)m.textContent=near?"✨ 就嚟重合！放手啦！":"👆 拖太陽，令影子去虛線位置"}
+function ncG_shadowDown(e){if(game.done)return;e.preventDefault();
+ try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+ game.dragging=true;const p=shadowPos(e);shadowSet((p.x-170)/128)}
+function ncG_shadowMove(e){if(!game.dragging||game.done)return;e.preventDefault();
+ const p=shadowPos(e);shadowSet((p.x-170)/128)}
+function ncG_shadowUp(e){if(!game.dragging||game.done)return;game.dragging=false;
+ const diff=Math.abs(shadowGeom(game.sun).end-shadowGeom(-game.target).end);
+ if(diff<26){game.done=true;shadowSet(-game.target);
+  const m=document.getElementById("ncShadowMsg");if(m)m.textContent="🎉 影子同指定位置重合啦！";
+  setTimeout(win,700)}
+ else{wrong++;game.shadowMsg="💪 未重合。提示："+game.hint;
+  const m=document.getElementById("ncShadowMsg");if(m)m.textContent=game.shadowMsg}}
+function ncG_pickChoice(ok){if(ok){setTimeout(win,300)}else{wrong++;renderLearn()}}
+function ncG_tapOrder(i){const it=game.items[i];
+ if(it===game.order[game.done.length]){game.done.push(it);renderLearn();
+  if(game.done.length>=game.order.length)setTimeout(win,600)}
+ else{wrong++;renderLearn()}}
+function ncG_tapAssembly(i){const it=game.items[i];
+ if(it===game.order[game.done]){game.done++;renderLearn();
+  if(game.done>=game.order.length)setTimeout(win,1300)}
+ else{wrong++;renderLearn()}}
+function ncG_addWater(){game.level++;renderLearn();
+ if(game.level===game.target)setTimeout(win,600);
+ else if(game.level>game.target){wrong++;game.level=0;setTimeout(renderGame,600)}}
+function ncG_pumpStart(e){e.preventDefault();if(!game||game.type!=="rocket"||game.popped||game.launched||game.pumping)return;
+ game.pumping=true;game.last=performance.now();
+ const btn=document.getElementById("ncPumpBtn");if(btn&&e.pointerId!==undefined){try{btn.setPointerCapture(e.pointerId)}catch(_){}}
+ const em=document.getElementById("ncRocketEmoji");if(em)em.className="rocketshake";
+ const tick=t=>{if(!game||!game.pumping)return;
+  const dt=Math.min(50,t-game.last);game.last=t;
+  game.pressure=Math.min(100,game.pressure+dt*0.055); // 約每秒 +55（加快）
+  const wob=game.pressure>game.zone[0]-12?Math.sin(t/45)*3:0; // 接近綠區指針震動
+  const f=document.getElementById("ncRocketFill");if(f)f.style.width=Math.max(0,Math.min(100,game.pressure+wob))+"%";
+  const m=document.getElementById("ncPumpMsg");
+  if(game.pressure>=90){pumpPop();return}
+  if(m)m.textContent=game.pressure<game.zone[0]?"🫧 打緊氣…仲未夠！":game.pressure<=game.zone[1]?"✅ 綠色區！而家放手發射！":"⚠️ 太多啦！就嚟爆！";
+  game.raf=requestAnimationFrame(tick)};
+ game.raf=requestAnimationFrame(tick)}
+function ncG_pumpStop(e){if(e)e.preventDefault();if(!game||game.type!=="rocket"||!game.pumping)return;
+ game.pumping=false;cancelAnimationFrame(game.raf);
+ const em=document.getElementById("ncRocketEmoji");if(em)em.className="";
+ const m=document.getElementById("ncPumpMsg"),btn=document.getElementById("ncPumpBtn");
+ if(game.pressure>=game.zone[0]&&game.pressure<=game.zone[1]){game.launched=true;
+  if(em)em.className="rocketlaunch";
+  if(m)m.textContent="🚀 發射成功！氣壓啱啱好！";
+  if(btn)btn.disabled=true;
+  setTimeout(win,1100)}
+ else if(game.pressure>game.zone[1]){wrong++;
+  if(m)m.textContent="😮 氣太多，差啲爆！放走啲氣再試。提示："+game.hint;
+  game.pressure=0;rerollZone();setTimeout(renderGame,900)}
+ else{if(m)m.textContent="💨 未夠氣，火箭飛唔起。再撳實打多啲！";
+  game.pressure=0;rerollZone();setTimeout(renderGame,900)}}
+function pumpPop(){game.pumping=false;game.popped=true;cancelAnimationFrame(game.raf);wrong++;
+ const em=document.getElementById("ncRocketEmoji");if(em){em.textContent="💥";em.className="rocketpop"}
+ const m=document.getElementById("ncPumpMsg");if(m)m.textContent="💥 砰！打太多氣爆咗！唔緊要，再試一次，綠色區就放手。";
+ const btn=document.getElementById("ncPumpBtn");if(btn)btn.disabled=true;
+ setTimeout(()=>{if(game&&game.type==="rocket"){game.pressure=0;game.popped=false;rerollZone();renderLearn()}},1400)}
+function rerollZone(){const zs=58+Math.floor(Math.random()*13);game.zone=[zs,zs+14]}
+// 電路接點：[電池+ , 燈泡左]、[燈泡底 , 電池-]
+const WIRE_TERMINALS=[[[104,104],[226,78]],[[262,138],[104,158]]];
+function wirePoint(e){const s=document.getElementById("ncWireSvg");if(!s)return[0,0];const r=s.getBoundingClientRect();
+ return[(e.clientX-r.left)/r.width*340,(e.clientY-r.top)/r.height*250]}
+function wireDist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function ncG_wireDown(e){if(!game||game.type!=="circuit"||game.lit)return;e.preventDefault();
+ const p=wirePoint(e),cur=WIRE_TERMINALS[game.stage];if(!cur)return;
+ const s=document.getElementById("ncWireSvg");if(s&&e.pointerId!==undefined){try{s.setPointerCapture(e.pointerId)}catch(_){}}
+ // 寬鬆吸附：喺任何一端 48 單位內開始都得
+ if(wireDist(p,cur[0])<=48){game.drawingFrom=0;game.drawing=[[...cur[0]]]}
+ else if(wireDist(p,cur[1])<=48){game.drawingFrom=1;game.drawing=[[...cur[1]]]}
+ else{game.wireMsg="👆 要由發光嘅點開始畫呀！撳實嗰點拖過去。";wrong++;renderLearn();return}
+ game.wireMsg="✏️ 拖緊…拖去另一邊發光嘅點！";
+ const m=document.getElementById("ncWireMsg");if(m)m.textContent=game.wireMsg;
+ const el=document.getElementById("ncWireDraw");if(el)el.setAttribute("points",game.drawing[0].join(","))}
+function ncG_wireMove(e){if(!game||game.type!=="circuit"||game.drawingFrom===null||game.lit)return;e.preventDefault();
+ const p=wirePoint(e),last=game.drawing[game.drawing.length-1];
+ if(!last||wireDist(p,last)>=5)game.drawing.push(p);
+ const el=document.getElementById("ncWireDraw");
+ if(el)el.setAttribute("points",game.drawing.map(q=>q[0].toFixed(0)+","+q[1].toFixed(0)).join(" "));
+ const cur=WIRE_TERMINALS[game.stage],target=cur[1-game.drawingFrom];
+ if(wireDist(p,target)<=34)wireComplete()} // 拖到附近自動吸啱，唔使精準放手
+function ncG_wireUp(e){if(!game||game.type!=="circuit"||game.drawingFrom===null||game.lit)return;e.preventDefault();
+ const p=wirePoint(e),cur=WIRE_TERMINALS[game.stage],target=cur[1-game.drawingFrom];
+ if(wireDist(p,target)<=52)wireComplete(); // 放手位置寬鬆判定
+ else{game.drawing=[];game.drawingFrom=null;wrong++;
+  game.wireMsg="🙈 未連到另一邊嘅點，線擦走咗，再拖過啦！";renderLearn()}}
+function wireComplete(){const cur=WIRE_TERMINALS[game.stage],target=cur[1-game.drawingFrom];
+ game.drawing.push([...target]);
+ game.wires.push(game.drawing);game.drawing=[];game.drawingFrom=null;game.stage++;
+ if(game.stage>=2){game.lit=true;game.wireMsg="";renderLearn();setTimeout(win,1500)}
+ else{game.wireMsg="✅ 第一條線連好！仲差一條，拖返轉頭完成一圈！";renderLearn()}}
+function ncG_wireClear(){if(!game||game.type!=="circuit")return;
+ game.drawing=[];game.drawingFrom=null;game.wireMsg="";renderLearn()}
+function ncG_pickSensor(i){const o=game.opts[game.stage][i];
+ if(o===game.correct[game.stage]){game.chosen.push(o);game.stage++;renderLearn()}
+ else{wrong++;renderLearn()}}
+function ncG_runSensor(){if(!game||game.running)return;game.running=true;game.sim=0;const g=game;renderLearn();
+ const iv=setInterval(()=>{if(game!==g||!game.running){clearInterval(iv);return}
+  game.sim+=4;
+  if(game.sim>=60){game.triggered=true;game.running=false;clearInterval(iv);renderLearn();setTimeout(win,1500)}
+  else renderLearn()},110)}
+
+window.ncG_robotStep=ncG_robotStep;window.ncG_robotGo=ncG_robotGo;window.ncG_pickItem=ncG_pickItem;window.ncG_pickPattern=ncG_pickPattern;window.ncG_pullX=ncG_pullX;window.ncG_pullY=ncG_pullY;window.ncG_loopJump=ncG_loopJump;window.ncG_shadowDown=ncG_shadowDown;window.ncG_shadowMove=ncG_shadowMove;window.ncG_shadowUp=ncG_shadowUp;window.ncG_pickChoice=ncG_pickChoice;window.ncG_tapOrder=ncG_tapOrder;window.ncG_tapAssembly=ncG_tapAssembly;window.ncG_addWater=ncG_addWater;window.ncG_pumpStart=ncG_pumpStart;window.ncG_pumpStop=ncG_pumpStop;window.ncG_pickSensor=ncG_pickSensor;window.ncG_runSensor=ncG_runSensor;window.ncG_wireDown=ncG_wireDown;window.ncG_wireMove=ncG_wireMove;window.ncG_wireUp=ncG_wireUp;window.ncG_wireClear=ncG_wireClear;
+
 /* ---------- 通告 ---------- */
 try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a64-publish-once")){ANNOUNCEMENTS.unshift({id:"a64-publish-once",date:"2026-12-20",title:"📮 同一件作品只發佈一次",body:"重複發佈唔會再計分同獎勵，排名只計一次。\n畫布作品免審核；上傳作品要等衰魚覆核。",titleEn:"📮 Each work publishes once",bodyEn:"Re-publishing earns no extra score or rewards; rankings count it once.\nCanvas works need no review; uploads wait for admin review."})}}catch(e){}
 try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a63-numcolor-move")){
@@ -15855,7 +16288,7 @@ var QUESTS=[
 {id:"draw",e:"🎨",zh:"畫一幅畫",en:"Draw a picture",line:"去繪畫工坊畫一幅，儲存就打勾！",lineEn:"Draw in the Drawing Studio and save it!",go:"draw"},
 {id:"code",e:"🤖",zh:"編程過一關",en:"Clear a coding level",line:"指揮機械人／海龜過一關啦！",lineEn:"Guide the robot or turtle through one level!",go:"code"},
 {id:"sci",e:"🔬",zh:"做科學實驗",en:"Do a science experiment",line:"揀一個實驗，寫低你觀察到咩。",lineEn:"Pick an experiment and note what you see.",go:"sci"},
-{id:"colour",e:"🔢",zh:"數字填色試幾格",en:"Try Color by Number",line:"揀顏色編號，滑動填幾格就得。",lineEn:"Pick a colour number and slide to fill a few cells.",go:"colour"},
+{id:"colour",e:"🔢",zh:"數字填色試幾格",en:"Try Color by Number",line:"撳一隻鎖住嘅色，玩小遊戲解鎖。",lineEn:"Tap a locked colour and play to unlock it.",go:"colour"},
 {id:"card",e:"🪪",zh:"換名片造型",en:"Style your card",line:"去帳戶・名片，換髮型衫褲鞋！",lineEn:"Open Account & Card and change your look!",go:"account"},
 {id:"sky",e:"🌌",zh:"睇魔幻星空",en:"Visit your starry sky",line:"睇下你嘅星座點亮到邊啦。",lineEn:"See how your constellations are lighting up.",go:"sky"},
 {id:"rank",e:"🏆",zh:"睇朋友排名",en:"See the rankings",line:"睇下朋友同自己排第幾。",lineEn:"Check where you and your friends rank.",go:"rank"},
@@ -16197,9 +16630,9 @@ detail:"1. 主頁清單有 8 個任務，逐個做。\n2. 每個領 🪙20（共
 detailEn:"1. Eight quests on Home — do them one by one.\n2. Each pays 🪙20 once (shared wallet); all 8 earn a 🪙100 graduation bonus.\n3. Things you already did are ticked automatically. Collapse the list, or dismiss it after graduation.",
 keywords:"newbie quest 新手 任務 獎勵 coins"},
 {e:"🔢",cats:["play"],hot:true,title:"數字填色點玩？",titleEn:"How to play Color by Number",
-line:"揀顏色編號，滑動填滿像素圖。",lineEn:"Pick a colour number and slide to fill.",
-detail:"1. 繪畫工坊撳「🔢 數字填色」（主頁都有入口）。\n2. 揀圖、揀顏色編號，滑動填色；填錯唔入，填完一隻色會打勾跳下一隻。\n3. 進度自動保存，首次完成有星塵。完成品可下載／分享，唔入作品簿同排名。",
-detailEn:"1. Tap Color by Number in the Drawing Studio (also on Home).\n2. Pick a picture and a colour number, then slide to fill. Wrong colours will not fill; a finished colour gets a tick.\n3. Progress saves automatically; first completion earns stardust. Download or share finished pictures — no album, no rankings.",
+line:"撳鎖住嘅色玩小遊戲解鎖，填滿像素圖。",lineEn:"Tap a locked colour, play to unlock, and fill.",
+detail:"1. 繪畫工坊撳「🔢 數字填色」（主頁都有入口）。\n2. 揀圖，顏色鎖住：撳一隻色玩編程／科學小遊戲（18 種），玩贏解鎖，滑動填色；填錯唔入。\n3. 進度自動保存，首次完成有星塵。完成品可下載／分享，唔入作品簿同排名。",
+detailEn:"1. Tap Color by Number in the Drawing Studio (also on Home).\n2. Pick a picture — colours are locked: tap one and play a coding/science mini-game (18 kinds) to unlock it, then slide to fill. Wrong colours will not fill; a finished colour gets a tick.\n3. Progress saves automatically; first completion earns stardust. Download or share finished pictures — no album, no rankings.",
 keywords:"color by number colouring 填色 像素"},
 {e:"🤖",cats:["play"],title:"編程五種玩法",titleEn:"Five ways to code",
 line:"機械人、海龜、音樂、動畫、小遊戲製作。",lineEn:"Robot, turtle, music, animation and game maker.",
