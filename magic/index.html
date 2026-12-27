@@ -895,7 +895,7 @@ const stickerIcon=(s,rem)=>s&&s.img?`<img src="${s.img}" alt="" aria-hidden="tru
 const WHATSAPP_GROUP_URL="https://chat.whatsapp.com/KVLCbhh4yfNAAnuh4xxehW";
 function whatsappGroupBtn(cls,label){return `<a class="btn ${cls||"wa"}" href="${WHATSAPP_GROUP_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">${label||"💬 開啟 WhatsApp 群組"}</a>`}
 const ANNOUNCEMENTS=[
-{"id":"a64-numcolor-learn","date":"2026-12-27","title":"🔢 數字填色加學習模式","titleEn":"🔢 Color by Number learns","body":"🧠 數字填色加「學習模式」：答啱數學／英文題，先解鎖一隻色嚟填。\n🎨「輕鬆模式」照舊，細個小朋友照玩。","bodyEn":"🧠 Color by Number gains Learning Mode: answer a maths or English question to unlock each colour.\n🎨 Relax Mode stays as before for younger kids."},
+{"id":"a64-numcolor-learn","date":"2026-12-27","title":"🔢 數字填色加學習模式","titleEn":"🔢 Color by Number learns","body":"🧠 數字填色加「學習模式」：答啱編程／科學題，先解鎖一隻色嚟填。\n🎨「輕鬆模式」照舊，細個小朋友照玩。","bodyEn":"🧠 Color by Number gains Learning Mode: answer a coding or science question to unlock each colour.\n🎨 Relax Mode stays as before for younger kids."},
 {"id":"a63-tech-edu-trio","date":"2026-12-27","title":"🛠️ 科技教育三科齊集魔法島","titleEn":"🛠️ Technology Education trio on Magic Island","body":"🛠️ 主頁加咗「設計與科技」同「科技與生活」，各 60 題小挑戰。\n💻「電腦知識」加咗人工智能單元 12 題，而家共 72 題。\n🎁 第一次答啱有獎勵。","bodyEn":"🛠️ Design and Technology and Technology and Living are on the home page, 60 challenges each.\n💻 Computer Know-how gains a 12-question AI unit — 72 in total.\n🎁 First correct try earns rewards."},
 {"id":"a62-ict-knowhow","date":"2026-12-27","title":"💻 電腦知識嚟到魔法島","titleEn":"💻 Computer Know-how lands on Magic Island","body":"💻 主頁加咗「電腦知識」：硬件、網絡、安全、辦公室小知識，60 題小挑戰。\n🎁 第一次答啱有獎勵，慢慢玩。","bodyEn":"💻 Computer Know-how is on the home page: hardware, internet, safety and office basics, 60 challenges.\n🎁 First correct try earns rewards."},
 {"id":"a61-v7-portrait-outfits-shoes","date":"2026-12-19","title":"⭐⭐ 新人像＋14 套新衫＋鞋子","titleEn":"⭐⭐ New portrait, 14 outfits, shoes","body":"✨ 新名片人像：12 款面形、18 款髮型，仲有表情同腮紅。去「更多 → 帳戶・名片 → 修改名片」試，舊收藏保留。\n👕 商店 14 套新衫：9 套用金幣、5 套用星塵。\n👟 新鞋子：星星小白鞋免費，另有 11 款喺商店買，買咗去修改名片著。","bodyEn":"✨ New card portrait: 12 face shapes, 18 hairstyles, plus expressions and blush. Try it in More → Account & Card → Edit card. Old collection kept.\n👕 14 new outfits in the Shop: 9 for coins, 5 for stardust.\n👟 New shoes: Star Sneakers are free, 11 more in the Shop — equip them in Edit card."},
@@ -15459,7 +15459,7 @@ function renderGallery(){const a=me();if(!a)return;
 const list=PICS.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
 const doneCount=PICS.filter(p=>progOf(a,p).done).length;
 $("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+ncLearnToggleHTML()+
-'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("學習模式：答啱數學／英文題解鎖顏色再填；輕鬆模式照舊直接填。進度自動保存；首次完成有星塵。完成品可下載同分享，唔會入作品簿。","Learning Mode: answer maths/English questions to unlock colours. Relax Mode: fill straight away. Progress saves automatically; first completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("學習模式：答啱編程／科學題解鎖顏色再填；輕鬆模式照舊直接填。進度自動保存；首次完成有星塵。完成品可下載同分享，唔會入作品簿。","Learning Mode: answer coding/science questions to unlock colours. Relax Mode: fill straight away. Progress saves automatically; first completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
 '<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"],["expert","👑 "+L("專家","Expert")+" 28×28"]]
 .map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
 '<div class="nc-filters">'+[["all",L("全部分類","All categories")]].concat(Object.keys(CATS).map(k=>[k,L(CATS[k].zh,CATS[k].en)]))
@@ -15626,32 +15626,55 @@ function ncLearnToggleHTML(){return '<div class="nc-modes" role="tablist">'+
 '<button type="button" class="'+(!NC.learn?"on":"")+'" onclick="ncSetLearn(false)">🎨 '+L("輕鬆模式：直接填","Relax: fill straight away")+'</button></div>'}
 window.ncSetLearn=function(v){NC.learn=!!v;NC.quiz=null;
 if(NC.view==="game"&&NC.pic)renderGame();else renderGallery()};
-const NC_WORDS=[["蘋果","apple"],["香蕉","banana"],["貓","cat"],["狗","dog"],["魚","fish"],["鳥","bird"],["花","flower"],["樹","tree"],["太陽","sun"],["月亮","moon"],["星星","star"],["書","book"],["學校","school"],["朋友","friend"],["快樂","happy"],["大","big"],["小","small"],["快","fast"],["慢","slow"],["水","water"],["牛奶","milk"],["麵包","bread"],["紅色","red"],["藍色","blue"],["綠色","green"],["黃色","yellow"],["圓形","circle"],["三角形","triangle"],["正方形","square"],["心形","heart"]];
 function ncShuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+/* 題型：編程邏輯／科學實驗交替，數學只作輔助計算（Yu：協助編程同科學實驗，唔加文科） */
+const NC_SCI=[
+["科學實驗・變量","Science・Variables","做實驗比較邊種紙橋承重最勁，邊樣嘢應該保持一樣？","Testing which paper bridge is strongest — what should stay the same?",["紙橋嘅長度同闊度","The bridge length and width"],["紙橋嘅顏色","The bridge colour"],["邊個嚟睇","Who watches"],["做實驗嘅日子","The day of the test"],"公平測試只改變一個變量，其他條件保持一樣。","In a fair test, change one variable and keep the rest the same."],
+["科學實驗・觀察","Science・Observation","邊句係「觀察」唔係「猜測」？","Which sentence is an observation, not a guess?",["冰塊溶咗，杯水變凍","The ice melted and the water got colder"],["冰塊鍾意凍","Ice likes being cold"],["杯水想變暖","The water wants to warm up"],["冰塊會飛","The ice will fly"],"觀察係用感官見到／量度到嘅事實。","An observation is something you see or measure."],
+["科學實驗・預測","Science・Prediction","做實驗之前先估結果，叫做咩？","Guessing the result before an experiment is called…",["預測","A prediction"],["結論","A conclusion"],["材料","Materials"],["記錄","A record"],"先預測，再做實驗驗證。","Predict first, then test it."],
+["科學實驗・安全","Science・Safety","做需要加熱嘅實驗，最重要係咩？","For an experiment with heating, the most important thing is…",["有大人陪同","An adult with you"],["跑快啲","Running fast"],["熄晒燈","Turning lights off"],["唔戴眼鏡","No eye protection"],"加熱實驗要大人陪同，唔好自己試。","Heating experiments need an adult."],
+["科學實驗・浮沉","Science・Floating","邊樣嘢放落水最可能浮起？","Which is most likely to float in water?",["木塞","A cork"],["鐵釘","An iron nail"],["石頭","A stone"],["硬幣","A coin"],"木塞密度比水細，所以浮起。","Cork is less dense than water, so it floats."],
+["科學實驗・磁鐵","Science・Magnets","磁鐵可以吸起邊樣嘢？","A magnet can pick up…",["鐵回形針","An iron paperclip"],["木鉛筆","A wooden pencil"],["橡皮擦","An eraser"],["紙張","Paper"],"磁鐵吸鐵、鎳等磁性金屬。","Magnets attract iron and similar metals."],
+["科學實驗・狀態","Science・States","水加熱變成水蒸氣，係咩變化？","Water heated into steam is…",["蒸發","Evaporation"],["凝固","Freezing"],["溶解","Dissolving"],["沉澱","Settling"],"液體受熱變氣體叫蒸發。","Liquid turning to gas when heated is evaporation."],
+["科學實驗・電路","Science・Circuits","要令燈泡著，電路必須點？","For a bulb to light, the circuit must be…",["完整閉合","Complete and closed"],["斷開一邊","Broken on one side"],["冇電池","Without a battery"],["只有一條線","Only one wire"],"電流要行完整個圈先做到功。","Current must flow around a complete loop."],
+["科學實驗・植物","Science・Plants","植物生長最需要邊三樣？","Plants need these three most to grow:",["陽光、水、空氣","Sunlight, water, air"],["糖、鹽、油","Sugar, salt, oil"],["音樂、電視、玩具","Music, TV, toys"],["冰、火、煙","Ice, fire, smoke"],"植物用陽光、水同空氣製造食物。","Plants make food from sunlight, water and air."],
+["科學實驗・記錄","Science・Recording","做完實驗點解要寫低結果？","Why record results after an experiment?",["方便比較同得出結論","To compare and draw conclusions"],["浪費時間","To waste time"],["令實驗變快","To speed it up"],["唔使再做","So you never repeat it"],"記錄幫我哋比較數據、搵規律。","Records help us compare data and find patterns."],
+["科學實驗・溶解","Science・Dissolving","邊樣嘢可以溶解喺水入面？","Which dissolves in water?",["糖","Sugar"],["沙","Sand"],["油","Oil"],["木屑","Wood shavings"],"糖溶於水，沙同油唔溶。","Sugar dissolves in water; sand and oil do not."],
+["科學實驗・影子","Science・Shadows","影子係點形成嘅？","How is a shadow formed?",["物件擋住光線","An object blocks light"],["物件發光","An object glows"],["風吹出嚟","Wind blows it"],["聲音造成","Sound makes it"],"光直線行，俾物件擋住就形成影子。","Light travels straight; a blocked path makes a shadow."]];
 function makeNcQuiz(c){const a=me();const grade=Math.min(6,Math.max(1,(a&&a.grade)||3));
-const useEnglish=(c+NC.unlocked.size)%2===1;
-if(useEnglish){const idx=Math.floor(Math.random()*NC_WORDS.length);const w=NC_WORDS[idx];
-const others=ncShuffle(NC_WORDS.filter((_,i)=>i!==idx)).slice(0,3).map(x=>x[1]);
-return{skill:L("英文詞彙","English words"),q:L("「"+w[0]+"」嘅英文係邊個？","Which is the English word for 「"+w[0]+"」?"),
-opts:ncShuffle([w[1]].concat(others)),ans:w[1],
-hint:L("提示：英文係 "+w[1][0].toUpperCase()+" 開頭，有 "+w[1].length+" 個字母。","Hint: it starts with "+w[1][0].toUpperCase()+" and has "+w[1].length+" letters.")}}
-let x,y,op,ans,skill;
 const R=n=>Math.floor(Math.random()*n);
-if(grade<=2){op=Math.random()<0.5?"+":"−";x=2+R(grade===1?9:40);y=1+R(op==="+"?9:Math.min(x-1,20));ans=op==="+"?x+y:x-y;skill=L("加減法","Addition & subtraction")}
-else if(grade<=4){const r=Math.random();
-if(r<0.4){op="×";x=2+R(8);y=2+R(8);ans=x*y;skill=L("乘法","Multiplication")}
-else if(r<0.7){y=2+R(8);ans=2+R(8);x=y*ans;op="÷";skill=L("除法","Division")}
-else{op=Math.random()<0.5?"+":"−";x=15+R(80);y=5+R(50);if(op==="−"&&y>x)[x,y]=[y,x];ans=op==="+"?x+y:x-y;skill=L("加減法","Addition & subtraction")}}
-else{const r=Math.random();
-if(r<0.35){op="×";x=6+R(40);y=3+R(8);ans=x*y;skill=L("乘法","Multiplication")}
-else if(r<0.65){y=3+R(10);ans=6+R(30);x=y*ans;op="÷";skill=L("除法","Division")}
-else{const f=[["1/2","0.5"],["1/4","0.25"],["3/4","0.75"],["1/5","0.2"],["2/5","0.4"],["1/10","0.1"]][R(6)];
-return{skill:L("分數與小數","Fractions & decimals"),q:L(f[0]+" 寫成小數係幾多？","What is "+f[0]+" as a decimal?"),
-opts:ncShuffle([f[1],"0.05","1.5","0.9"].filter((v,i,arr)=>arr.indexOf(v)===i).concat(["2.5"]).slice(0,4)),ans:f[1],
-hint:L("提示：用分子除以分母諗下。","Hint: divide the top number by the bottom number.")}}}
-const ds=new Set([ans]);while(ds.size<4){const d=ans+[1,-1,2,-2,10,-10,R(9)+1][R(7)];if(d>=0)ds.add(d)}
-return{skill,q:x+" "+op+" "+y+" = ?",opts:ncShuffle([...ds].map(String)),ans:String(ans),
-hint:L("提示：慢慢數，或者拆開計，唔使急。","Hint: count slowly or break it into parts.")}}
+const kind=(c+NC.unlocked.size)%3; /* 0編程 1科學 2編程/數學輔助 */
+function numQuiz(skill,q,ans,hint){const ds=new Set([ans]);while(ds.size<4){const d=ans+[1,-1,2,-2,3,-3][R(6)];if(d>=0)ds.add(d)}
+return{skill,q,opts:ncShuffle([...ds].map(String)),ans:String(ans),hint}}
+if(kind===1){const t=NC_SCI[R(NC_SCI.length)];
+const opts=ncShuffle(t.slice(4,8).map(o=>L(o[0],o[1])));
+return{skill:L(t[0],t[1]),q:L(t[2],t[3]),opts,ans:L(t[4][0],t[4][1]),hint:L(t[8],t[9])}}
+const sub=R(6);
+if(sub===0){const step=2+R(2),start=1+R(4);const seq=[0,1,2,3].map(i=>start+step*i);
+return numQuiz(L("編程・規律","Coding・Patterns"),L("機械人每步加 "+step+"："+seq.join("、")+"、？ 下一個係幾多？","Robot adds "+step+" each step: "+seq.join(", ")+", ? What is next?"),
+start+step*4,L("提示：每次加同一個數。","Hint: add the same number each time."))}
+if(sub===1){const times=2+R(3),per=2+R(2);
+return numQuiz(L("編程・迴圈","Coding・Loops"),L("程式「重複 "+times+" 次：向前行 "+per+" 格」，機械人共行幾多格？","Program: repeat "+times+" times: move "+per+" steps. How many steps in total?"),
+times*per,L("提示：重複次數 × 每次格數。","Hint: repeats × steps each time."))}
+if(sub===2){const x=1+R(4),y=1+R(4),dx=1+R(2),dy=R(2);
+return{skill:L("編程・座標","Coding・Coordinates"),
+q:L("海龜喺 ("+x+","+y+")，向右行 "+dx+" 格、向上行 "+dy+" 格，去到邊？","Turtle at ("+x+","+y+") moves right "+dx+" and up "+dy+". Where is it?"),
+opts:ncShuffle([...new Set(["("+(x+dx)+","+(y+dy)+")","("+(x+dx+1)+","+(y+dy)+")","("+(x+dx)+","+(y+dy+1)+")","("+x+","+y+")","("+(x+dx-1)+","+(y+dy)+")"])].slice(0,4)),
+ans:"("+(x+dx)+","+(y+dy)+")",hint:L("提示：右行加 x，上行加 y。","Hint: right adds to x, up adds to y.")}}
+if(sub===3){const dirs=[L("北","North"),L("東","East"),L("南","South"),L("西","West")];const d0=R(4),turn=1+R(3);
+return{skill:L("編程・方向","Coding・Directions"),
+q:L("機械人面向"+dirs[d0]+"，向右轉 "+(turn*90)+" 度，面向邊？","Robot faces "+dirs[d0]+" and turns right "+(turn*90)+"°. Which way now?"),
+opts:ncShuffle(dirs.slice()),ans:dirs[(d0+turn)%4],
+hint:L("提示：右轉90度順序係北→東→南→西。","Hint: right turns go North→East→South→West.")}}
+if(sub===4){const w=3+R(4),h=3+R(3);
+return numQuiz(L("編程・像素格","Coding・Pixels"),L("像素圖闊 "+w+" 格、高 "+h+" 格，成幅圖有幾多格？","A pixel picture is "+w+" wide and "+h+" tall. How many cells?"),
+w*h,L("提示：闊 × 高。","Hint: width × height."))}
+const score=[35,45,55,65,75,85][R(6)];
+return{skill:L("編程・條件判斷","Coding・Conditions"),
+q:L("程式寫：「如果分數 >= 60，顯示『過關』，否則顯示『再試』」。分數係 "+score+"，顯示咩？","Program: if score >= 60 show “Pass”, else show “Try again”. Score is "+score+". What shows?"),
+opts:ncShuffle([L("過關","Pass"),L("再試","Try again"),L("錯誤","Error"),L("冇顯示","Nothing")]),
+ans:score>=60?L("過關","Pass"):L("再試","Try again"),
+hint:L("提示：比較分數同 60 邊個大。","Hint: compare the score with 60.")}}
 function renderQuiz(){const el=document.querySelector("#ncQuiz");if(!el)return;
 if(!NC.learn||!NC.quiz){el.innerHTML="";return}
 const q=NC.quiz;
