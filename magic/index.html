@@ -15140,6 +15140,18 @@ for(let y=0;y<g.h;y++)for(let x=0;x<g.w;x++){let inside=false;
 for(let i=0,j=9;i<10;j=i++){const xi=pts[i][0],yi=pts[i][1],xj=pts[j][0],yj=pts[j][1];
 if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}
 if(inside)set(g,x,y,c)}}
+const DIG47={"2":[".##.","#..#","...#","..#.",".#..","#...","####"],
+"0":[".##.","#..#","#..#","#..#","#..#","#..#",".##."],
+"7":["####","...#","..#.","..#.",".#..",".#..",".#.."]};
+const DIG35={"2":["##.","..#",".#.","#..","###"],
+"0":["###","#.#","#.#","#.#","###"],
+"7":["###","..#",".#.",".#.",".#."]};
+function drawTextMulti(g,str,x,y,font,cols){let cx=x;[...str].forEach((ch,k)=>{const bm=font[ch];
+bm.forEach((row,j)=>{[...row].forEach((v,i)=>{if(v==="#")set(g,cx+i,y+j,cols[k%cols.length])})});cx+=bm[0].length+1})}
+function firework(g,cx,cy,R,c1,c2,cDot){for(let i=0;i<12;i++){const a=i*Math.PI/6;
+line(g,cx,cy,cx+Math.cos(a)*R,cy+Math.sin(a)*R,i%2?c2:c1,0);
+set(g,cx+Math.cos(a)*(R+1),cy+Math.sin(a)*(R+1),cDot)}
+ell(g,cx,cy,1.1,1.1,cDot)}
 const PICS=[
 {id:"nc_star",zh:"閃閃星星",en:"Shiny Star",diff:"easy",cat:"magic",grades:"小一至小二",pal:["#ffd93b","#ff9f1c","#fff3b0","#7b5ea7"],bg:"#2b2a6b",make(){const g=grid(12,12);
 starShape(g,5.5,5.8,5.6,2.6,1);starShape(g,5.5,5.8,3.9,1.9,3);
@@ -15380,8 +15392,96 @@ rect(g,4,24,20,4,10);rect(g,4,24,20,1,3);[6,10,14,18,22].forEach(x=>ell(g,x,26,1
 [[8,23],[13,22.4],[18,23],[11,24],[16,24]].forEach(p=>ell(g,p[0],p[1],1.6,1.1,3));
 [[7,22.6],[14,21.6],[21,22.6]].forEach((p,i)=>starShape(g,p[0],p[1],1.6,0.7,[8,12,9][i]));
 rect(g,12.6,25,2.8,2,8);set(g,14,26,3);
-[[2,14],[25,17],[3,20]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,11));return g}}
-
+[[2,14],[25,17],[3,20]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,11));return g}},
+{ny27:true,id:"nc_ny27_balloons",zh:"新年氣球",en:"New Year Balloons",diff:"easy",cat:"festival",grades:"小一至小二",pal:["#e63946","#4cc9f0","#ffd93b","#ff6b9d","#ffffff"],bg:"#e0fbfc",make(){const g=grid(12,12);
+ell(g,2.8,3.4,2.4,2.9,1);ell(g,9.2,3.4,2.4,2.9,2);ell(g,6,7,2.5,2.9,3);
+ell(g,1.9,2.4,0.7,1.2,5);ell(g,8.3,2.4,0.7,1.2,5);ell(g,5.1,6,0.8,1.3,5);
+tri(g,2.2,6.4,3.4,6.4,2.8,7.4,1);tri(g,8.6,6.4,9.8,6.4,9.2,7.4,2);tri(g,5.4,10,6.6,10,6,11,3);
+line(g,2.8,7.2,5.4,11.6,4,0);line(g,9.2,7.2,6.6,11.6,4,0);
+[[0,9],[11,9],[1,0],[10,0]].forEach((p,i)=>set(g,p[0],p[1],[4,1][i%2]));return g}},
+{ny27:true,id:"nc_ny27_partyhat",zh:"派對帽",en:"Party Hat",diff:"easy",cat:"festival",grades:"小一至小二",pal:["#9b5de5","#ffd93b","#ff6b9d","#4cc9f0","#ffffff"],bg:"#fff0f6",make(){const g=grid(12,12);
+tri(g,6,1.4,2.2,9.4,9.8,9.4,1);
+line(g,4.9,3.6,7.1,3.6,3,0);line(g,4.1,5.6,7.9,5.6,2,0);line(g,3.3,7.6,8.7,7.6,4,0);
+[[6,4.6],[4.8,6.6],[7.2,6.6],[6,8.6]].forEach(p=>set(g,p[0],p[1],5));
+starShape(g,6,1.2,1.9,0.9,2);
+ell(g,6,10,4.2,1.3,3);
+[[0,2],[11,3],[1,7],[10,8],[0,11],[11,11]].forEach((p,i)=>set(g,p[0],p[1],[2,4,3][i%3]));return g}},
+{ny27:true,id:"nc_ny27_firework",zh:"大煙花",en:"Big Firework",diff:"med",cat:"festival",grades:"小三至小四",pal:["#e63946","#ff9f1c","#ffd93b","#4cc9f0","#f15bb5","#ffffff","#3a3a6b"],bg:"#14143d",make(){const g=grid(16,16);
+firework(g,8,6.4,4.8,1,2,6);
+firework(g,2.6,2.6,1.8,4,5,3);
+firework(g,13.4,3,1.6,5,4,3);
+rect(g,0,13,4,3,7);rect(g,5,12,4,4,7);rect(g,10,13,3,3,7);rect(g,13,12,3,4,7);
+[[1,14],[6,13],[7,15],[11,14],[14,13],[2,15]].forEach(p=>set(g,p[0],p[1],3));
+[[0,8],[15,9],[4,11],[12,10]].forEach(p=>set(g,p[0],p[1],6));return g}},
+{ny27:true,id:"nc_ny27_clock",zh:"倒數時鐘",en:"Countdown Clock",diff:"med",cat:"festival",grades:"小三至小四",pal:["#ffffff","#22223b","#e63946","#ffd93b","#4cc9f0","#ff6b9d"],bg:"#2b2a6b",make(){const g=grid(16,16);
+ell(g,3.4,2.6,2,1.6,4);ell(g,12.6,2.6,2,1.6,4);
+ell(g,8,8.4,6.4,6.4,4);ell(g,8,8.4,5.4,5.4,1);
+[[8,3.6],[8,13.2],[3.2,8.4],[12.8,8.4]].forEach(p=>ell(g,p[0],p[1],0.8,0.8,2));
+[[5.2,4.8],[10.8,4.8],[5.2,12],[10.8,12]].forEach(p=>set(g,p[0],p[1],5));
+line(g,8,8.4,8,4.4,3,0);line(g,8,8.4,6.2,5.6,2,0);
+ell(g,8,8.4,1,1,3);
+starShape(g,1.6,12.6,1.5,0.7,4);starShape(g,14.4,12.6,1.5,0.7,6);
+[[1,6],[14,6],[2,14],[13,14]].forEach((p,i)=>set(g,p[0],p[1],[5,6][i%2]));return g}},
+{ny27:true,id:"nc_ny27_2027",zh:"2027大字",en:"2027",diff:"hard",cat:"festival",grades:"小四至小六",pal:["#ffd93b","#ff6b9d","#4cc9f0","#2a9d4a","#ffffff","#e63946"],bg:"#14143d",make(){const g=grid(20,20);
+line(g,0,1,19,1,5,0);
+for(let i=0;i<6;i++){const x=1+i*3.2;tri(g,x-1.2,1.4,x+1.2,1.4,x,4,[2,3,1,4][i%4])}
+drawTextMulti(g,"2027",0,6,DIG47,[1,2,3,4]);
+rect(g,2,15,16,2,6);tri(g,2,15,0,16,2,17,6);tri(g,17,15,19,16,17,17,6);
+starShape(g,9.5,15.6,1.4,0.6,1);
+[[1,5],[18,5],[3,18],[16,18],[9,19]].forEach((p,i)=>set(g,p[0],p[1],[1,2,3,4,5][i%5]));
+starShape(g,1.6,12,1.3,0.6,5);starShape(g,18.4,12,1.3,0.6,5);return g}},
+{ny27:true,id:"nc_ny27_partycat",zh:"派對小貓",en:"Party Cat",diff:"hard",cat:"festival",grades:"小四至小六",pal:["#ffa62b","#fff3e0","#22223b","#ff6b9d","#9b5de5","#ffd93b","#4cc9f0"],bg:"#fff4e0",make(){const g=grid(20,20);
+tri(g,2,8,3,3,7,6,1);tri(g,13,8,12,3,8,6,1);
+tri(g,3.4,6.4,3.8,4.4,5.6,5.8,4);tri(g,11.6,6.4,11.2,4.4,9.4,5.8,4);
+ell(g,7.5,10.5,6,5.8,1);ell(g,7.5,13.2,3.4,2.8,2);
+ell(g,5,10,1,1.4,3);ell(g,10,10,1,1.4,3);set(g,7,12,4);set(g,8,12,4);
+line(g,1,12,4,12,3,0);line(g,14,12,11,12,3,0);
+rect(g,5,16,6,1,5);starShape(g,7.5,17.6,1.5,0.7,6);
+tri(g,8.6,5.6,12.4,0.4,14.6,6.2,5);
+line(g,10.6,3.2,13.4,3.6,6,0);line(g,9.6,4.8,14,5.2,7,0);
+starShape(g,12.6,0.8,1.7,0.8,6);
+ell(g,16.9,11.4,2.1,2.7,7);ell(g,16.1,10.4,0.7,1.2,2);
+line(g,16.9,14.2,15.6,17.4,5,0);
+[[1,2],[18,4],[2,17],[18,17],[16,7]].forEach((p,i)=>set(g,p[0],p[1],[4,6,7,4,6][i%5]));return g}},
+{ny27:true,id:"nc_ny27_harbour",zh:"海港煙花2027",en:"Harbour Fireworks 2027",diff:"expert",cat:"festival",grades:"小五至小六",pal:["#e63946","#ff9f1c","#ffd93b","#2a9d4a","#4cc9f0","#9b5de5","#f15bb5","#22223b","#3a3a6b","#ffffff","#ffe66d","#2a6fb5"],bg:"#14143d",make(){const g=grid(28,28);
+firework(g,6,5.4,4.2,1,2,10);
+firework(g,14.6,3.8,3,7,5,11);
+firework(g,10.4,10,2.4,4,6,10);
+ring(g,22,11,5.6,5,0.55);
+for(let i=0;i<8;i++){const a=i*Math.PI/4;
+line(g,22,11,22+Math.cos(a)*5.4,11+Math.sin(a)*5.4,9,0);
+ell(g,22+Math.cos(a)*5.6,11+Math.sin(a)*5.6,1,1,[1,3,7,4][i%4])}
+ell(g,22,11,1.2,1.2,3);
+line(g,19,16.4,22,11,9,0);line(g,25,16.4,22,11,9,0);
+rect(g,0,16,5,9,9);rect(g,6,13,5,12,8);rect(g,12,17,4,8,9);
+for(let b=0;b<3;b++){const bx=[1,7,13][b];for(let y=0;y<4;y++)for(let x=0;x<2;x++)
+if((x+y+b)%3!==0)rect(g,bx+x*2,18+y*2-(b===1?3:0),1,1,(x+y)%2?3:5)}
+rect(g,2,18.6,15,6.4,8);
+rect(g,2,18.6,15,1,3);rect(g,2,24,15,1,3);
+drawTextMulti(g,"2027",3,19.6,DIG35,[3,7,5,4]);
+rect(g,0,25,28,3,12);
+[2,6,11,16,21,25].forEach((x,i)=>{line(g,x,25.6,x+2,25.6,[1,3,5,7][i%4],0);
+line(g,x+1,26.8,x+3,26.8,10,0)});
+[[18,2],[26,3],[3,12]].forEach(p=>starShape(g,p[0],p[1],1.3,0.6,11));return g}},
+{ny27:true,id:"nc_ny27_party",zh:"倒數派對",en:"Countdown Party",diff:"expert",cat:"festival",grades:"小五至小六",pal:["#ffffff","#22223b","#e63946","#ffd93b","#ff6b9d","#4cc9f0","#9b5de5","#2a9d4a","#8a5a33","#f15bb5"],bg:"#2b2a6b",make(){const g=grid(28,28);
+line(g,0,0.6,13,3.4,1,0);line(g,27,0.6,14,3.4,1,0);
+for(let i=0;i<4;i++){const x=2.4+i*3,y=1.2+i*0.55;tri(g,x-1.3,y,x+1.3,y,x,y+2.6,[5,6,4,8][i%4])}
+for(let i=0;i<4;i++){const x=24.6-i*3,y=1.2+i*0.55;tri(g,x-1.3,y,x+1.3,y,x,y+2.6,[6,5,8,4][i%4])}
+ell(g,13.5,9.4,6,6,4);ell(g,13.5,9.4,5,5,1);
+[[13.5,5.4],[13.5,13.4],[9.5,9.4],[17.5,9.4]].forEach(p=>ell(g,p[0],p[1],0.8,0.8,2));
+line(g,13.5,9.4,13.5,6,3,0);line(g,13.5,9.4,11.6,7,2,0);
+ell(g,13.5,9.4,1,1,3);
+ell(g,3.4,9,2.7,3.4,5);ell(g,2.6,7.8,0.8,1.4,1);
+ell(g,23.6,9,2.7,3.4,6);ell(g,22.8,7.8,0.8,1.4,1);
+line(g,3.4,12.4,5,16,7,0);line(g,23.6,12.4,22,16,7,0);
+rect(g,4,23,20,1.4,9);rect(g,5,24.4,2,3.6,9);rect(g,20,24.4,2,3.6,9);
+rect(g,8,20,11,3,10);rect(g,8,20,11,1,1);
+rect(g,9.6,17.4,7.8,2.6,5);rect(g,9.6,17.4,7.8,1,1);
+[11,13.5,16].forEach(x=>{rect(g,x,15.4,1,2,6);ell(g,x+0.4,14.6,0.8,1,4)});
+starShape(g,13.5,21.4,1.5,0.7,4);
+rect(g,4.6,20.4,3.4,2.6,7);rect(g,6,20.4,1,2.6,4);rect(g,4.6,21.4,3.4,1,4);
+rect(g,19.4,20.4,3.4,2.6,8);rect(g,20.8,20.4,1,2.6,4);rect(g,19.4,21.4,3.4,1,4);
+[[1,15],[26,15],[6,16],[21,16],[13,26]].forEach((p,i)=>set(g,p[0],p[1],[4,5,6,3,10][i%5]));return g}}
 ];
 PICS.forEach(p=>{p.g=p.make();p.total=p.g.cells.filter(c=>c>0).length;
 p.counts={};p.g.cells.forEach(c=>{if(c>0)p.counts[c]=(p.counts[c]||0)+1})});
@@ -15399,6 +15499,21 @@ s[p.id].filled.forEach(i=>{const c=p.g.cells[i];if(c&&!s[p.id].unlocked.includes
 return s[p.id]}
 function ncUnlocked(a,p,c){return progOf(a,p).unlocked.includes(c)}
 const pctOf=(a,p)=>Math.round(progOf(a,p).filled.length/p.total*100);
+/* 🎆 2027新年版保留規則（Yu 2026-12-30 批准）：1月3日23:59前畫過任何一幅
+（填過≥1格或解鎖過≥1隻色）→ 成套8幅永久保留；冇畫過 → 之後唔再顯示。
+已開始／已完成進度永遠唔刪；衰魚不受限。 */
+const NY27_CUTOFF=new Date("2027-01-03T23:59:59+08:00").getTime();
+const NY27_IDS=PICS.filter(p=>p.ny27).map(p=>p.id);
+function ny27HasProgress(a){if(!a||!a.numColor||typeof a.numColor!=="object")return false;
+return NY27_IDS.some(id=>{const pr=a.numColor[id];if(!pr||typeof pr!=="object")return false;
+return (Array.isArray(pr.filled)&&pr.filled.length>0)||(Array.isArray(pr.unlocked)&&pr.unlocked.length>0)||
+(Array.isArray(pr.learnRewarded)&&pr.learnRewarded.length>0)||!!pr.done||!!pr.rewarded})}
+function ny27Visible(a,now){now=(now==null?Date.now():now);
+if(now<=NY27_CUTOFF)return true;
+if(a&&a.name==="衰魚")return true;
+return ny27HasProgress(a)}
+function visiblePics(a,now){const show=ny27Visible(a,now);return PICS.filter(p=>!p.ny27||show)}
+window.__ncNy27={cutoff:NY27_CUTOFF,ids:NY27_IDS,hasProgress:ny27HasProgress,visible:ny27Visible,visiblePics:visiblePics};
 /* ---------- 畫圖工具 ---------- */
 function drawPic(cv,p,filledSet,opts){opts=opts||{};const cell=opts.cell||24;
 cv.width=p.g.w*cell;cv.height=p.g.h*cell;const ctx=cv.getContext("2d");
@@ -15464,10 +15579,14 @@ if(drawEntry)drawEntry.addEventListener("click",()=>{NC.view="free"},{once:true}
 }catch(e){}};
 /* ---------- 圖庫 ---------- */
 function renderGallery(){const a=me();if(!a)return;
-const list=PICS.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
-const doneCount=PICS.filter(p=>progOf(a,p).done).length;
+const visPics=visiblePics(a);
+const list=visPics.filter(p=>(NC.filter==="all"||p.diff===NC.filter)&&(NC.catFilter==="all"||p.cat===NC.catFilter));
+const doneCount=visPics.filter(p=>progOf(a,p).done).length;
+const ny27Note=ny27Visible(a)?(Date.now()<=NY27_CUTOFF?
+'<p class="bold" style="background:#fff7d6;border:3px dashed #ff9f1c;border-radius:14px;padding:10px 12px;text-align:center">🎆 '+L("新年版8幅新圖：1月3日前畫過任何一幅，成套保留俾你；冇畫過，1月3日後就冇啦。","8 New Year pictures: colour any one by 3 Jan and the whole set stays yours; untouched ones go after 3 Jan.")+'</p>':
+'<p class="bold" style="background:#fff7d6;border:3px dashed #ff9f1c;border-radius:14px;padding:10px 12px;text-align:center">🎆 '+L("新年版8幅已保留俾你，慢慢畫。","Your 8 New Year pictures are kept — take your time.")+'</p>'):"";
 $("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by Number")+'</h2>'+modesHTML()+
-'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+PICS.length+'　'+L("揀一幅圖，顏色鎖住：撳一隻色玩編程／科學小遊戲，玩贏解鎖先填得。進度自動保存；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture — colours are locked: tap one, play a coding/science mini-game, win to unlock and fill. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+
+'<p class="bold">🏆 '+L("已完成","Completed")+' '+doneCount+'/'+visPics.length+'　'+L("揀一幅圖，顏色鎖住：撳一隻色玩編程／科學小遊戲，玩贏解鎖先填得。進度自動保存；首次完成有星塵獎勵。完成品可以下載同分享，唔會入作品簿。","Pick a picture — colours are locked: tap one, play a coding/science mini-game, win to unlock and fill. Progress saves automatically. First completion earns stardust. Finished pictures can be downloaded and shared; they are not added to the album.")+'</p>'+ny27Note+
 '<div class="nc-filters">'+[["all",L("全部","All")],["easy",L("簡單","Easy")+" 12×12"],["med",L("中等","Medium")+" 16×16"],["hard",L("進階","Hard")+" 20×20"],["expert","👑 "+L("專家","Expert")+" 28×28"]]
 .map(f=>'<button type="button" class="'+(NC.filter===f[0]?"on":"")+'" onclick="ncFilter(\''+f[0]+'\')">'+f[1]+'</button>').join("")+'</div>'+
 '<div class="nc-filters">'+[["all",L("全部分類","All categories")]].concat(Object.keys(CATS).map(k=>[k,L(CATS[k].zh,CATS[k].en)]))
@@ -15476,14 +15595,14 @@ $("#app").innerHTML='<section class="card"><h2>🔢 '+L("數字填色","Color by
 const st=pr.done?"✅ "+L("已完成","Completed"):pct>0?"▶️ "+L("進行中","In progress")+" "+pct+"%":"🌟 "+L("未開始","Not started");
 return '<div class="nc-card" role="button" tabindex="0" onclick="ncPlay(\''+p.id+'\')" onkeydown="if(event.key===\'Enter\')ncPlay(\''+p.id+'\')">'+
 '<canvas data-nc-thumb="'+p.id+'" width="120" height="120" aria-label="'+esc(L(p.zh,p.en))+'"></canvas><b>'+esc(L(p.zh,p.en))+'</b>'+
-'<span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+'・'+p.g.w+'×'+p.g.h+'</span><div class="small muted bold">'+L("適合","For")+" "+p.grades+'・✨'+DIFF[p.diff].dust+'</div>'+
+'<span class="tag">'+L(DIFF[p.diff].zh,DIFF[p.diff].en)+'・'+p.g.w+'×'+p.g.h+'</span>'+(p.ny27?' <span class="tag">🎆 '+L("新年版","New Year")+'</span>':'')+'<div class="small muted bold">'+L("適合","For")+" "+p.grades+'・✨'+DIFF[p.diff].dust+'</div>'+
 '<div class="st">'+st+'</div></div>'}).join("")+'</div>':'<p class="bold">'+L("呢個篩選暫時冇圖，試吓其他難度／分類啦。","No pictures in this filter yet. Try another difficulty or category.")+'</p>')+'</section>';
 list.forEach(p=>{const cv=document.querySelector('[data-nc-thumb="'+p.id+'"]');
 if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:false})});
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
 window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
-window.ncPlay=function(id){NC.pic=picById(id);NC.view="game";NC.mode="fill";game=null;NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
+window.ncPlay=function(id){const _p=picById(id);if(!_p)return;if(_p.ny27&&!ny27Visible(me())){NC.view="gallery";NC.pic=null;renderGallery();return}NC.pic=_p;NC.view="game";NC.mode="fill";game=null;NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
@@ -16117,6 +16236,12 @@ title:"🔢 數字填色加到 30 幅，仲有專家級",
 body:"新增 18 幅，共 30 幅；新「👑 專家」28×28 大圖 6 幅，10–14 隻顏色，首次完成 ✨10（每日上限不變）。\n圖庫可按分類篩選，睇到已完成數量；放大最高 500%。\n舊圖進度保留；完成品唔入作品簿，可下載同分享。",
 titleEn:"🔢 Color by Number: 30 pictures + Expert level",
 bodyEn:"18 new pictures, 30 in all, plus a new Expert level: six 28x28 pictures with 10-14 colours. First Expert completion earns ✨10 (daily cap applies).\nFilter the gallery by category, see your completed count, and zoom up to 500%.\nOld progress is kept; finished pictures stay out of the album and can be downloaded or shared."})}}catch(e){}
+try{if(typeof ANNOUNCEMENTS!=="undefined"&&!ANNOUNCEMENTS.some(x=>x.id==="a67-numcolor-ny27")){
+const ann67={id:"a67-numcolor-ny27",date:"2026-12-30",
+title:"🎆 數字填色新年版8幅新圖",titleEn:"🎆 Color by Number: 8 New Year pictures",
+body:"🎆數字填色新年版8幅新圖。\n1月3日前畫過任何一幅，成套保留俾你；冇畫過，1月3日後就冇啦。",
+bodyEn:"🎆 8 new New Year pictures in Color by Number.\nColour any one by 3 Jan and the whole set stays yours; untouched ones go after 3 Jan."};
+if(ANNOUNCEMENTS[0]&&ANNOUNCEMENTS[0].pinned)ANNOUNCEMENTS.splice(1,0,ann67);else ANNOUNCEMENTS.unshift(ann67)}}catch(e){}
 window.__ncPics=PICS;window.__ncState=NC;window.__ncView={clampPanAxis,cellAtPoint};
 })();
 
@@ -17882,6 +18007,12 @@ try{
 
 })();
 
+</script>
+<script>
+/* 🎆 a67 新年版通告置頂：後面 script 會 unshift 舊通告，呢度搬返最前 */
+try{if(typeof ANNOUNCEMENTS!=="undefined"){const i=ANNOUNCEMENTS.findIndex(x=>x.id==="a67-numcolor-ny27");
+if(i>0){const a=ANNOUNCEMENTS.splice(i,1)[0];
+if(ANNOUNCEMENTS[0]&&ANNOUNCEMENTS[0].pinned)ANNOUNCEMENTS.splice(1,0,a);else ANNOUNCEMENTS.unshift(a)}}}catch(e){}
 </script>
 </body>
 </html>
