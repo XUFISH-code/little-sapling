@@ -37344,7 +37344,11 @@ function defaultTreeLook(){
 }
 function availableTreeLooks(){
   var out=[];
-  if(xmasActive()||newYearTreeActive())out.push("christmas");
+  /* 聖誕版只喺聖誕活動期內先揀得（2026-12-30 修正）：
+     之前元旦期都當聖誕版可用，揀過聖誕版嘅用戶活動完咗
+     仲一直停喺聖誕版。活動完結就自動過期，轉去當期版面，
+     聖誕收藏照舊保留。 */
+  if(xmasActive())out.push("christmas");
   if(newYearTreeActive())out.push("newyear");
   if(out.length)out.push("normal");
   return out;
@@ -37356,8 +37360,14 @@ function treeLookPref(){
   var raw=key&&store.users[key]?validTreeLook(store.users[key])
     :validTreeLook(store.device);
   /* 舊版只記「event」：按而家進行緊嘅活動解讀，之後用戶
-     明確揀聖誕／元旦／正常就會記住嗰一版。 */
-  return raw==="event"?defaultTreeLook():raw;
+     明確揀聖誕／元旦／正常就會記住嗰一版。但季節版唔可以
+     過咗季仲黐住：揀咗聖誕版而聖誕活動已完、或者揀咗元旦版
+     而元旦期已完，就自動轉返當期預設（元旦期→元旦版，
+     之後→正常版）。揀正常版就照跟用戶選擇。 */
+  if(raw==="event")return defaultTreeLook();
+  if(raw==="christmas"&&!xmasActive())return defaultTreeLook();
+  if(raw==="newyear"&&!newYearTreeActive())return defaultTreeLook();
+  return raw;
 }
 function setTreeLook(look){
   look=validTreeLook(look);
@@ -45050,10 +45060,9 @@ function nyHtml(u){
     '<button type="button" class="btn" id="ea-ny-music">🎹 元旦音樂</button></div></div>'+
     '<p>🌱 小樹苗成長階段 <b>'+stage+' / 12</b>：煙花隨階段越嚟越豐富'+
     '（而家每輪約 '+Math.min(6,1+Math.floor((stage-1)/2))+' 發）。'+
-    '元旦活動版外觀預設開：小樹苗融埋森林同一明亮背景，2027 燈飾、彩帶、倒數鐘、煙花同氣球散佈全場；聖誕版同正常版隨時切返。</p>'+
+    '元旦活動版外觀預設開：小樹苗融埋森林同一明亮背景，2027 燈飾、彩帶、倒數鐘、煙花同氣球散佈全場；正常版隨時切返，聖誕收藏保留。</p>'+
     '<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">'+
     '<span style="font-weight:900">小樹苗頁面造型：</span>'+
-    '<button type="button" class="btn" data-ea-ny-look="christmas" style="'+(treeLookPref()==="christmas"?"background:#177245;color:#fff":"")+'">🎄 聖誕活動版</button>'+
     '<button type="button" class="btn" data-ea-ny-look="newyear" style="'+(treeLookPref()==="newyear"?"background:#b91c1c;color:#fff":"")+'">🎆 元旦活動版</button>'+
     '<button type="button" class="btn" data-ea-ny-look="normal" style="'+(treeLookPref()==="normal"?"background:#2f8f4e;color:#fff":"")+'">🌳 正常版</button>'+
     '<button type="button" class="btn btn-red" id="ea-ny-gift" '+(claimed?"disabled":"")+'>'+
@@ -45199,8 +45208,15 @@ function nyMusic(){
   var btn=$("ea-ny-music");if(btn)btn.textContent="⏹ 停音樂";
 }
 function applyNyLook(u){
-  var store=nyStore(u);
-  document.body.classList.toggle("ea-ny-look",store.look!==false&&can16());
+  /* 跟返主程式 treeLookPref（已處理季節版過期）：之前用 ny store
+     另一份舊值，揀過聖誕版嘅用戶聖誕完咗會俾呢度熄返元旦版。 */
+  var look=null;
+  try{look=(typeof treeLookPref==="function")?treeLookPref():null;}catch(e){}
+  if(look==null){var store=nyStore(u);look=store.look!==false?"newyear":"normal";}
+  document.body.classList.toggle("ea-ny-look",look==="newyear"&&can16());
+  try{document.body.classList.toggle("xmas",
+    (typeof xmasPageLookOn==="function"&&xmasPageLookOn())||
+    (typeof xmasActive==="function"&&xmasActive()&&look==="normal"));}catch(e){}
 }
 
 /* ---------- 四人英語小組討論 ---------- */
