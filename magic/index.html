@@ -15538,9 +15538,9 @@ const css=document.createElement("style");css.textContent=
 ".nc-card{border:3px solid #e3ddf7;border-radius:16px;padding:8px;background:#fff;cursor:pointer;text-align:center}"+
 ".nc-card canvas{width:100%;height:auto;border-radius:10px;image-rendering:pixelated}"+
 ".nc-card b{display:block;margin-top:6px}.nc-card.st{font-size:.82rem;font-weight:800;color:#7b5ea7}"+
-".nc-boardwrap{position:relative;overflow:hidden;border:3px solid #d8d2f0;border-radius:16px;background:#fff;height:min(62vh,560px);min-height:300px;touch-action:none}.nc-tools .nc-mode.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7}.nc-pal-tools{flex-basis:100%;display:flex;gap:8px;justify-content:center}.nc-pal .nc-pal-tools button{width:auto;height:42px;padding:0 16px;font-size:.95rem;background:#fff}.nc-pal .nc-pal-tools button.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7;transform:none}"+
+".nc-boardwrap{position:relative;overflow:hidden;border:3px solid #d8d2f0;border-radius:16px;background:#fff;height:min(50vh,460px);min-height:280px;touch-action:none;scroll-margin-top:96px}.nc-tools .nc-mode.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7}.nc-pal-tools{flex-basis:100%;display:flex;gap:8px;justify-content:center}.nc-pal .nc-pal-tools button{width:auto;height:42px;padding:0 16px;font-size:.95rem;background:#fff}.nc-pal .nc-pal-tools button.on{background:#7b5ea7;color:#fff;border-color:#7b5ea7;transform:none}"+
 "#ncBoard{display:block;position:absolute;left:0;top:0;margin:0;touch-action:none;image-rendering:pixelated;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}"+
-".nc-pal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;position:sticky;bottom:64px;background:rgba(255,255,255,.94);padding:8px;border-radius:16px;box-shadow:0 4px 18px rgba(60,40,120,.18);z-index:5}"+
+".nc-pal{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;position:relative;background:rgba(255,255,255,.94);padding:8px;border-radius:16px;box-shadow:0 4px 18px rgba(60,40,120,.18)}"+
 ".nc-pal button{width:52px;height:52px;border-radius:12px;border:3px solid rgba(0,0,0,.18);font-weight:900;font-size:1.05rem;cursor:pointer;position:relative;color:#222;text-shadow:0 1px 0 rgba(255,255,255,.7)}"+
 ".nc-pal button.on{border-color:#222;transform:scale(1.14);box-shadow:0 4px 14px rgba(0,0,0,.3)}"+
 ".nc-pal button.done{opacity:.55}.nc-pal button.left{position:absolute;right:2px;bottom:0;font-size:.62rem;font-weight:900}"+
@@ -15602,12 +15602,14 @@ if(cv)drawPic(cv,p,new Set(progOf(a,p).filled),{cell:Math.floor(120/p.g.w),grid:
 }
 window.ncFilter=function(f){NC.filter=f;renderGallery()};
 window.ncCatFilter=function(f){NC.catFilter=f;renderGallery()};
-window.ncPlay=function(id){const _p=picById(id);if(!_p)return;if(_p.ny27&&!ny27Visible(me())){NC.view="gallery";NC.pic=null;renderGallery();return}NC.pic=_p;NC.view="game";NC.mode="fill";game=null;NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
+function ncScrollBoard(){const w=$("#ncWrap");if(w)try{w.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}}
+function ncClearPointers(){NC.pointers.clear();NC.deadPointers.clear();NC.painting=false;NC.lastCell=null;NC.panStart=null;NC.pinchStart=null}
+window.ncPlay=function(id){ncClearPointers();const _p=picById(id);if(!_p)return;if(_p.ny27&&!ny27Visible(me())){NC.view="gallery";NC.pic=null;renderGallery();return}NC.pic=_p;NC.view="game";NC.mode="fill";game=null;NC.zoom=NC.pic.diff==="expert"?1.6:NC.pic.diff==="hard"?1.2:1;NC.panX=null;NC.panY=null;
 const a=me(),pr=progOf(a,NC.pic),filled=new Set(pr.filled);
 NC.sel=1;for(let c=1;c<=NC.pic.pal.length;c++){
 if(NC.pic.g.cells.some((v,i)=>v===c&&!filled.has(i))){NC.sel=c;break}}
-renderGame();window.scrollTo({top:0});
-if(remaining(a,NC.pic,NC.sel)>0&&!ncUnlocked(a,NC.pic,NC.sel))startLearn(NC.sel)};
+renderGame();
+if(remaining(a,NC.pic,NC.sel)>0&&!ncUnlocked(a,NC.pic,NC.sel))startLearn(NC.sel);else ncScrollBoard()};
 /* ---------- 遊戲 ---------- */
 function remaining(a,p,c){const filled=new Set(progOf(a,p).filled);
 return p.g.cells.filter((v,i)=>v===c&&!filled.has(i)).length}
@@ -15662,7 +15664,7 @@ const t=$("#ncZoomTxt");if(t)t.textContent=Math.round(NC.zoom*100)+"%";
 drawBoard();
 const newW=parseFloat(cv.style.width)||cv.width,newH=parseFloat(cv.style.height)||cv.height;
 NC.panX=ax-fx*newW;NC.panY=ay-fy*newH;clampPan()}
-window.ncSetMode=function(m){NC.mode=m==="move"?"move":"fill";NC.painting=false;NC.lastCell=null;renderGame()};
+window.ncSetMode=function(m){NC.mode=m==="move"?"move":"fill";ncClearPointers();renderGame()};
 window.ncFitView=function(){const wrap=$("#ncWrap"),p=NC.pic;if(!wrap||!p)return;
 const avail=Math.min(wrap.clientWidth-8,560);
 const fitZoom=Math.min(avail/(avail/p.g.w*p.g.w),wrap.clientHeight/(avail/p.g.w*p.g.h));
@@ -15677,7 +15679,8 @@ return '<button type="button" class="'+(NC.sel===c?"on":"")+(left===0?" done":""
 window.ncPick=function(c){const a=me(),p=NC.pic;if(!a||!p)return;
 if(remaining(a,p,c)>0&&!ncUnlocked(a,p,c)){NC.sel=c;drawBoard();renderPal();startLearn(c);return}
 NC.sel=c;game=null;const el=document.getElementById("ncLearn");if(el){el.style.display="none";el.innerHTML=""}
-drawBoard();renderPal()};
+drawBoard();renderPal();
+const wr=$("#ncWrap");if(wr){const r=wr.getBoundingClientRect();if(r.bottom<120||r.top>window.innerHeight*0.55)ncScrollBoard()}};
 window.ncZoom=function(d){zoomAnchored(NC.zoom+d)};
 window.ncToggleNums=function(){NC.showNums=!NC.showNums;renderGame()};
 window.ncReset=function(){const a=me(),p=NC.pic;if(!a||!p)return;
@@ -16078,7 +16081,7 @@ function win(){const a=me(),p=NC.pic;if(!a||!p||!game)return;
  game=null;NC.sel=c;
  const el=document.getElementById("ncLearn");if(el){el.style.display="none";el.innerHTML=""}
  drawBoard();renderPal();touch();save();
- toast("🔓 "+c+" "+L("號色解鎖啦，填啦！🎉","unlocked — start filling! 🎉"));
+ toast("🔓 "+c+" "+L("號色解鎖啦，填啦！🎉","unlocked — start filling! 🎉"));ncScrollBoard();
  if(firstReward)setTimeout(()=>{try{addReward({xp:4,coins:2,stars:0,nutrients:1},"draw")}catch(e){}},450)}
 function ncG_robotStep(){game.seq.push("➡️");renderLearn()}
 function ncG_robotGo(){if(!game||game.moving)return;game.moving=true;const g=game;
