@@ -3440,7 +3440,7 @@ function magicCloudName(){for(const k of ["unified-cloud-v1","magic-cloud-v1","s
  try{const v=JSON.parse(localStorage.getItem(k)||"null");if(v&&v.name&&v.token)return v.name}catch(e){}}return null}
 function magicEarlyAdmin(){const a=me();return !!(a&&a.name==="衰魚"&&magicCloudName()==="衰魚")}
 function magicNyActive(){const n=Date.now();return (magicEarlyAdmin()||n>=MAGIC_NY_START)&&n<=MAGIC_NY_END}
-function magicAvailableLooks(){const out=[];if(xmasActive()||magicNyActive())out.push("christmas");
+function magicAvailableLooks(){const out=[];/* 聖誕版只喺聖誕活動期內可用（2026-12-30 修正，同小樹苗一致）：活動完咗舊選擇自動過期轉當期版面，收藏保留 */if(xmasActive())out.push("christmas");
  if(magicNyActive())out.push("newyear");out.push("normal");return out}
 function magicDefaultLook(){if(magicNyActive())return "newyear";if(xmasActive())return "christmas";return "normal"}
 function magicLookNameKey(){const a=me();return a?String(a.name||"").replace(/\s+/g,"").toLowerCase():""}
@@ -11571,7 +11571,6 @@ function openPanel(){
     '未去到嘅星座照舊完全隱藏。</p>'+
     '<p>⭐ 倒數星星材料：<b>'+(store.mats||0)+'</b>（完成繪畫／編程／科學活動儲，每日上限 10）</p>'+
     '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'+
-    '<button type="button" class="btn" data-ea-magic-look="christmas">🎄聖誕版</button>'+
     '<button type="button" class="btn" data-ea-magic-look="newyear">🎆元旦版</button>'+
     '<button type="button" class="btn" data-ea-magic-look="normal">🌳正常版</button>'+
     '<button type="button" class="btn" id="ea-magic-ny-gift" '+(claimed?"disabled":"")+'>'+
